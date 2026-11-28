@@ -1,0 +1,16 @@
+{
+  "name": "RustMusic-Server",
+  "private": true,
+  "scripts": {
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "cargo run --manifest-path backend/Cargo.toml",
+    "dev": "concurrently -k \"npm:dev:backend\" \"npm:dev:frontend\"",
+
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "cargo build --release --manifest-path backend/Cargo.toml",
+    "build": "npm run build:frontend && npm run build:backend"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.5"
+  }
+}

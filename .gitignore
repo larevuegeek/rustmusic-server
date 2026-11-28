@@ -1,0 +1,9 @@
+node_modules
+/logs/audio-comparison-*.log
+/logs/audio-optimization-*.log
+/logs/audio-parallel-*.log
+/logs/audio-corpus-*.log
+/logs/audio-reorganization-*.log
+/logs/audio-reorganization-*.json
+/tests/audio-corpus/files/
+/tests/audio-corpus/references/

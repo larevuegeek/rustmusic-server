@@ -1,0 +1,52 @@
+[package]
+name = "rustmusic-server"
+version = "0.1.0"
+description = "Audiophile music sever & player with native DSD playback, multichannel SACD support, DLNA server, synced lyrics, and OS media controls."
+authors = ["LaRevueGeeK <contact@rustmusic.dev>"]
+edition = "2024"
+license = "GPL-3.0-only"
+homepage = "https://rustmusic.dev"
+repository = "https://github.com/larevuegeek/rustmusic-server"
+readme = "../README.md"
+keywords = ["music-player", "dsd", "audiophile", "tauri", "hi-fi"]
+categories = ["multimedia::audio"]
+
+
+[features]
+# Comparaison temporaire, désactivée dans le fonctionnement normal.
+compare-symphonia = ["dep:symphonia"]
+
+[dependencies]
+symphonia = { version = "0.6.1", optional = true, default-features = false, features = ["flac", "mpa", "wav", "aiff", "ogg", "isomp4", "all-meta", "aac", "alac", "pcm", "vorbis"] }
+axum = "0.8.9"
+tokio = { version = "1.53.2", features = ["full"] }
+tower = "0.5.3"
+sqlx = { version = "0.9.0", features = [
+    "runtime-tokio",      # Runtime async
+    "sqlite",             # Driver SQLite
+    "macros",             # Pour query!() macro
+    "chrono"
+] }
+simplelog = { version = "^0.12.2", features = ["paris"] }
+env = "1.0.1"
+anyhow = "1.0.104"
+dirs = "7.0.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.150"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1.27.0", features = ["v4"] }
+open = "5.4.4"
+argon2 = "0.6.0"
+sha2 = "0.11.0"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Storage_FileSystem",
+    "Win32_System_WindowsProgramming",
+    "Win32_NetworkManagement_WNet",
+    # Sortie audio WASAPI : formats, COM, événements et priorité MMCSS.
+    "Win32_Media_Audio",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+] }
