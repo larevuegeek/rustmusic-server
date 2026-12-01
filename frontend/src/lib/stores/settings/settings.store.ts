@@ -1,0 +1,170 @@
+import { get, writable } from "svelte/store";
+
+import { sendJson } from "$lib/api/json";
+import { toastFailure } from "$lib/api/notify";
+
+// Réglages du profil (clé → valeur texte, comme la table `settings` de la
+// 0.4), gardés par le serveur : GET/PUT /api/account/settings. Un réglage
+// absent garde sa valeur par défaut, celle de la 0.4 ; le remettre à `null`
+// côté serveur le ramène à ce défaut.
+//
+// Seules les clés qui ont un sens dans un navigateur sont reprises : pas de
+// lancement au démarrage, de zone de notification ni de WASAPI ici.
+const DEFAULTS = {
+    // ─── Général ───
+    /** 'true' | 'false' — un simple clic lance le morceau. */
+    single_click_play: "false",
+    /** 'true' | 'false' — le dernier morceau repart à la seconde où on l'a laissé. */
+    resume_playback: "true",
+    /** 'true' | 'false' — le dernier morceau repart à l'ouverture de la page. */
+    play_on_start: "false",
+    /** 'auto' (1 min ou la moitié) | '25' | '50' | '75' | '80' | '90' — % écouté pour compter une écoute. */
+    listen_threshold: "auto",
+    /** 'true' | 'false' — enchaînement sans blanc (préchargement du suivant). */
+    gapless: "true",
+    /** 'true' | 'false' — l'écran ne se met pas en veille pendant la lecture (Wake Lock). */
+    prevent_sleep: "true",
+    /** 'true' | 'false' — commandes multimédia du système (Media Session). */
+    system_media_controls: "true",
+    /** 'true' | 'false' — notification au changement de morceau. */
+    show_notifications: "false",
+    show_sleep_timer: "true",
+    show_whats_new_button: "true",
+    show_theme_toggle: "true",
+
+    // ─── Apparence ───
+    /** '#rrggbb' ; vide = vert d'origine. */
+    accent_color: "",
+    /** 'true' | 'false' — termes techniques soulignés, expliqués au clic. */
+    show_help_bubbles: "true",
+    /** 'precomputed' | 'live' — fonds flous calculés par le serveur, ou par le navigateur. */
+    blurred_backgrounds: "precomputed",
+    /** 'auto' | 'full' | 'light' — effets allégés : jamais de flou calculé en direct. */
+    visual_effects: "auto",
+    /** 'true' | 'false' — le cœur des favoris, partout. */
+    show_favorites: "true",
+    show_recent_in_home: "true",
+    show_liked_in_home: "true",
+    /** 'sidebar' | 'top' | 'both' — où proposer les sections d'une bibliothèque. */
+    library_tabs_position: "both",
+    /** Sections retenues, en JSON. */
+    library_tabs: '["tracks","artists","albums","genres","folders"]',
+    /** 'vertical' | 'horizontal' — bulle du volume du mini-lecteur. */
+    mini_volume_layout: "vertical",
+    /** 'true' | 'false' — portraits d'artistes cherchés sur Deezer à l'ouverture d'une fiche. */
+    auto_download_artist_images: "true",
+
+    // ─── Barre latérale (habillage, lue par shellSettings) ───
+    sidebar_collapsed: "false",
+    sidebar_footer_collapsed: "false",
+    pins_hint_dismissed: "false",
+    show_open_buttons: "true",
+    /** 'true' | 'false' — section Playlists de la barre latérale. */
+    show_sidebar_playlists: "true",
+    show_liked_in_playlists: "true",
+    show_recent_in_playlists: "true",
+    show_pinned_albums: "true",
+    show_pinned_artists: "true",
+    /** Ordre des sections de la barre latérale, en JSON (`playlists`, `online`, `pins`). */
+    sidebar_order: '["playlists","online","pins"]',
+    /** Ordre de la section Playlists, en JSON : `playlist:<id>`, `liked`, `recent`. */
+    sidebar_playlists_order: "[]",
+
+    // ─── Lecteur ───
+    /** 'original' | 'auto' | 'aac_256' | 'aac_160' | 'aac_96' — qualité du flux du
+     *  lecteur web ; « auto » passe en AAC 160 sur réseau mobile ou en économie de données. */
+    stream_quality: "original",
+    /** 'true' | 'false' — lecteur réduit à une vignette en bas à gauche. */
+    player_collapsed: "false",
+
+    // ─── Télécommande d'ampli (activée sur le serveur, par un administrateur) ───
+    /** 'true' | 'false' — panneau de la télécommande sorti. */
+    amp_remote_open: "false",
+    /** 'true' | 'false' — télécommande réduite à l'afficheur et au volume. */
+    amp_remote_mini: "false",
+
+    // ─── En ligne ───
+    /** 'true' | 'false' — podcasts, désactivés par défaut. */
+    podcasts: "false",
+    // Lecture (flux ou téléchargé), vitesse, vérification et ménage des épisodes sont
+    // des réglages du serveur (GET/PUT /api/admin/settings/online), pas du profil.
+    /** Pays de l'annuaire (« FR »…) ; vide = celui du navigateur. */
+    podcast_country: "",
+    /** 'true' | 'false' — radios, désactivées par défaut. */
+    radios: "false",
+    /** Pays des radios populaires ; vide = celui du navigateur. */
+    radio_country: "",
+
+    // ─── Thème (appliqué par theme.store, gardé aussi par navigateur pour l'afficher sans attendre) ───
+    /** 'auto' | 'light' | 'dark' ; vide = le choix de ce navigateur. */
+    theme: "",
+    /** 'normal' | 'high' ; vide = le choix de ce navigateur. */
+    contrast: "",
+
+    // ─── Raccourcis ───
+    /** JSON des raccourcis modifiés ; vide = touches par défaut. */
+    shortcuts: "",
+};
+
+export type SettingKey = keyof typeof DEFAULTS;
+export type ProfilSettings = Record<SettingKey, string>;
+
+export const settingsDefaults: ProfilSettings = { ...DEFAULTS };
+
+const writer = writable<ProfilSettings>({ ...DEFAULTS });
+
+/** Vrai une fois les réglages du profil reçus (avant : les défauts). */
+export const settingsLoaded = writable(false);
+
+// Favoris coupés : le cœur (classe `favori`) disparaît de partout d'un coup,
+// plutôt qu'une condition dans chaque composant (layout.css).
+writer.subscribe((s) => {
+    if (typeof document !== "undefined") document.documentElement.dataset.favoris = s.show_favorites === "false" ? "off" : "on";
+});
+
+const isKey = (key: string): key is SettingKey => key in DEFAULTS;
+
+function merge(data: Record<string, string> | null | undefined) {
+    const known = Object.entries(data ?? {}).filter(([key]) => isKey(key));
+    writer.set({ ...DEFAULTS, ...Object.fromEntries(known) });
+}
+
+/** GET /api/account/settings ; sans réponse du serveur, les défauts restent. */
+async function load(fetchFn: typeof fetch = fetch) {
+    const { result } = await sendJson<Record<string, string>>("/api/account/settings", "GET", undefined, fetchFn);
+    if (result?.valid && result.data) merge(result.data);
+    settingsLoaded.set(true);
+}
+
+/**
+ * Pose plusieurs réglages d'un coup. L'interface suit tout de suite ; la
+ * valeur par défaut part en `null` (le serveur retire la ligne), pour que
+ * « Rétablir » laisse la table propre.
+ */
+async function setMany(values: Partial<ProfilSettings>): Promise<boolean> {
+    writer.update((s) => ({ ...s, ...values }));
+    const settings = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === DEFAULTS[key as SettingKey] ? null : value]));
+    const outcome = await sendJson<Record<string, string>>("/api/account/settings", "PUT", { settings });
+    toastFailure(outcome);
+    const result = outcome.result;
+    // « Un clic = lecture » est aussi lu par les lignes de morceaux (trackPrefs, chargé à part) : il suit.
+    if (result?.valid && "single_click_play" in values) {
+        const { trackPrefs } = await import("$lib/stores/library/trackColumns.store");
+        if (get(trackPrefs).single_click_play !== values.single_click_play) await trackPrefs.set("single_click_play", values.single_click_play ?? DEFAULTS.single_click_play);
+    }
+    return !!result?.valid;
+}
+
+export const settingsStore = {
+    subscribe: writer.subscribe,
+    load,
+    setMany,
+    set: (key: SettingKey, value: string) => setMany({ [key]: value }),
+    get: (key: SettingKey): string => get(writer)[key],
+    /** Inverse un réglage oui / non. */
+    toggle: (key: SettingKey) => setMany({ [key]: get(writer)[key] === "true" ? "false" : "true" }),
+    /** Ramène des réglages à leur valeur par défaut. */
+    reset: (keys: SettingKey[]) => setMany(Object.fromEntries(keys.map((k) => [k, DEFAULTS[k]]))),
+    /** Après un changement de profil : les réglages du nouveau. */
+    reload: () => load(),
+};

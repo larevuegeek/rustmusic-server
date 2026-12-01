@@ -6,7 +6,9 @@ use sqlx::FromRow;
 #[serde(rename_all = "camelCase")]
 pub struct QueueTrack {
     pub queue_id: String,
-    pub profil_id: i64,
+    #[sqlx(rename = "profil_id")]
+    #[serde(rename = "profilId")]
+    pub profile_id: i64,
     pub position: i32,
     pub path: String,
     pub title: String,

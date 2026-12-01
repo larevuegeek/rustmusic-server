@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { t } from "$lib/i18n/i18n";
+    import { apiFetch } from "$lib/api/http";
     import Icon from "@iconify/svelte";
     import Button from "$lib/components/ui/button/Button.svelte";
 
@@ -17,11 +19,19 @@
     let {
         onadd,
         token = "",
+        endpoint = "/api/install/browse",
+        label = null,
+        icon = "lucide:folder-plus",
     }: {
         // Appelé quand l'utilisateur ajoute le dossier courant
         onadd: (path: string) => void,
         // Code d'installation, exigé par /api/install/browse
         token?: string,
+        // /api/admin/browse hors installation (administrateurs, session)
+        endpoint?: string,
+        // Le bouton du bas, quand le dossier choisi sert à autre chose qu'un ajout (écouter)
+        label?: string | null,
+        icon?: string,
     } = $props();
 
     let currentPath = $state<string | null>(null);
@@ -36,23 +46,21 @@
         browseError = null;
 
         try {
-            const url = path
-                ? `/api/install/browse?path=${encodeURIComponent(path)}`
-                : "/api/install/browse";
+            const url = path ? `${endpoint}?path=${encodeURIComponent(path)}` : endpoint;
 
-            const res = await fetch(url, {
-                headers: { "X-Install-Token": token },
+            const res = await apiFetch(url, {
+                headers: token ? { "X-Install-Token": token } : {},
             });
 
             if (!res.ok) {
-                browseError = "Impossible de lister ce dossier.";
+                browseError = $t("server.install_browse_error");
                 return;
             }
 
             const result: HttpResponse<BrowseData> = await res.json();
 
             if (!result.valid || !result.data) {
-                browseError = "Impossible de lister ce dossier.";
+                browseError = $t("server.install_browse_error");
                 return;
             }
 
@@ -60,7 +68,7 @@
             parent = result.data.parent;
             dirs = result.data.dirs;
         } catch {
-            browseError = "Le serveur ne répond pas.";
+            browseError = $t("server.install_browse_offline");
         } finally {
             loading = false;
         }
@@ -92,7 +100,7 @@
             icon="lucide:arrow-up"
             variant="ghost"
             size="sm"
-            aria-label="Dossier parent"
+            aria-label={$t("common.parent_folder")}
             disabled={parent === null || loading}
             onclick={() => browse(parent)}
             class="shrink-0"
@@ -103,7 +111,7 @@
                    text-xs font-medium
                    text-neutral-600 dark:text-neutral-300"
         >
-            {currentPath ?? "Ordinateur"}
+            {currentPath ?? $t("msg.ordinateur")}
         </p>
 
         {#if loading}
@@ -130,7 +138,7 @@
         {:else if dirs.length === 0 && !loading}
 
             <p class="px-3 py-3 text-xs text-neutral-400 dark:text-neutral-500">
-                Aucun sous-dossier.
+                {$t("ui.aucun_sous_dossier")}
             </p>
 
         {:else}
@@ -183,8 +191,8 @@
                bg-white/60 dark:bg-neutral-900/40"
     >
         <Button
-            label="Ajouter ce dossier"
-            icon="lucide:folder-plus"
+            label={label ?? $t("ui.ajouter_ce_dossier")}
+            {icon}
             variant="soft"
             size="sm"
             disabled={currentPath === null || loading}

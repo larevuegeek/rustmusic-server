@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- Template Unraid : Docker › Add Container › Template, ou copié dans
+     /boot/config/plugins/dockerMan/templates-user/ -->
+<Container version="2">
+  <Name>RustMusic-Server</Name>
+  <Repository>ghcr.io/larevuegeek/rustmusic-server:latest</Repository>
+  <Registry>https://github.com/larevuegeek/rustmusic-server/pkgs/container/rustmusic-server</Registry>
+  <Network>host</Network>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/larevuegeek/rustmusic-server/issues</Support>
+  <Project>https://rustmusic.dev</Project>
+  <ReadMe>https://github.com/larevuegeek/rustmusic-server/blob/main/docs/NAS.md#unraid</ReadMe>
+  <TemplateURL>https://raw.githubusercontent.com/larevuegeek/rustmusic-server/main/deploy/unraid/rustmusic-server.xml</TemplateURL>
+  <Overview>Serveur de musique audiophile auto-hébergé : bibliothèques (FLAC, ALAC, DSD, images SACD ISO, multicanal…), lecture bit-perfect sur la carte son ou le DAC USB du serveur, streaming sans perte vers le navigateur et les applications avec conversion à la volée quand le client ne lit pas le format, serveur DLNA, lecteurs réseau UPnP, Sonos et AirPlay, API Subsonic, podcasts, radios, paroles synchronisées, éditeur de tags. Réseau hôte conseillé (DLNA, mDNS, lecteurs réseau). Au premier démarrage, le code d'installation s'affiche dans les journaux du conteneur.</Overview>
+  <Category>MediaServer:Music</Category>
+  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/larevuegeek/rustmusic-server/main/frontend/static/icons/icon-512.png</Icon>
+  <ExtraParams>--restart unless-stopped</ExtraParams>
+  <Config Name="Données" Target="/data" Default="/mnt/user/appdata/rustmusic" Mode="rw" Description="Base, pochettes, sauvegardes, journaux. Sur le cache ou un disque, pas sur un partage distant." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/rustmusic</Config>
+  <Config Name="Musique" Target="/music" Default="/mnt/user/Music" Mode="rw" Description="Dossier de musique (lecture seule : ro ; l'écriture des tags demande rw)." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/Music</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Utilisateur (99 = nobody sur Unraid)." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Groupe (100 = users sur Unraid)." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="Port de l'interface" Target="PORT" Default="3000" Mode="" Description="Réseau hôte : le port d'écoute sur le serveur Unraid." Type="Variable" Display="always" Required="true" Mask="false">3000</Config>
+  <Config Name="Fuseau horaire" Target="TZ" Default="Europe/Paris" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">Europe/Paris</Config>
+  <Config Name="Carte son" Target="/dev/snd" Default="/dev/snd" Mode="" Description="Sortie sur un DAC USB ou une carte son du serveur (facultatif)." Type="Device" Display="advanced" Required="false" Mask="false"></Config>
+</Container>

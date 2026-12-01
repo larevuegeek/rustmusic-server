@@ -1,0 +1,56 @@
+{
+  "name": "RustMusic",
+  "short_name": "RustMusic",
+  "description": "Votre bibliothèque musicale, sans perte, depuis votre serveur.",
+  "start_url": "/account",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "background_color": "#09090b",
+  "theme_color": "#10b981",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-256.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Mini-lecteur",
+      "short_name": "Mini",
+      "url": "/mini",
+      "icons": [
+        {
+          "src": "/icons/icon-256.png",
+          "sizes": "256x256"
+        }
+      ]
+    }
+  ]
+}

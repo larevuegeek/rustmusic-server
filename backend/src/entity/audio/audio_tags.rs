@@ -12,7 +12,7 @@ pub struct AudioTags {
     pub comment: Option<String>,
     pub track_number: Option<u16>,
     pub genre: Option<String>,
-    pub rating: Option<i32>, // 0-5 stars (POPM → mappé)
+    pub rating: Option<f64>, // 0,5 à 5,0 par demi (POPM → mappé)
 
     // Extensions for ID3v2 and other formats
     pub album_artist: Option<String>,
@@ -73,8 +73,12 @@ pub struct AttachedImage {
     pub image_type: Option<ImageType>,
     pub mime_type: String, // MIME type of the image, e.g., "image/jpeg"
     pub description: Option<String>, // Optional description of the image
-    pub image_data: Vec<u8>, // Binary data of the image
+    #[serde(skip_serializing, default)]
+    pub image_data: Vec<u8>,
     pub image_src: String,
+}
+
+impl AttachedImage {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -152,5 +156,46 @@ impl AudioTags {
             custom_tags: Vec::new(),
             attached_images: Vec::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Les octets de la pochette ne doivent pas franchir l'IPC.
+    ///
+    /// `serde` les rendait en tableau JSON — « 255,216,255,… » — soit environ
+    /// quatre caractères par octet, à chaque ouverture de morceau, pour une
+    /// donnée que l'interface ne lit jamais.
+    #[test]
+    fn cover_bytes_are_not_serialised() {
+        let mut tags = AudioTags::new();
+        tags.attached_images.push(AttachedImage {
+            image_type: None,
+            mime_type: "image/jpeg".to_string(),
+            description: None,
+            image_data: vec![0xFF; 253 * 1024], // la moyenne mesurée sur la bibliothèque
+            image_src: "data:image/jpeg;base64,/9j/4AAQ".to_string(),
+        });
+
+        let json = serde_json::to_string(&tags).expect("sérialisation");
+
+        assert!(!json.contains("image_data"), "les octets sont encore envoyés");
+        assert!(json.contains("image_src"), "la base64 doit rester, elle sert à l'affichage");
+        assert!(
+            json.len() < 4096,
+            "charge utile inattendue : {} octets — les octets bruts sont probablement revenus",
+            json.len()
+        );
+    }
+
+    /// Le champ reste lisible quand il est absent : `default` le remplit.
+    #[test]
+    fn a_json_without_bytes_reads_back() {
+        let json = r#"{"image_type":null,"mime_type":"image/png","description":null,"image_src":"x"}"#;
+        let image: AttachedImage = serde_json::from_str(json).expect("désérialisation");
+        assert!(image.image_data.is_empty());
+        assert_eq!(image.image_src, "x");
     }
 }

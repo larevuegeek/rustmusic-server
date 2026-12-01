@@ -1,0 +1,92 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   VUES REPRISES DE LA 0.4 — réglages, playlists, podcasts, radios,
+   recherche, statistiques, profil, télécommande. Repris de l'app.css de
+   RustMusic 0.4 ; importé par layout.css, après shell.css.
+
+   Comme dans shell.css, le contraste élevé de la 0.4
+   (`[data-contrast="high"]`) est ici la classe `.contrast` sur <html>.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ─── Réglages ─── */
+/* Navigation et contenu des réglages : palette de la maquette (--rg-*), Figtree. */
+.reglages .font-mono { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; }
+.reglages {
+  background: var(--rg-bg);
+  color: var(--rg-tx);
+  font-family: 'Figtree Variable', 'Inter Variable', system-ui, sans-serif;
+}
+/* Séparateur entre deux lignes visibles seulement : la recherche en masque. */
+:where(.rg-carte, .rg-lignes) > [data-reglage]:not([hidden]) ~ [data-reglage]:not([hidden]) { border-top: 1px solid var(--rg-line); }
+/* Un groupe dont la recherche a tout masqué disparaît avec son titre. */
+.rg-groupe:has([data-reglage]):not(:has([data-reglage]:not([hidden]))) { display: none; }
+.rg-aucun { display: none; }
+.rg-contenu:has([data-reglage]):not(:has([data-reglage]:not([hidden]))) .rg-aucun { display: flex; }
+@media (max-height: 640px) { .rg-nav-sous { display: none; } }
+/* Aperçus et pastilles des réglages : `--h` donne la teinte, le thème la clarté. */
+.rg-teinte { background: oklch(0.86 0.06 var(--h)); }
+.dark .rg-teinte { background: oklch(0.3 0.08 var(--h)); }
+.rg-teinte-vive { background: oklch(0.8 0.09 var(--h)); }
+.dark .rg-teinte-vive { background: oklch(0.42 0.1 var(--h)); }
+.rg-icone-teinte { background: oklch(0.93 0.04 var(--h)); color: oklch(0.55 0.16 var(--h)); }
+.dark .rg-icone-teinte { background: oklch(0.3 0.08 var(--h)); color: oklch(0.8 0.14 var(--h)); }
+
+/* `.rg-field` (boîte de saisie qui s'allume au focus) est dans library.css. */
+
+/* ─── Couleur d'accent choisie (Apparence) — <html data-accent> ───
+   La palette `emerald` des composants et les variables vertes du thème prennent
+   les nuances calculées (--acc-*). Le vert « succès » (`green`) ne change pas. */
+:root[data-accent] {
+  --color-emerald-50: var(--acc-50);
+  --color-emerald-100: var(--acc-100);
+  --color-emerald-200: var(--acc-200);
+  --color-emerald-300: var(--acc-300);
+  --color-emerald-400: var(--acc-400);
+  --color-emerald-500: var(--acc-500);
+  --color-emerald-600: var(--acc-600);
+  --color-emerald-700: var(--acc-700);
+  --color-emerald-800: var(--acc-800);
+  --color-emerald-900: var(--acc-900);
+  --color-emerald-950: var(--acc-950);
+  --rg-g: var(--acc-600); --rg-gtx: var(--acc-800);
+  --rg-gbg: color-mix(in oklab, var(--acc-500) 16%, #f8f6f1);
+  --rg-gbd: color-mix(in oklab, var(--acc-500) 32%, #f8f6f1);
+  --rg-creux-on: color-mix(in oklab, var(--acc-500) 7%, #f8f6f1);
+  --rg-on-g: var(--acc-on);
+}
+:root[data-accent].dark {
+  --rg-g: var(--acc-500); --rg-gtx: var(--acc-400);
+  --rg-gbg: color-mix(in oklab, var(--acc-500) 18%, #0b0d0c);
+  --rg-gbd: color-mix(in oklab, var(--acc-500) 34%, #0b0d0c);
+  --rg-creux-on: color-mix(in oklab, var(--acc-500) 8%, #0f1211);
+}
+:root[data-accent] .sidebar {
+  --sb-g: var(--acc-800); --sb-point: var(--acc-600);
+  --sb-gbg: color-mix(in oklab, var(--acc-500) 16%, #f8f6f1); --sb-gbd: var(--sb-gbg);
+}
+:root[data-accent].dark .sidebar {
+  --sb-g: var(--acc-400); --sb-point: var(--acc-500);
+  --sb-gbg: color-mix(in oklab, var(--acc-500) 18%, #0b0d0c);
+  --sb-gbd: color-mix(in oklab, var(--acc-500) 30%, #0b0d0c);
+}
+
+/* ─── Fin réglages ─── */
+
+/* ─── Playlists ─── */
+
+/* ─── Fin playlists ─── */
+
+/* ─── Podcasts et radios ─── */
+/* Pages podcasts et radios, leurs menus et l'aperçu d'une émission : typographie de la
+   maquette (Figtree, chiffres en JetBrains Mono), comme l'accueil. */
+.en-ligne { font-family: 'Figtree Variable', 'Inter Variable', system-ui, sans-serif; }
+.en-ligne .font-mono { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; }
+
+/* ─── Fin podcasts et radios ─── */
+
+/* ─── Recherche, statistiques, profil ─── */
+
+/* ─── Fin recherche, statistiques, profil ─── */
+
+/* ─── Télécommande ─── */
+/* Styles de la façade (afficheur VFD, touches en relief) : dans AmpRemote.svelte, comme la 0.4. */
+/* ─── Fin télécommande ─── */

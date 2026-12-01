@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { t } from "$lib/i18n/i18n";
     import Icon from "@iconify/svelte";
     import type { HTMLInputAttributes } from "svelte/elements";
 
@@ -118,7 +119,7 @@
                     <button
                         type="button"
                         tabindex="-1"
-                        aria-label="Effacer le champ"
+                        aria-label={$t("ui.effacer_le_champ")}
                         onclick={clear}
                         class="w-6 h-6 rounded-full
                                flex items-center justify-center
@@ -139,7 +140,7 @@
                 {#if isPassword}
                     <button
                         type="button"
-                        aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                        aria-label={showPassword ? $t("msg.masquer_le_mot_de_passe") : $t("msg.afficher_le_mot_de_passe")}
                         onclick={() => (showPassword = !showPassword)}
                         class="w-6 h-6 rounded-full
                                flex items-center justify-center

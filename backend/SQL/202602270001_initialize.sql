@@ -107,7 +107,13 @@
 -- par un algorithme lent et salé — Argon2id. La colonne est large parce qu'une
 -- empreinte au format PHC encode ses paramètres avec elle, et qu'ils
 -- augmenteront avec le temps.
-CREATE TABLE IF NOT EXISTS users (
+
+-- Schéma complet du serveur, en un seul fichier (projet sans installation antérieure) :
+-- tables, puis index, données de départ, déclencheurs et vues.
+
+-- ═══ Tables ═══
+
+CREATE TABLE users (
     id                  CHAR(36)      NOT NULL,
     username            VARCHAR(64)   NOT NULL,
     email               VARCHAR(255),
@@ -140,17 +146,7 @@ CREATE TABLE IF NOT EXISTS users (
     PRIMARY KEY (id)
 );
 
-CREATE UNIQUE INDEX idx_users_username ON users(username);
-CREATE UNIQUE INDEX idx_users_email ON users(email);
-
-
--- Les rôles, en table et non en colonne.
---
--- Une colonne `role` sur le compte suffit tant qu'il y en a deux. Elle cesse
--- de suffire au premier « lecture seule sauf sur sa propre bibliothèque », et
--- la migration se fait alors sur des comptes en production. La table coûte
--- deux jointures et rend ce moment indolore.
-CREATE TABLE IF NOT EXISTS roles (
+CREATE TABLE roles (
     id          CHAR(36)      NOT NULL,
     -- Identifiant technique, stable : c'est lui que le code teste.
     code        VARCHAR(50)   NOT NULL,
@@ -159,10 +155,7 @@ CREATE TABLE IF NOT EXISTS roles (
     PRIMARY KEY (id)
 );
 
-CREATE UNIQUE INDEX idx_roles_code ON roles(code);
-
-
-CREATE TABLE IF NOT EXISTS user_roles (
+CREATE TABLE user_roles (
     user_id CHAR(36) NOT NULL,
     role_id CHAR(36) NOT NULL,
     granted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -171,21 +164,7 @@ CREATE TABLE IF NOT EXISTS user_roles (
     FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_user_roles_role ON user_roles(role_id);
-
-
--- Une session ouverte sur un appareil.
---
--- Séparée du compte parce qu'un même utilisateur en ouvre plusieurs — le
--- navigateur, le téléphone, l'application de bureau, un client Subsonic — et
--- qu'il doit pouvoir en révoquer une sans déconnecter les autres.
---
--- Le jeton n'est **pas** stocké en clair : une lecture de la base suffirait à
--- usurper la session. On garde son empreinte et on compare.
---
--- Le détail de l'appareil n'est pas cosmétique : c'est ce qui permet à
--- l'utilisateur de reconnaître une session qu'il n'a pas ouverte.
-CREATE TABLE IF NOT EXISTS user_device_sessions (
+CREATE TABLE user_device_sessions (
     id            CHAR(36)      NOT NULL,
     user_id       CHAR(36)      NOT NULL,
     token_hash    VARCHAR(128)  NOT NULL,
@@ -210,19 +189,7 @@ CREATE TABLE IF NOT EXISTS user_device_sessions (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE UNIQUE INDEX idx_sessions_token ON user_device_sessions(token_hash);
-CREATE INDEX idx_sessions_user ON user_device_sessions(user_id);
-CREATE INDEX idx_sessions_expires ON user_device_sessions(expires_at);
-
-
--- Double authentification par code temporaire (TOTP).
---
--- Table à part et non colonnes sur le compte : le secret est une donnée d'un
--- tout autre niveau de sensibilité que le nom d'affichage, et le sortir de la
--- table principale évite qu'un `SELECT *` distrait le fasse voyager.
---
--- **Prévu, pas branché.** Rien ne lit cette table aujourd'hui.
-CREATE TABLE IF NOT EXISTS user_two_factor (
+CREATE TABLE user_two_factor (
     user_id      CHAR(36)      NOT NULL,
     -- Secret partagé, en base32. À chiffrer au repos le jour où c'est activé :
     -- en clair, il vaut le mot de passe.
@@ -237,29 +204,7 @@ CREATE TABLE IF NOT EXISTS user_two_factor (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-
--- Codes de récupération TOTP.
---
--- # Pourquoi une table et non une colonne
--- Les entasser dans un `TEXT` séparé par des virgules oblige à relire, découper
--- et réécrire toute la chaîne pour marquer un seul code comme consommé — et
--- deux connexions simultanées se marchent dessus. Une ligne par code rend
--- l'usage unique atomique, et l'index dit en une requête combien il en reste.
---
--- # Ce que ça évite
--- Sans codes de récupération, perdre son téléphone veut dire perdre son compte,
--- et donc passer par le support — c'est-à-dire ouvrir une surface d'ingénierie
--- sociale. Dix codes sont générés à l'activation, montrés **une seule fois**,
--- puis stockés hachés.
---
--- # SHA-256 et non Argon2
--- Contrairement à un mot de passe, un code de récupération est tiré au hasard :
--- une cinquantaine de bits d'entropie rendent la recherche exhaustive et les
--- tables arc-en-ciel sans objet. Et la vérification parcourt les codes restants
--- à chaque tentative — un hachage lent y coûterait cher pour rien.
---
--- **Prévu, pas branché.**
-CREATE TABLE IF NOT EXISTS user_totp_recovery (
+CREATE TABLE user_totp_recovery (
     id         CHAR(36)  NOT NULL,
     user_id    CHAR(36)  NOT NULL,
     -- SHA-256 hexadécimal du code normalisé.
@@ -271,24 +216,7 @@ CREATE TABLE IF NOT EXISTS user_totp_recovery (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE UNIQUE INDEX idx_totp_recovery_unique ON user_totp_recovery(user_id, code_hash);
-CREATE INDEX idx_totp_recovery_unused ON user_totp_recovery(user_id, used_at);
-
-
--- Codes à usage unique envoyés par courriel.
---
--- Second canal, pour qui ne veut pas d'application d'authentification — et
--- filet quand le téléphone est resté à la maison.
---
--- # Le code est haché, comme le reste
--- Le stocker en clair mettrait un code exploitable dans chaque sauvegarde de
--- base, pendant toute sa fenêtre de validité. Pour un attaquant qui a déjà le
--- mot de passe, c'est la connexion offerte. SHA-256 suffit ici aussi : la
--- protection contre la recherche exhaustive vient de l'usage unique et de la
--- limitation de débit, pas de la lenteur du hachage.
---
--- **Prévu, pas branché.**
-CREATE TABLE IF NOT EXISTS user_two_factor_codes (
+CREATE TABLE user_two_factor_codes (
     id          CHAR(36)     NOT NULL,
     user_id     CHAR(36)     NOT NULL,
     -- 'email' | 'sms'
@@ -306,17 +234,7 @@ CREATE TABLE IF NOT EXISTS user_two_factor_codes (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_2fa_codes_user ON user_two_factor_codes(user_id, expires_at);
-
-
--- Jeton à usage unique : réinitialisation de mot de passe, invitation.
---
--- Comme pour les sessions, seule l'empreinte est stockée. `used_at` interdit
--- le rejeu : un lien de réinitialisation retrouvé dans une boîte mail six mois
--- plus tard ne doit pas rouvrir le compte.
---
--- **Prévu, pas branché.**
-CREATE TABLE IF NOT EXISTS user_tokens (
+CREATE TABLE user_tokens (
     id         CHAR(36)      NOT NULL,
     user_id    CHAR(36)      NOT NULL,
     -- 'password_reset' | 'invitation' | 'email_verification'
@@ -329,23 +247,7 @@ CREATE TABLE IF NOT EXISTS user_tokens (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE UNIQUE INDEX idx_user_tokens_hash ON user_tokens(token_hash);
-CREATE INDEX idx_user_tokens_user ON user_tokens(user_id, token_type);
-
-
--- Historique des connexions, réussies et manquées.
---
--- Les échecs comptent autant que les réussites : c'est en les regardant qu'on
--- voit une attaque, et c'est ce qu'on montre à l'utilisateur pour qu'il
--- reconnaisse une tentative qui n'est pas la sienne.
---
--- La ligne est conservée même si le compte est supprimé ? Non — la cascade
--- l'emporte. Un serveur familial n'a pas de contrainte de conservation, et
--- garder l'historique d'un compte effacé serait le contraire de ce qu'on
--- promet en le supprimant.
---
--- **Prévu, pas branché.**
-CREATE TABLE IF NOT EXISTS user_login_history (
+CREATE TABLE user_login_history (
     id             CHAR(36)      NOT NULL,
     user_id        CHAR(36),
     -- Conservé tel quel même si le compte n'existe pas : une tentative sur un
@@ -365,18 +267,7 @@ CREATE TABLE IF NOT EXISTS user_login_history (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_login_history_user ON user_login_history(user_id, created_at);
-CREATE INDEX idx_login_history_date ON user_login_history(created_at);
-CREATE INDEX idx_login_history_ip ON user_login_history(ip_address, created_at);
-
-
--- Les réglages du compte.
---
--- Réduits à ce qui ne dépend pas de l'auditeur : la sécurité et ce qui est
--- notifié à son propriétaire. Tout le reste — apparence, langue, qualité
--- d'écoute — vit sur le profil, parce qu'un enfant et son parent ne partagent
--- ni l'un ni l'autre.
-CREATE TABLE IF NOT EXISTS user_preferences (
+CREATE TABLE user_preferences (
     user_id           CHAR(36)  NOT NULL,
     -- Une connexion depuis un appareil inconnu : c'est le signal qui compte.
     notify_new_login  TINYINT   NOT NULL DEFAULT 1,
@@ -386,13 +277,7 @@ CREATE TABLE IF NOT EXISTS user_preferences (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-
--- Qui a accès à quelle bibliothèque.
---
--- Table de liaison plutôt qu'une colonne : un compte peut voir plusieurs
--- bibliothèques, et une bibliothèque être partagée à plusieurs comptes. C'est
--- le cas d'usage familial, et il arrive tout de suite.
-CREATE TABLE IF NOT EXISTS user_libraries (
+CREATE TABLE user_libraries (
     user_id     CHAR(36)    NOT NULL,
     library_id  CHAR(36)    NOT NULL,
     -- 'read' | 'write'. « write » autorisera la correction des tags depuis le
@@ -403,12 +288,6 @@ CREATE TABLE IF NOT EXISTS user_libraries (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_user_libraries_library ON user_libraries(library_id);
-
--- =========================
--- artists
--- =========================
-DROP TABLE IF EXISTS "artists";
 CREATE TABLE artists (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   name TEXT NOT NULL,
@@ -422,17 +301,6 @@ CREATE TABLE artists (
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-DROP INDEX IF EXISTS "idx_artists_name_normalized";
-CREATE UNIQUE INDEX idx_artists_name_normalized
-ON artists(name_normalized);
-
-DROP INDEX IF EXISTS "idx_artists_musicbrainz";
-CREATE INDEX idx_artists_musicbrainz ON artists(musicbrainz_id);
-
--- =========================
--- library
--- =========================
-DROP TABLE IF EXISTS "library";
 CREATE TABLE library (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     profil_id INTEGER NOT NULL,
@@ -444,63 +312,11 @@ CREATE TABLE library (
     total_albums INTEGER NOT NULL DEFAULT 0,
     total_artists INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NULL,
+    updated_at DATETIME NULL, is_default INTEGER NOT NULL DEFAULT 0, server_id INTEGER NULL REFERENCES media_servers(id) ON DELETE CASCADE, remote_folder_id TEXT NULL,
     FOREIGN KEY (profil_id) REFERENCES profil(id)
         ON DELETE CASCADE
         ON UPDATE CASCADE
 );
-
-DROP INDEX IF EXISTS "idx_library_position";
-CREATE INDEX idx_library_position ON library(position);
-
-DROP INDEX IF EXISTS "idx_library_profil_id";
-CREATE INDEX idx_library_profil_id ON library(profil_id);
-
-DROP INDEX IF EXISTS "uniq_library_name_per_profil";
-CREATE UNIQUE INDEX uniq_library_name_per_profil
-ON library(profil_id, name);
-
--- =========================
--- library_albums
--- =========================
-DROP TABLE IF EXISTS "library_albums";
-CREATE TABLE library_albums (
-  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-  library_id INTEGER NOT NULL,
-  artist_id TEXT NOT NULL,
-  title TEXT NOT NULL,
-  title_normalized TEXT NOT NULL,
-  year INTEGER,
-  genre TEXT,
-  cover_url TEXT,
-  musicbrainz_id TEXT UNIQUE,
-  album_type TEXT DEFAULT 'album',
-  total_tracks INTEGER DEFAULT 0,
-  total_duration REAL DEFAULT 0,
-  notes TEXT,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE,
-  FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE SET NULL,
-  UNIQUE (library_id, artist_id, title_normalized)
-);
-
-DROP INDEX IF EXISTS "idx_library_albums_artist";
-CREATE INDEX idx_library_albums_artist ON library_albums(artist_id);
-
-DROP INDEX IF EXISTS "idx_library_albums_library";
-CREATE INDEX idx_library_albums_library ON library_albums(library_id);
-
-DROP INDEX IF EXISTS "idx_library_albums_year";
-CREATE INDEX idx_library_albums_year ON library_albums(year);
-
-DROP INDEX IF EXISTS "idx_library_albums_library_title";
-CREATE INDEX idx_library_albums_library_title ON library_albums(library_id, title_normalized);
-
--- =========================
--- library_albums_artists
--- =========================
-DROP TABLE IF EXISTS library_album_artists;
 
 CREATE TABLE library_album_artists (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
@@ -515,18 +331,6 @@ CREATE TABLE library_album_artists (
   UNIQUE(library_album_id, artist_id)
 );
 
-DROP INDEX IF EXISTS "idx_laa_library_artist_album";
-CREATE INDEX idx_laa_library_artist_album
-ON library_album_artists(library_id, artist_id, library_album_id);
-
-DROP INDEX IF EXISTS "idx_laa_album_id";
-CREATE INDEX idx_laa_album_id
-ON library_album_artists(library_album_id);
-
--- =========================
--- library_artists
--- =========================
-DROP TABLE IF EXISTS "library_artists";
 CREATE TABLE library_artists (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   library_id INTEGER NOT NULL,
@@ -543,19 +347,6 @@ CREATE TABLE library_artists (
   UNIQUE(library_id, artist_id)
 );
 
-DROP INDEX IF EXISTS "idx_library_artists_artist";
-CREATE INDEX idx_library_artists_artist ON library_artists(artist_id);
-
-DROP INDEX IF EXISTS "idx_library_artists_created_at";
-CREATE INDEX idx_library_artists_created_at ON library_artists(created_at);
-
-DROP INDEX IF EXISTS "idx_library_artists_library";
-CREATE INDEX idx_library_artists_library ON library_artists(library_id);
-
--- =========================
--- library_cache
--- =========================
-DROP TABLE IF EXISTS "library_cache";
 CREATE TABLE library_cache (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     path TEXT NOT NULL UNIQUE,
@@ -580,19 +371,6 @@ CREATE TABLE library_cache (
     last_scanned_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-DROP INDEX IF EXISTS "idx_library_title";
-CREATE INDEX idx_library_title ON library_cache(title);
-
-DROP INDEX IF EXISTS "idx_library_artist";
-CREATE INDEX idx_library_artist ON library_cache(artist);
-
-DROP INDEX IF EXISTS "idx_library_album";
-CREATE INDEX idx_library_album ON library_cache(album);
-
--- =========================
--- library_dirs
--- =========================
-DROP TABLE IF EXISTS "library_dirs";
 CREATE TABLE library_dirs (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   library_id INTEGER NOT NULL,
@@ -614,16 +392,6 @@ CREATE TABLE library_dirs (
   UNIQUE(library_id, path)
 );
 
-DROP INDEX IF EXISTS "idx_library_dirs_active";
-CREATE INDEX idx_library_dirs_active ON library_dirs(library_id, is_active);
-
-DROP INDEX IF EXISTS "idx_library_dirs_library";
-CREATE INDEX idx_library_dirs_library ON library_dirs(library_id);
-
--- =========================
--- library_files
--- =========================
-DROP TABLE IF EXISTS "library_files";
 CREATE TABLE library_files (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   library_id INTEGER NOT NULL,
@@ -647,70 +415,6 @@ CREATE TABLE library_files (
   UNIQUE (library_id, path)
 );
 
-DROP INDEX IF EXISTS "idx_library_files_hash";
-CREATE INDEX idx_library_files_hash ON library_files(file_hash);
-
-DROP INDEX IF EXISTS "idx_library_files_library";
-CREATE INDEX idx_library_files_library ON library_files(library_id);
-
-DROP INDEX IF EXISTS "idx_library_files_parent";
-CREATE INDEX idx_library_files_parent ON library_files(library_dir_id);
-
-DROP INDEX IF EXISTS "idx_library_files_status";
-CREATE INDEX idx_library_files_status ON library_files(library_id, status);
-
--- =========================
--- library_tracks
--- =========================
-DROP TABLE IF EXISTS "library_tracks";
-CREATE TABLE library_tracks (
-  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-  library_id INTEGER NOT NULL,
-  file_id TEXT NOT NULL,
-  cache_id INTEGER,
-  artist_id TEXT,
-  library_album_id TEXT,
-  title TEXT NOT NULL,
-  title_normalized TEXT NOT NULL,
-  track_number INTEGER,
-  disc_number INTEGER DEFAULT 1,
-  tags TEXT,
-  duration REAL,
-  bitrate INTEGER,
-  sample_rate INTEGER,
-  play_count INTEGER DEFAULT 0,
-  last_played_at DATETIME,
-  rating INTEGER,
-  favorite BOOLEAN DEFAULT 0,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE,
-  FOREIGN KEY (file_id) REFERENCES library_files(id) ON DELETE CASCADE,
-  FOREIGN KEY (cache_id) REFERENCES library_cache(id) ON DELETE SET NULL,
-  FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE SET NULL,
-  FOREIGN KEY (library_album_id) REFERENCES library_albums(id) ON DELETE SET NULL,
-  UNIQUE (library_id, file_id)
-);
-
-DROP INDEX IF EXISTS "idx_library_tracks_album";
-CREATE INDEX idx_library_tracks_album ON library_tracks(library_album_id);
-
-DROP INDEX IF EXISTS "idx_library_tracks_artist";
-CREATE INDEX idx_library_tracks_artist ON library_tracks(artist_id);
-
-DROP INDEX IF EXISTS "idx_library_tracks_library";
-CREATE INDEX idx_library_tracks_library ON library_tracks(library_id);
-
-DROP INDEX IF EXISTS "idx_library_tracks_played";
-CREATE INDEX idx_library_tracks_played ON library_tracks(last_played_at);
-
-DROP INDEX IF EXISTS "idx_library_tracks_title";
-CREATE INDEX idx_library_tracks_title ON library_tracks(title_normalized);
-
-
--- =========================
--- library_tracks_artists
--- =========================
 CREATE TABLE library_track_artists (
     id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
 
@@ -728,22 +432,6 @@ CREATE TABLE library_track_artists (
     UNIQUE (library_track_id, artist_id)
 );
 
-CREATE INDEX idx_lta_track_id
-ON library_track_artists (library_track_id);
-
-CREATE INDEX idx_lta_artist_id
-ON library_track_artists (artist_id);
-
-CREATE INDEX idx_lta_library_id
-ON library_track_artists (library_id);
-
-CREATE INDEX idx_lta_library_track
-ON library_track_artists (library_id, library_track_id);
-
--- =========================
--- playlist
--- =========================
-DROP TABLE IF EXISTS "playlists";
 CREATE TABLE playlists (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
 
@@ -769,7 +457,7 @@ CREATE TABLE playlists (
 
     -- timestamps
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NULL,
+    updated_at DATETIME NULL, is_smart INTEGER NOT NULL DEFAULT 0, rules TEXT NULL, pinned INTEGER NOT NULL DEFAULT 1, is_mix INTEGER NOT NULL DEFAULT 0, server_id INTEGER NULL REFERENCES media_servers(id) ON DELETE CASCADE, remote_id TEXT NULL, remote_extra TEXT NULL, source_id INTEGER NOT NULL DEFAULT 0, auto_export INTEGER NOT NULL DEFAULT 0, export_file TEXT NULL,
 
     FOREIGN KEY (profil_id) REFERENCES profil(id)
         ON DELETE CASCADE
@@ -780,10 +468,6 @@ CREATE TABLE playlists (
         ON UPDATE CASCADE
 );
 
--- =========================
--- playlist_items
--- =========================
-DROP TABLE IF EXISTS "playlist_items";
 CREATE TABLE playlist_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
 
@@ -803,19 +487,6 @@ CREATE TABLE playlist_items (
     UNIQUE (playlist_id, library_track_id)
 );
 
-DROP INDEX IF EXISTS "idx_playlist_items_playlist";
-CREATE INDEX idx_playlist_items_playlist
-    ON playlist_items(playlist_id);
-
-DROP INDEX IF EXISTS "idx_playlist_items_sort";
-CREATE INDEX idx_playlist_items_sort
-    ON playlist_items(playlist_id, sort_index);
-
-
--- =========================
--- profil
--- =========================
-DROP TABLE IF EXISTS "profil";
 CREATE TABLE profil (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
 
@@ -844,23 +515,18 @@ CREATE TABLE profil (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
-DROP INDEX IF EXISTS "idx_profil_user";
-CREATE INDEX idx_profil_user ON profil(user_id);
+-- Préférences d'un profil d'écoute (accueil, effets, apparence…) : des paires
+-- clé/valeur, comme les réglages de RustMusic 0.4, mais propres à chaque profil.
+-- Les réglages du serveur restent dans `settings`.
+CREATE TABLE profil_settings (
+    profil_id INTEGER NOT NULL,
+    key       TEXT    NOT NULL,
+    value     TEXT    NOT NULL,
+    PRIMARY KEY (profil_id, key),
+    FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE
+);
 
-DROP INDEX IF EXISTS "idx_profil_active";
-CREATE INDEX idx_profil_active ON profil(is_active);
-
-DROP INDEX IF EXISTS "idx_profil_name";
-CREATE INDEX idx_profil_name ON profil(name);
-
--- INSERT PROFIL PAR DEFAULT
-INSERT INTO profil (id, name, role, is_active)
-VALUES (1, 'Default', 'admin', 1);
-
--- =========================
--- Queue
--- =========================
-CREATE TABLE IF NOT EXISTS queue_state (
+CREATE TABLE queue_state (
     profil_id INTEGER PRIMARY KEY,
     current_index INTEGER NOT NULL DEFAULT -1,
     is_shuffled BOOLEAN NOT NULL DEFAULT 0,
@@ -868,12 +534,7 @@ CREATE TABLE IF NOT EXISTS queue_state (
     FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE
 );
 
--- On initialise la ligne par défaut
-INSERT OR IGNORE INTO queue_state (profil_id, current_index, is_shuffled, repeat_mode) 
-VALUES (1, -1, 0, 'off');
-
--- 2. Table des pistes
-CREATE TABLE IF NOT EXISTS queue_tracks (
+CREATE TABLE queue_tracks (
     queue_id TEXT PRIMARY KEY,
     profil_id INTEGER NOT NULL DEFAULT 1,
     position INTEGER NOT NULL,
@@ -885,67 +546,466 @@ CREATE TABLE IF NOT EXISTS queue_tracks (
     FOREIGN KEY (profil_id) REFERENCES queue_state(profil_id) ON DELETE CASCADE
 );
 
--- 3. L'index optimisé pour charger la file ultra vite
-CREATE INDEX IF NOT EXISTS idx_queue_tracks_profil_position 
-ON queue_tracks(profil_id, position);
--- =========================
--- recent_files
--- =========================
-DROP TABLE IF EXISTS "recent_files";
-CREATE TABLE recent_files (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    library_id INTEGER NOT NULL,
-    path TEXT NOT NULL UNIQUE,
-    last_played_at DATETIME NOT NULL,
-    last_position REAL DEFAULT 0,
-    play_count INTEGER DEFAULT 1,
-
-    FOREIGN KEY(library_id) REFERENCES library_cache(id)
-        ON DELETE CASCADE
-);
-
-DROP INDEX IF EXISTS "idx_recent_files_last_played";
-CREATE INDEX idx_recent_files_last_played
-    ON recent_files(last_played_at DESC);
-
-DROP INDEX IF EXISTS "idx_recent_files_library";
-CREATE INDEX idx_recent_files_library
-    ON recent_files(library_id);
-
-DROP INDEX IF EXISTS "idx_recent_files_path";
-CREATE INDEX idx_recent_files_path
-    ON recent_files(path);
-
--- =========================
--- settings
--- =========================
-DROP TABLE IF EXISTS "settings";
 CREATE TABLE settings (
     key TEXT PRIMARY KEY,
     value TEXT
 );
 
--- =========================
--- track_liked
--- =========================
-DROP TABLE IF EXISTS "track_liked";
 CREATE TABLE track_liked (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   profil_id INTEGER NOT NULL,
   library_cache_id INTEGER,
   path TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, source_id INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE,
   FOREIGN KEY (library_cache_id) REFERENCES library_cache(id) ON DELETE SET NULL,
 
   UNIQUE(profil_id, path)
 );
 
+CREATE TABLE lyrics (
+    track_id      TEXT PRIMARY KEY,
+    plain         TEXT,
+    synced        TEXT,
+    source        TEXT NOT NULL,
+    fetched_at    INTEGER NOT NULL,
+    lrclib_id     INTEGER,
+    FOREIGN KEY (track_id) REFERENCES library_tracks(id) ON DELETE CASCADE
+);
 
--- =========================
--- TRIGGERS
--- =========================
-DROP TRIGGER IF EXISTS "prevent_delete_admin_profil";
+CREATE TABLE batch_journal (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  library_id INTEGER,
+  -- 'rename' | 'restructure'
+  kind TEXT NOT NULL,
+  -- Le motif employé, pour reconnaître un lot dans la liste.
+  pattern TEXT,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  total INTEGER NOT NULL DEFAULT 0,
+  succeeded INTEGER NOT NULL DEFAULT 0,
+  failed INTEGER NOT NULL DEFAULT 0,
+  -- Renseigné une fois le lot annulé — un lot ne s'annule pas deux fois.
+  undone_at DATETIME,
+  FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE SET NULL
+);
+
+CREATE TABLE batch_journal_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  batch_id TEXT NOT NULL,
+  before_path TEXT NOT NULL,
+  tags_before TEXT,
+  after_path TEXT NOT NULL,
+  -- Date de modification du fichier **juste après** l'opération. Si elle a
+  -- changé depuis, le fichier a été retouché entre-temps : l'annuler le
+  -- ramènerait à son ancien nom en laissant croire qu'on a tout remis en état.
+  modified_at INTEGER,
+  -- 'done' | 'failed' | 'undone'
+  status TEXT NOT NULL DEFAULT 'done',
+  error TEXT,
+  FOREIGN KEY (batch_id) REFERENCES batch_journal(id) ON DELETE CASCADE
+);
+
+CREATE TABLE library_tracks (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  library_id INTEGER NOT NULL,
+  file_id TEXT NOT NULL,
+  cache_id INTEGER,
+  artist_id TEXT,
+  library_album_id TEXT,
+  title TEXT NOT NULL,
+  title_normalized TEXT NOT NULL,
+  track_number INTEGER,
+  disc_number INTEGER DEFAULT 1,
+  tags TEXT,
+  duration REAL,
+  bitrate INTEGER,
+  sample_rate INTEGER,
+  play_count INTEGER DEFAULT 0,
+  last_played_at DATETIME,
+  rating REAL,
+  favorite BOOLEAN DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE,
+  FOREIGN KEY (file_id) REFERENCES library_files(id) ON DELETE CASCADE,
+  FOREIGN KEY (cache_id) REFERENCES library_cache(id) ON DELETE SET NULL,
+  FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE SET NULL,
+  FOREIGN KEY (library_album_id) REFERENCES library_albums(id) ON DELETE SET NULL,
+  UNIQUE (library_id, file_id)
+);
+
+CREATE TABLE library_albums (
+  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  library_id INTEGER NOT NULL,
+  artist_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  title_normalized TEXT NOT NULL,
+  album_dir TEXT,
+  year INTEGER,
+  genre TEXT,
+  cover_url TEXT,
+  musicbrainz_id TEXT UNIQUE,
+  album_type TEXT DEFAULT 'album',
+  total_tracks INTEGER DEFAULT 0,
+  total_duration REAL DEFAULT 0,
+  notes TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE,
+  FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE SET NULL,
+  UNIQUE (library_id, title_normalized, album_dir)
+);
+
+CREATE TABLE library_pins (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  library_id INTEGER NOT NULL,
+  library_album_id TEXT NULL,
+  artist_id TEXT NULL,
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE CASCADE,
+  FOREIGN KEY (library_album_id) REFERENCES library_albums(id) ON DELETE CASCADE,
+  FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE CASCADE,
+  CHECK ((library_album_id IS NULL) <> (artist_id IS NULL)),
+  UNIQUE (library_id, library_album_id),
+  UNIQUE (library_id, artist_id)
+);
+
+CREATE TABLE podcasts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profil_id INTEGER NOT NULL,
+  feed_url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  author TEXT NULL,
+  description TEXT NULL,
+  image_url TEXT NULL,
+  cover_path TEXT NULL,
+  link TEXT NULL,
+  language TEXT NULL,
+  -- Validateurs HTTP : un flux inchangé n'est pas retéléchargé.
+  etag TEXT NULL,
+  last_modified TEXT NULL,
+  checked_at DATETIME NULL,
+  auto_download INTEGER NOT NULL DEFAULT 0,
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, pinned INTEGER NOT NULL DEFAULT 0, listen_hidden_at DATETIME NULL, playback_speed REAL NULL,
+  FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE,
+  UNIQUE (profil_id, feed_url)
+);
+
+CREATE TABLE podcast_episodes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  podcast_id INTEGER NOT NULL,
+  -- Identifiant stable donné par le flux (à défaut, l'adresse du fichier).
+  guid TEXT NOT NULL,
+  title TEXT NOT NULL,
+  -- HTML du flux, tel quel : nettoyé à l'affichage.
+  description TEXT NULL,
+  -- Texte brut court, pour les listes.
+  summary TEXT NULL,
+  published_at DATETIME NULL,
+  duration INTEGER NULL,
+  audio_url TEXT NOT NULL,
+  audio_type TEXT NULL,
+  audio_size INTEGER NULL,
+  image_url TEXT NULL,
+  season INTEGER NULL,
+  episode INTEGER NULL,
+  -- Fichier téléchargé, s'il l'est.
+  file_path TEXT NULL,
+  -- Secondes écoutées.
+  position REAL NOT NULL DEFAULT 0,
+  played INTEGER NOT NULL DEFAULT 0,
+  played_at DATETIME NULL,
+  -- Paru depuis l'abonnement et pas encore écouté : le badge « nouveaux ».
+  is_new INTEGER NOT NULL DEFAULT 0, local_path TEXT NULL, chapters_url TEXT NULL, chapters TEXT NULL,
+  FOREIGN KEY (podcast_id) REFERENCES podcasts(id) ON DELETE CASCADE,
+  UNIQUE (podcast_id, guid)
+);
+
+CREATE TABLE radio_stations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profil_id INTEGER NOT NULL,
+  -- Identifiant Radio Browser ; NULL pour une adresse collée.
+  uuid TEXT NULL,
+  name TEXT NOT NULL,
+  stream_url TEXT NOT NULL,
+  homepage TEXT NULL,
+  favicon_url TEXT NULL,
+  logo_path TEXT NULL,
+  country_code TEXT NULL,
+  -- Genres séparés par des virgules.
+  tags TEXT NOT NULL DEFAULT '',
+  codec TEXT NULL,
+  bitrate INTEGER NULL,
+  reduced_quality INTEGER NOT NULL DEFAULT 0,
+  position INTEGER NOT NULL DEFAULT 0,
+  last_played_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE,
+  UNIQUE (profil_id, stream_url)
+);
+
+CREATE TABLE radio_recent (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profil_id INTEGER NOT NULL,
+  uuid TEXT NULL,
+  name TEXT NOT NULL,
+  stream_url TEXT NOT NULL,
+  homepage TEXT NULL,
+  favicon_url TEXT NULL,
+  logo_path TEXT NULL,
+  country_code TEXT NULL,
+  tags TEXT NOT NULL DEFAULT '',
+  codec TEXT NULL,
+  bitrate INTEGER NULL,
+  reduced_quality INTEGER NOT NULL DEFAULT 0,
+  played_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE,
+  UNIQUE (profil_id, stream_url)
+);
+
+CREATE TABLE media_servers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profil_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  url TEXT NOT NULL,
+  username TEXT NOT NULL,
+  token TEXT NULL,
+  salt TEXT NULL,
+  api_key TEXT NULL,
+  -- Désactivé : ses bibliothèques disparaissent du sélecteur, sans rien perdre.
+  enabled INTEGER NOT NULL DEFAULT 1,
+  server_type TEXT NULL,
+  server_version TEXT NULL,
+  open_subsonic INTEGER NOT NULL DEFAULT 0,
+  -- Extensions OpenSubsonic, séparées par des virgules.
+  extensions TEXT NOT NULL DEFAULT '',
+  -- Transcodage demandé au serveur ; NULL = fichier d'origine.
+  transcode_format TEXT NULL,
+  transcode_bitrate INTEGER NULL,
+  last_sync_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, kind TEXT NOT NULL DEFAULT 'subsonic', user_id TEXT NULL, pin_playlists INTEGER NOT NULL DEFAULT 0, device_id TEXT NULL,
+  FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE,
+  UNIQUE (profil_id, url, username)
+);
+
+CREATE TABLE server_outbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  server_id INTEGER NOT NULL,
+  -- star | unstar | rating | scrobble
+  action TEXT NOT NULL,
+  song_id TEXT NOT NULL,
+  -- Note 0 à 5, ou instant de l'écoute (millisecondes).
+  value INTEGER NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (server_id) REFERENCES media_servers(id) ON DELETE CASCADE
+);
+
+CREATE TABLE offline_tracks (
+  -- Chemin `subsonic://…` du morceau.
+  path TEXT PRIMARY KEY,
+  server_id INTEGER NOT NULL,
+  -- Fichier téléchargé ; NULL tant qu'il est en attente.
+  file TEXT NULL,
+  size INTEGER NULL,
+  added_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (server_id) REFERENCES media_servers(id) ON DELETE CASCADE
+);
+
+CREATE TABLE radio_titles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profil_id INTEGER NOT NULL,
+  station TEXT NOT NULL,
+  stream_url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  played_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE
+);
+
+CREATE TABLE recent_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profil_id INTEGER NOT NULL,
+    library_cache_id INTEGER NULL,
+    path TEXT NOT NULL,
+    last_played_at DATETIME NOT NULL,
+    last_position REAL DEFAULT 0,
+    play_count INTEGER DEFAULT 1,
+    source_id INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (profil_id, path),
+    FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE,
+    FOREIGN KEY (library_cache_id) REFERENCES library_cache(id) ON DELETE CASCADE
+);
+
+CREATE TABLE scrobble_accounts (
+  profil_id INTEGER NOT NULL,
+  service TEXT NOT NULL,
+  token TEXT NOT NULL,
+  user_name TEXT NOT NULL,
+  -- Annoncer aussi le morceau en cours.
+  now_playing INTEGER NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, api_key TEXT NULL, api_secret TEXT NULL,
+  PRIMARY KEY (profil_id, service),
+  FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE
+);
+
+CREATE TABLE scrobble_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profil_id INTEGER NOT NULL,
+  service TEXT NOT NULL,
+  listened_at INTEGER NOT NULL,
+  artist TEXT NOT NULL,
+  title TEXT NOT NULL,
+  album TEXT NULL,
+  duration_ms INTEGER NULL,
+  FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE
+);
+
+CREATE TABLE artist_check_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  finished_at DATETIME NULL,
+  checked INTEGER NOT NULL DEFAULT 0,
+  -- Interrompue (hors connexion…) : le reste sera vérifié la fois suivante.
+  error TEXT NULL
+);
+
+CREATE TABLE artist_split_rules (
+  -- Nom en minuscules, sans espaces autour.
+  name_key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  -- whole (un seul artiste) | split (plusieurs) | unknown (à vérifier)
+  decision TEXT NOT NULL,
+  -- Les artistes, en JSON ; pour « unknown », la découpe proposée.
+  parts TEXT NULL,
+  -- tag (ARTISTS) | musicbrainz | user
+  source TEXT NOT NULL,
+  run_id INTEGER NULL REFERENCES artist_check_runs(id) ON DELETE SET NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE composer_images (
+  -- Nom normalisé, comme `artists.name_normalized`.
+  name_key TEXT PRIMARY KEY,
+  -- Chemin de la photo ; "" = cherchée sans résultat.
+  image_url TEXT NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE subsonic_credentials (
+  profil_id INTEGER PRIMARY KEY,
+  login TEXT NOT NULL UNIQUE,
+  password TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_used_at TEXT NULL,
+  FOREIGN KEY (profil_id) REFERENCES profil(id) ON DELETE CASCADE
+);
+
+-- ═══ Index ═══
+
+CREATE UNIQUE INDEX idx_users_username ON users(username);
+CREATE UNIQUE INDEX idx_users_email ON users(email);
+CREATE UNIQUE INDEX idx_roles_code ON roles(code);
+CREATE INDEX idx_user_roles_role ON user_roles(role_id);
+CREATE UNIQUE INDEX idx_sessions_token ON user_device_sessions(token_hash);
+CREATE INDEX idx_sessions_user ON user_device_sessions(user_id);
+CREATE INDEX idx_sessions_expires ON user_device_sessions(expires_at);
+CREATE UNIQUE INDEX idx_totp_recovery_unique ON user_totp_recovery(user_id, code_hash);
+CREATE INDEX idx_totp_recovery_unused ON user_totp_recovery(user_id, used_at);
+CREATE INDEX idx_2fa_codes_user ON user_two_factor_codes(user_id, expires_at);
+CREATE UNIQUE INDEX idx_user_tokens_hash ON user_tokens(token_hash);
+CREATE INDEX idx_user_tokens_user ON user_tokens(user_id, token_type);
+CREATE INDEX idx_login_history_user ON user_login_history(user_id, created_at);
+CREATE INDEX idx_login_history_date ON user_login_history(created_at);
+CREATE INDEX idx_login_history_ip ON user_login_history(ip_address, created_at);
+CREATE INDEX idx_user_libraries_library ON user_libraries(library_id);
+CREATE UNIQUE INDEX idx_artists_name_normalized
+ON artists(name_normalized);
+CREATE INDEX idx_artists_musicbrainz ON artists(musicbrainz_id);
+CREATE INDEX idx_library_position ON library(position);
+CREATE INDEX idx_library_profil_id ON library(profil_id);
+CREATE UNIQUE INDEX uniq_library_name_per_profil
+ON library(profil_id, name);
+CREATE INDEX idx_laa_library_artist_album
+ON library_album_artists(library_id, artist_id, library_album_id);
+CREATE INDEX idx_laa_album_id
+ON library_album_artists(library_album_id);
+CREATE INDEX idx_library_artists_artist ON library_artists(artist_id);
+CREATE INDEX idx_library_artists_created_at ON library_artists(created_at);
+CREATE INDEX idx_library_artists_library ON library_artists(library_id);
+CREATE INDEX idx_library_title ON library_cache(title);
+CREATE INDEX idx_library_artist ON library_cache(artist);
+CREATE INDEX idx_library_album ON library_cache(album);
+CREATE INDEX idx_library_dirs_active ON library_dirs(library_id, is_active);
+CREATE INDEX idx_library_dirs_library ON library_dirs(library_id);
+CREATE INDEX idx_library_files_hash ON library_files(file_hash);
+CREATE INDEX idx_library_files_library ON library_files(library_id);
+CREATE INDEX idx_library_files_parent ON library_files(library_dir_id);
+CREATE INDEX idx_library_files_status ON library_files(library_id, status);
+CREATE INDEX idx_lta_track_id
+ON library_track_artists (library_track_id);
+CREATE INDEX idx_lta_artist_id
+ON library_track_artists (artist_id);
+CREATE INDEX idx_lta_library_id
+ON library_track_artists (library_id);
+CREATE INDEX idx_lta_library_track
+ON library_track_artists (library_id, library_track_id);
+CREATE INDEX idx_playlist_items_playlist
+    ON playlist_items(playlist_id);
+CREATE INDEX idx_playlist_items_sort
+    ON playlist_items(playlist_id, sort_index);
+CREATE INDEX idx_profil_user ON profil(user_id);
+CREATE INDEX idx_profil_active ON profil(is_active);
+CREATE INDEX idx_profil_name ON profil(name);
+CREATE INDEX idx_queue_tracks_profil_position 
+ON queue_tracks(profil_id, position);
+CREATE INDEX idx_lyrics_source ON lyrics(source);
+CREATE INDEX idx_lyrics_fetched_at ON lyrics(fetched_at);
+CREATE INDEX idx_batch_journal_items_batch ON batch_journal_items(batch_id);
+CREATE INDEX idx_batch_journal_created ON batch_journal(created_at DESC);
+CREATE UNIQUE INDEX uniq_library_default_per_profil
+ON library(profil_id) WHERE is_default = 1;
+CREATE INDEX idx_library_tracks_album ON library_tracks(library_album_id);
+CREATE INDEX idx_library_tracks_artist ON library_tracks(artist_id);
+CREATE INDEX idx_library_tracks_library ON library_tracks(library_id);
+CREATE INDEX idx_library_tracks_played ON library_tracks(last_played_at);
+CREATE INDEX idx_library_tracks_title ON library_tracks(title_normalized);
+CREATE INDEX idx_lt_library_id ON library_tracks(library_id);
+CREATE INDEX idx_lt_file_id ON library_tracks(file_id);
+CREATE INDEX idx_lt_cache_id ON library_tracks(cache_id);
+CREATE INDEX idx_lt_play_count ON library_tracks(library_id, play_count DESC);
+CREATE INDEX idx_lt_artist_id ON library_tracks(artist_id);
+CREATE INDEX idx_lt_album_id ON library_tracks(library_album_id);
+CREATE INDEX idx_library_albums_artist ON library_albums(artist_id);
+CREATE INDEX idx_library_albums_library ON library_albums(library_id);
+CREATE INDEX idx_library_albums_year ON library_albums(year);
+CREATE INDEX idx_library_albums_library_title ON library_albums(library_id, title_normalized);
+CREATE INDEX idx_library_pins_library ON library_pins(library_id);
+CREATE INDEX idx_podcasts_profil ON podcasts(profil_id);
+CREATE INDEX idx_podcast_episodes_published ON podcast_episodes(podcast_id, published_at DESC);
+CREATE INDEX idx_podcast_episodes_local_path ON podcast_episodes(local_path);
+CREATE INDEX idx_radio_stations_profil ON radio_stations(profil_id, position);
+CREATE INDEX idx_radio_recent_profil ON radio_recent(profil_id, played_at);
+CREATE INDEX idx_server_outbox_server ON server_outbox(server_id, id);
+CREATE UNIQUE INDEX idx_playlists_remote ON playlists(server_id, remote_id);
+CREATE INDEX idx_offline_tracks_server ON offline_tracks(server_id);
+CREATE INDEX idx_radio_titles_profil ON radio_titles(profil_id, id DESC);
+CREATE INDEX idx_track_liked_source ON track_liked (profil_id, source_id, created_at DESC);
+CREATE INDEX idx_playlists_source ON playlists (profil_id, source_id);
+CREATE INDEX idx_recent_files_profile ON recent_files (profil_id, source_id, last_played_at DESC);
+CREATE INDEX idx_recent_files_cache ON recent_files (library_cache_id);
+CREATE INDEX idx_scrobble_queue ON scrobble_queue (profil_id, service, listened_at);
+CREATE INDEX idx_artist_split_rules_run ON artist_split_rules (run_id);
+CREATE INDEX idx_lt_library_title ON library_tracks(library_id, title_normalized);
+
+-- ═══ Données de départ ═══
+-- Le profil par défaut, rattaché au compte administrateur par l'assistant d'installation.
+
+INSERT INTO profil (id, name, color, is_active, role) VALUES (1, 'Default', '#22c55e', 1, 'admin');
+INSERT INTO queue_state (profil_id, current_index, is_shuffled, repeat_mode) VALUES (1, -1, 0, 'off');
+
+-- ═══ Déclencheurs ═══
+
 CREATE TRIGGER prevent_delete_admin_profil
 BEFORE DELETE ON profil
 FOR EACH ROW
@@ -954,7 +1014,7 @@ BEGIN
     SELECT RAISE(ABORT, 'Impossible de supprimer le profil administrateur par défaut');
 END;
 
-CREATE TRIGGER IF NOT EXISTS prevent_delete_default_queue_state
+CREATE TRIGGER prevent_delete_default_queue_state
 BEFORE DELETE ON queue_state
 FOR EACH ROW
 WHEN OLD.profil_id = 1
@@ -962,7 +1022,6 @@ BEGIN
     SELECT RAISE(ABORT, 'Action interdite : Impossible de supprimer la config du profil par défaut');
 END;
 
-DROP TRIGGER IF EXISTS "trg_playlists_update";
 CREATE TRIGGER trg_playlists_update 
 AFTER UPDATE ON playlists
 FOR EACH ROW
@@ -972,8 +1031,56 @@ BEGIN
     WHERE id = NEW.id;
 END;
 
+CREATE TRIGGER trg_library_artists_insert
+AFTER INSERT ON library_artists
+FOR EACH ROW
+BEGIN
+  UPDATE library
+  SET total_artists = total_artists + 1
+  WHERE id = NEW.library_id;
+END;
 
--- TRIGGERS FOR LIBRARY
+CREATE TRIGGER trg_library_artists_delete
+AFTER DELETE ON library_artists
+FOR EACH ROW
+BEGIN
+  UPDATE library
+  SET total_artists = total_artists - 1
+  WHERE id = OLD.library_id;
+END;
+
+CREATE TRIGGER trg_library_albums_insert
+AFTER INSERT ON library_albums
+FOR EACH ROW
+BEGIN
+  -- Update library
+  UPDATE library
+  SET total_albums = total_albums + 1
+  WHERE id = NEW.library_id;
+
+  -- Update library_artists (exemple)
+  UPDATE library_artists
+  SET total_albums = total_albums + 1
+  WHERE library_id = NEW.library_id
+  AND artist_id = NEW.artist_id;
+END;
+
+CREATE TRIGGER trg_library_albums_delete
+AFTER DELETE ON library_albums
+FOR EACH ROW
+BEGIN
+  -- Update library
+  UPDATE library
+  SET total_albums = total_albums - 1
+  WHERE id = OLD.library_id;
+
+  -- Mise à jour de library_artists
+  UPDATE library_artists
+  SET total_albums = total_albums - 1
+  WHERE library_id = OLD.library_id
+    AND artist_id = OLD.artist_id;
+END;
+
 CREATE TRIGGER trg_library_tracks_insert
 AFTER INSERT ON library_tracks
 FOR EACH ROW
@@ -1016,58 +1123,6 @@ BEGIN
   WHERE id = OLD.library_album_id;
 END;
 
-CREATE TRIGGER trg_library_albums_insert
-AFTER INSERT ON library_albums
-FOR EACH ROW
-BEGIN
-  -- Update library
-  UPDATE library
-  SET total_albums = total_albums + 1
-  WHERE id = NEW.library_id;
-
-  -- Update library_artists (exemple)
-  UPDATE library_artists
-  SET total_albums = total_albums + 1
-  WHERE library_id = NEW.library_id
-  AND artist_id = NEW.artist_id;
-END;
-
-CREATE TRIGGER trg_library_albums_delete
-AFTER DELETE ON library_albums
-FOR EACH ROW
-BEGIN
-  -- Update library
-  UPDATE library
-  SET total_albums = total_albums - 1
-  WHERE id = OLD.library_id;
-
-  -- Mise à jour de library_artists
-  UPDATE library_artists
-  SET total_albums = total_albums - 1
-  WHERE library_id = OLD.library_id
-    AND artist_id = OLD.artist_id;
-END;
-
-CREATE TRIGGER trg_library_artists_insert
-AFTER INSERT ON library_artists
-FOR EACH ROW
-BEGIN
-  UPDATE library
-  SET total_artists = total_artists + 1
-  WHERE id = NEW.library_id;
-END;
-
-CREATE TRIGGER trg_library_artists_delete
-AFTER DELETE ON library_artists
-FOR EACH ROW
-BEGIN
-  UPDATE library
-  SET total_artists = total_artists - 1
-  WHERE id = OLD.library_id;
-END;
-
-DROP TRIGGER IF EXISTS trg_library_album_artists_insert;
-
 CREATE TRIGGER trg_library_album_artists_insert
 AFTER INSERT ON library_album_artists
 FOR EACH ROW
@@ -1088,8 +1143,6 @@ BEGIN
   WHERE library_id = NEW.library_id
     AND artist_id = NEW.artist_id;
 END;
-
-DROP TRIGGER IF EXISTS trg_library_album_artists_delete;
 
 CREATE TRIGGER trg_library_album_artists_delete
 AFTER DELETE ON library_album_artists
@@ -1125,61 +1178,23 @@ BEGIN
     AND artist_id = OLD.artist_id;
 END;
 
-
--- =========================
--- lyrics
--- =========================
--- Table dédiée pour les paroles synchronisées et statiques.
--- Séparée de library_tracks pour ne pas alourdir cette table très requêtée
--- (les paroles peuvent peser 5-15 KB par morceau, soit potentiellement
--- plusieurs centaines de Mo sur une grosse bibliothèque).
---
--- Cascade : si un morceau est supprimé, ses paroles partent avec lui.
--- Si l'utilisateur réimporte plus tard, on re-fetchera.
-CREATE TABLE IF NOT EXISTS lyrics (
-    track_id      TEXT PRIMARY KEY,
-    plain         TEXT,
-    synced        TEXT,
-    source        TEXT NOT NULL,
-    fetched_at    INTEGER NOT NULL,
-    lrclib_id     INTEGER,
-    FOREIGN KEY (track_id) REFERENCES library_tracks(id) ON DELETE CASCADE
+-- Cache des conversions : les fichiers convertis pour le téléchargement (DSD → FLAC,
+-- pistes d'images SACD, AAC…), rangés sous `<clé>.<flac|wav|aac>` dans le dossier du
+-- cache. Une ligne par fichier présent sur le disque ; la clé condense le chemin en
+-- bibliothèque, la taille et la date du fichier source, le format et ses limites.
+-- `track_id` n'est pas une clé étrangère : un rescan peut renuméroter les morceaux,
+-- le fichier converti reste valable tant que la source n'a pas changé.
+CREATE TABLE transcode_cache (
+    key          TEXT    PRIMARY KEY,
+    track_id     TEXT,
+    source_path  TEXT    NOT NULL,
+    format       TEXT    NOT NULL,
+    bitrate      INTEGER,
+    size         INTEGER NOT NULL,
+    created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    last_used_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    hits         INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE INDEX IF NOT EXISTS idx_lyrics_source ON lyrics(source);
-CREATE INDEX IF NOT EXISTS idx_lyrics_fetched_at ON lyrics(fetched_at);
-
-CREATE TABLE batch_journal (
-  id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-  library_id INTEGER,
-  -- 'rename' | 'restructure'
-  kind TEXT NOT NULL,
-  -- Le motif employé, pour reconnaître un lot dans la liste.
-  pattern TEXT,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  total INTEGER NOT NULL DEFAULT 0,
-  succeeded INTEGER NOT NULL DEFAULT 0,
-  failed INTEGER NOT NULL DEFAULT 0,
-  -- Renseigné une fois le lot annulé — un lot ne s'annule pas deux fois.
-  undone_at DATETIME,
-  FOREIGN KEY (library_id) REFERENCES library(id) ON DELETE SET NULL
-);
-
-CREATE TABLE batch_journal_items (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  batch_id TEXT NOT NULL,
-  before_path TEXT NOT NULL,
-  tags_before TEXT,
-  after_path TEXT NOT NULL,
-  -- Date de modification du fichier **juste après** l'opération. Si elle a
-  -- changé depuis, le fichier a été retouché entre-temps : l'annuler le
-  -- ramènerait à son ancien nom en laissant croire qu'on a tout remis en état.
-  modified_at INTEGER,
-  -- 'done' | 'failed' | 'undone'
-  status TEXT NOT NULL DEFAULT 'done',
-  error TEXT,
-  FOREIGN KEY (batch_id) REFERENCES batch_journal(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_batch_journal_items_batch ON batch_journal_items(batch_id);
-CREATE INDEX idx_batch_journal_created ON batch_journal(created_at DESC);
+-- Purge : les moins récemment servis partent les premiers.
+CREATE INDEX idx_transcode_cache_last_used ON transcode_cache(last_used_at);

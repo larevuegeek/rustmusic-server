@@ -1,0 +1,28 @@
+# Installation complète : réseau de l'hôte, pour tout ce qui passe par le multicast.
+#
+#   - serveur DLNA (téléviseurs, amplis, Kodi…) ;
+#   - annonce aux applications RustMusic (mDNS), qui trouvent le serveur seules ;
+#   - lecteurs réseau (UPnP, AirPlay, Sonos) et télécommande d'ampli ;
+#   - sortie sur la carte son ou le DAC USB branché au NAS.
+#
+#   docker compose -f deploy/docker/compose.host.yaml up -d
+#
+# En réseau hôte, `ports` ne sert plus : l'interface écoute sur le port PORT du NAS.
+services:
+  rustmusic:
+    image: ghcr.io/larevuegeek/rustmusic-server:latest
+    container_name: rustmusic
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: Europe/Paris
+      PUID: "1000"
+      PGID: "1000"
+      # Port de l'interface, si 3000 est déjà pris sur le NAS :
+      PORT: "3000"
+    volumes:
+      - ./rustmusic-data:/data
+      - /chemin/vers/musique:/music:rw
+    # Carte son / DAC USB du NAS (à retirer s'il n'y en a pas) :
+    devices:
+      - /dev/snd:/dev/snd

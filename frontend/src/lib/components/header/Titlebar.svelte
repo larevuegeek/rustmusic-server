@@ -1,0 +1,103 @@
+<script lang="ts">
+    // Barre du haut (barre de titre de la 0.4) : la marque et le repli de la barre latérale,
+    // puis la navigation, la recherche, et les actions — minuteur, mini-lecteur, thème, profil.
+    // Dans le navigateur, pas de contrôles de fenêtre : le mini-lecteur garde leur place.
+    import Icon from "@iconify/svelte";
+
+    import { t } from "$lib/i18n/i18n";
+    import ProfilSelectorInput from "$lib/components/header/ProfilSelectorInput.svelte";
+    import SleepTimerButton from "$lib/components/player/SleepTimerButton.svelte";
+    import SearchAutocomplete from "$lib/components/search/SearchAutocomplete.svelte";
+    import SidebarButton from "$lib/components/sidebar/SidebarButton.svelte";
+    import LogoRustMusic from "$lib/components/ui/logo/LogoRustMusic.svelte";
+    import SwitchTheme from "$lib/components/ui/input/SwitchTheme.svelte";
+    import WhatsNewButton from "$lib/components/whatsnew/WhatsNewButton.svelte";
+    import { settingsStore } from "$lib/stores/settings/settings.store";
+    import { miniPlayerActive, toggleMiniPlayer } from "$lib/stores/ui/miniPlayer.store";
+    import { shellSettings } from "$lib/stores/ui/shellSettings.store";
+    import { sidebarOpen } from "$lib/stores/ui/sidebar.store";
+
+    const replie = $derived($shellSettings.sidebar_collapsed);
+</script>
+
+{#snippet separateur()}
+    <span class="w-px h-6 shrink-0 bg-(--c-bord) dark:bg-white/10"></span>
+{/snippet}
+
+<header
+    class="shell-barre relative z-30 flex items-center h-15 select-none shrink-0
+           bg-(--c-barre) dark:bg-zinc-950/50 backdrop-blur-md border-b border-(--c-bord) dark:border-white/6"
+    style="font-family: 'Figtree Variable', 'Inter Variable', system-ui, sans-serif;"
+>
+    <!-- Marque. `sidebar` pour les couleurs du bouton, pas pour le fond. Le bouton de repli suit
+         le logo, presque collé ; caché sur mobile, où la barre s'ouvre par le menu. -->
+    <div class="sidebar hidden sm:flex items-center gap-1 h-full pl-5 pr-3 shrink-0">
+        <a href="/account" class="flex" aria-label={$t("nav.home")}><LogoRustMusic width={140} /></a>
+        <span class="hidden md:flex">
+            <SidebarButton
+                icon={replie ? "material-symbols:left-panel-open-outline-rounded" : "material-symbols:left-panel-close-outline-rounded"}
+                label={replie ? $t("sidebar.expand") : $t("sidebar.collapse")}
+                taille={18}
+                onclick={() => shellSettings.toggle("sidebar_collapsed")}
+            />
+        </span>
+    </div>
+
+    <span class="hidden sm:flex">{@render separateur()}</span>
+
+    <div class="flex-1 min-w-0 h-full flex items-center gap-2 md:gap-3 px-3 md:px-4">
+        <!-- Menu (mobile) -->
+        <button
+            type="button"
+            onclick={() => sidebarOpen.update((open) => !open)}
+            class="flex md:hidden items-center justify-center w-9 h-9 rounded-lg cursor-pointer transition-colors
+                   text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/60 dark:hover:bg-white/8"
+            aria-label={$t("common.menu")}
+            aria-expanded={$sidebarOpen}
+        >
+            <Icon icon={$sidebarOpen ? "lucide:x" : "lucide:menu"} class="h-5 w-5" />
+        </button>
+
+        <div class="hidden sm:flex items-center gap-0.5">
+            {#each [
+                { action: () => history.back(), icone: "heroicons:chevron-left", label: $t("profil.back") },
+                { action: () => history.forward(), icone: "heroicons:chevron-right", label: $t("player.next") },
+            ] as nav (nav.icone)}
+                <button
+                    type="button"
+                    onclick={nav.action}
+                    class="flex items-center justify-center w-8 h-8 rounded-lg cursor-pointer transition-colors
+                           text-[#1a1c1a] dark:text-neutral-400 hover:text-black dark:hover:text-white hover:bg-[#e5e1d8] dark:hover:bg-white/8"
+                    aria-label={nav.label}
+                    title={nav.label}
+                >
+                    <Icon icon={nav.icone} class="h-5 w-5" />
+                </button>
+            {/each}
+        </div>
+
+        <!-- La recherche passe avant le reste : nom du profil et « Ctrl K » cèdent d'abord. -->
+        <div class="flex-1 min-w-40 max-w-140">
+            <SearchAutocomplete />
+        </div>
+
+        <div class="ml-auto shrink-0 flex items-center gap-1 md:gap-2">
+            <!-- Boutons facultatifs de la 0.4 : chacun se masque depuis les réglages (Général). -->
+            {#if $settingsStore.show_sleep_timer !== "false"}<SleepTimerButton />{/if}
+            <button
+                type="button"
+                class="hidden sm:flex items-center justify-center w-8 h-8 rounded-full cursor-pointer transition-colors
+                       {$miniPlayerActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#5e625d] dark:text-neutral-400 hover:text-[#1a1c1a] dark:hover:text-neutral-200 hover:bg-[#e5e1d8] dark:hover:bg-white/8'}"
+                onclick={() => toggleMiniPlayer()}
+                aria-label={$t("mini.enter")}
+                aria-pressed={$miniPlayerActive}
+                title={$t("mini.enter")}
+            >
+                <Icon icon="lucide:picture-in-picture-2" width="17" />
+            </button>
+            {#if $settingsStore.show_whats_new_button !== "false"}<span class="hidden sm:flex"><WhatsNewButton /></span>{/if}
+            {#if $settingsStore.show_theme_toggle !== "false"}<span class="hidden sm:flex"><SwitchTheme /></span>{/if}
+            <ProfilSelectorInput />
+        </div>
+    </div>
+</header>

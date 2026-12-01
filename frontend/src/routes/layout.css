@@ -1,10 +1,56 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
-@import "@fontsource-variable/inter";
+/* Polices (Inter, Sora, Figtree, JetBrains Mono) : importées par routes/+layout.svelte. */
+/* Habillage de l'application (barre latérale, barre du haut, lecteur), repris de la 0.4. */
+@import "./shell.css";
+@import "./library.css";
+/* Vues reprises de la 0.4 : réglages, playlists, podcasts, radios, recherche, télécommande. */
+@import "./views.css";
+
+/* Thème choisi dans l'interface (classe `dark` sur <html>, posée par le
+   store du thème), et non plus seulement la préférence du système. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Écran peu haut (portable, 900 px et moins) : l'assistant resserre ses espacements */
+@custom-variant short (@media (max-height: 900px));
+
+/* Contraste élevé : textes secondaires et bordures foncés (clair) ou éclaircis
+   (sombre), vert plus soutenu. Les classes Tailwind lisent ces variables. */
+.contrast {
+  --color-neutral-300: oklch(70.8% 0 0);
+  --color-neutral-400: oklch(43.9% 0 0);
+  --color-neutral-500: oklch(37.1% 0 0);
+  --color-neutral-600: oklch(26.9% 0 0);
+  --color-emerald-500: oklch(50.8% 0.118 165.612);
+  --color-emerald-600: oklch(43.2% 0.095 166.913);
+}
+.contrast.dark {
+  --color-neutral-300: oklch(97% 0 0);
+  --color-neutral-400: oklch(92.2% 0 0);
+  --color-neutral-500: oklch(87% 0 0);
+  --color-neutral-600: oklch(87% 0 0);
+  --color-neutral-700: oklch(70.8% 0 0);
+  --color-neutral-800: oklch(55.6% 0 0);
+  --color-emerald-400: oklch(90.5% 0.093 164.15);
+  --color-emerald-500: oklch(84.5% 0.143 164.978);
+}
 
 @theme {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Sora Variable', 'Inter Variable', system-ui, sans-serif;
+  /* Couleur d'accent de la 0.4 : le vert de la marque, sauf si un choix (--acc-*) la remplace. */
+  --color-accent-50: var(--acc-50, #f0fdf4);
+  --color-accent-100: var(--acc-100, #dcfce7);
+  --color-accent-200: var(--acc-200, #bbf7d0);
+  --color-accent-300: var(--acc-300, #86efac);
+  --color-accent-400: var(--acc-400, #4ade80);
+  --color-accent-500: var(--acc-500, #22c55e);
+  --color-accent-600: var(--acc-600, #16a34a);
+  --color-accent-700: var(--acc-700, #15803d);
+  --color-accent-800: var(--acc-800, #166534);
+  --color-accent-900: var(--acc-900, #14532d);
+  --color-accent-950: var(--acc-950, #052e16);
 }
 
 html {
@@ -58,7 +104,7 @@ input:-webkit-autofill:active {
   background: rgb(163 163 163 / 0.45);
 }
 
-@media (prefers-color-scheme: dark) {
+.dark {
   .scrollbar-app {
     scrollbar-color: rgb(82 82 82 / 0.45) transparent;
   }
@@ -133,3 +179,185 @@ input:-webkit-autofill:active {
   0%, 100% { height: 8px; }
   50% { height: 16px; }
 }
+
+/* Assistant d'installation : disque qui miroite, égaliseur, voyants */
+@keyframes install-shimmer {
+  from { transform: rotate(-14deg); }
+  to { transform: rotate(14deg); }
+}
+@keyframes install-eq {
+  from { transform: scaleY(0.25); }
+  to { transform: scaleY(1); }
+}
+@keyframes install-pulse {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
+}
+.install-disc { animation: install-shimmer 8s ease-in-out infinite alternate; }
+.install-bar { animation: install-eq 1s ease-in-out infinite alternate; }
+.install-led { animation: install-pulse 1.4s ease-in-out infinite alternate; }
+
+@media (prefers-reduced-motion: reduce) {
+  .install-disc, .install-bar, .install-led { animation: none; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   DESIGN 0.4 — palette, surfaces teintées et blocs de l'accueil
+   Repris de l'app.css de RustMusic 0.4. Le contraste élevé du serveur est la
+   classe `contrast` sur <html> (et non `data-contrast="high"`).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Palette de la maquette : tons chauds en clair, vert-noir en sombre. */
+:root {
+  --rg-bg: #f6f4ef; --rg-aside: #efece5; --rg-aside-bd: #e2ddd3;
+  --rg-champ: #f8f6f1; --rg-carte: #ffffff; --rg-s2: #f1eee8; --rg-hover: #faf8f4;
+  --rg-bd: #e2ddd3; --rg-bd2: #cfc9bd; --rg-line: #eeeae3;
+  --rg-tx: #1a1c1a; --rg-tx2: #3d403c; --rg-nav: #262925; --rg-sous: #5e625d;
+  --rg-mu: #5e625d; --rg-mu2: #6f736d; --rg-ph: #8a8e88;
+  --rg-g: #16a34a; --rg-gtx: #166534; --rg-gbg: #dcefe1; --rg-off: #d3cdc1;
+  --rg-ver: #f8f6f1; --rg-verbd: #e2ddd3;
+  --rg-creux: #f8f6f1; --rg-creux-on: #eef6f0; --rg-gbd: #bcdcc6;
+  /* Texte posé sur le vert d'accent (lecture, cases cochées). */
+  --rg-on-g: #04140a;
+  --rg-am: #b86e00; --rg-ambg: #fdf3e2; --rg-ambd: #f0d7a8; --rg-amtx: #6b4204;
+}
+.dark {
+  --rg-bg: #0b0d0c; --rg-aside: #0b0d0c; --rg-aside-bd: #161a18;
+  --rg-champ: #131715; --rg-carte: #131715; --rg-s2: #1b211e; --rg-hover: #161b18;
+  --rg-bd: #1f2522; --rg-bd2: #2e3632; --rg-line: #1a1f1c;
+  --rg-tx: #f2f5f3; --rg-tx2: #cfd6d2; --rg-nav: #e3e8e5; --rg-sous: #9aa39e;
+  --rg-mu: #8b948f; --rg-mu2: #6b746f; --rg-ph: #7d8681;
+  --rg-g: #22c55e; --rg-gtx: #22c55e; --rg-gbg: #12301d; --rg-off: #2a312d;
+  --rg-ver: #111412; --rg-verbd: #1c211e;
+  --rg-creux: #0f1211; --rg-creux-on: #0f1a14; --rg-gbd: #1c4a2c;
+  --rg-am: #f0b35a; --rg-ambg: #2a2113; --rg-ambd: #4a3a1c; --rg-amtx: #f3d6a6;
+}
+/* Favoris coupés dans les réglages : le cœur disparaît de partout d'un coup.
+   `display:none` le retire aussi du parcours clavier. */
+html[data-favoris="off"] .favori {
+  display: none !important;
+}
+
+/* Contraste élevé : seul le texte monte, blocs et bordures restent ceux de la maquette. */
+:root.contrast {
+  --rg-tx: #000000; --rg-tx2: #1f2421; --rg-nav: #000000; --rg-sous: #262d29;
+  --rg-mu: #3a433e; --rg-mu2: #4a534e; --rg-ph: #4a534e;
+}
+:root.contrast.dark {
+  --rg-tx: #ffffff; --rg-tx2: #dde3e0; --rg-nav: #ffffff; --rg-sous: #c8d0cc;
+  --rg-mu: #b0b9b4; --rg-mu2: #9aa39e; --rg-ph: #a3aca7;
+}
+
+/* Surfaces teintées : une teinte `--h` par album, mix ou genre. */
+.surface-teintee {
+  background: linear-gradient(120deg, oklch(0.93 0.05 var(--h)) 0%, oklch(0.965 0.02 var(--h)) 55%, oklch(0.99 0 0) 100%);
+  border: 1px solid oklch(0.87 0.04 var(--h));
+}
+.dark .surface-teintee {
+  background: linear-gradient(120deg, oklch(0.32 0.09 var(--h)) 0%, oklch(0.2 0.04 var(--h)) 55%, #121614 100%);
+  border-color: oklch(0.35 0.06 var(--h));
+}
+.accent-teinte { color: oklch(0.45 0.11 var(--h)); }
+.dark .accent-teinte { color: oklch(0.86 0.06 var(--h)); }
+
+/* Bandes des mix et des genres : texte blanc dans les deux thèmes. */
+.bande-teintee { background: linear-gradient(160deg, oklch(0.56 0.13 var(--h)), oklch(0.42 0.1 var(--h))); }
+.dark .bande-teintee { background: linear-gradient(160deg, oklch(0.45 0.12 var(--h)), oklch(0.28 0.07 var(--h))); }
+
+/* Contraste élevé : plus de dégradé, une surface franche et un trait net. */
+:root.contrast.dark .surface-teintee { background: #000; border-color: oklch(0.8 0 0); }
+:root.contrast .accent-teinte { color: oklch(0.3 0 0); }
+:root.contrast.dark .accent-teinte { color: oklch(0.92 0 0); }
+:root.contrast .bande-teintee { background: oklch(0.22 0 0); }
+
+/* Voile des pochettes de mix : la teinte du mix monte depuis le bas. */
+.mix-voile {
+  background: linear-gradient(to top,
+    oklch(0.2 0.07 var(--h) / 0.96) 0%, oklch(0.22 0.07 var(--h) / 0.72) 34%, oklch(0.25 0.06 var(--h) / 0) 70%);
+}
+.mix-accent { color: oklch(0.87 0.1 var(--h)); }
+:root.contrast .mix-voile {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.94), rgba(0, 0, 0, 0.72) 40%, transparent 74%);
+}
+:root.contrast .mix-accent { color: #fff; }
+
+/* Tuiles de genre : fond à peine teinté, lueur d'ambiance au coin de l'icône. */
+.genre-tuile {
+  --lueur: 0.42;
+  background:
+    radial-gradient(85% 110% at 100% 100%, oklch(0.8 0.13 var(--h) / var(--lueur)), transparent 62%),
+    radial-gradient(110% 80% at 0% 0%, oklch(1 0 0 / 0.7), transparent 55%),
+    linear-gradient(160deg, oklch(0.975 0.012 var(--h)), oklch(0.935 0.025 var(--h)));
+  box-shadow: inset 0 0 0 1px oklch(0.55 0.08 var(--h) / 0.18), 0 10px 26px oklch(0.4 0.05 var(--h) / 0.14);
+  transition: --lueur 0.3s, box-shadow 0.3s;
+}
+.genre-tuile:hover { --lueur: 0.62; }
+.genre-titre { color: oklch(0.2 0.02 var(--h)); }
+.genre-compte { color: oklch(0.45 0.07 var(--h)); }
+.genre-icone { color: oklch(0.5 0.15 var(--h)); filter: drop-shadow(0 6px 14px oklch(0.6 0.15 var(--h) / 0.35)); }
+
+.dark .genre-tuile {
+  --lueur: 0.5;
+  background:
+    radial-gradient(85% 110% at 100% 100%, oklch(0.55 0.17 var(--h) / var(--lueur)), transparent 62%),
+    radial-gradient(110% 80% at 0% 0%, oklch(1 0 0 / 0.06), transparent 55%),
+    linear-gradient(160deg, oklch(0.25 0.03 var(--h)), oklch(0.17 0.018 var(--h)));
+  box-shadow: inset 0 0 0 1px oklch(0.7 0.1 var(--h) / 0.16), 0 14px 32px rgba(0, 0, 0, 0.35);
+}
+.dark .genre-tuile:hover { --lueur: 0.75; }
+.dark .genre-titre { color: #fff; }
+.dark .genre-compte { color: oklch(0.8 0.06 var(--h)); }
+.dark .genre-icone { color: oklch(0.88 0.1 var(--h)); filter: drop-shadow(0 0 16px oklch(0.7 0.18 var(--h) / 0.6)); }
+
+:root.contrast.dark .genre-tuile { box-shadow: inset 0 0 0 1.5px oklch(0.82 0.1 var(--h) / 0.7); }
+:root.contrast .genre-titre { color: #000; }
+:root.contrast.dark .genre-titre { color: #fff; }
+:root.contrast .genre-compte { color: oklch(0.3 0.06 var(--h)); }
+:root.contrast.dark .genre-compte { color: oklch(0.9 0.05 var(--h)); }
+
+/* `--lueur` ne s'anime que si le navigateur la connaît comme nombre. */
+@property --lueur { syntax: "<number>"; inherits: false; initial-value: 0.42; }
+
+/* Accueil : typographie de la maquette (Figtree, chiffres en JetBrains Mono). */
+.home-maquette { font-family: 'Figtree Variable', 'Inter Variable', system-ui, sans-serif; }
+.home-maquette .font-mono { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; }
+
+/* Hero de reprise : sombre, pochette floutée en fond ou vert discret. */
+.hero-reprise { background: #121614; border: 1px solid rgba(255, 255, 255, 0.06); }
+.hero-vert {
+  background: linear-gradient(120deg, oklch(0.36 0.08 155) 0%, oklch(0.22 0.04 155) 55%, #121614 100%);
+}
+.hero-voile {
+  background: linear-gradient(110deg, rgba(10, 12, 11, 0.30) 0%, rgba(10, 12, 11, 0.62) 50%, rgba(10, 12, 11, 0.88) 100%);
+}
+:root.contrast.dark .hero-reprise { border-color: rgba(255, 255, 255, 0.1); }
+.ensuite-panneau {
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07), 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+:root.contrast .ensuite-panneau {
+  background: rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+/* Carte « Récemment joués » : voile sur la pochette floutée. */
+.vedette-voile { background: linear-gradient(115deg, rgba(10, 12, 11, 0.2) 0%, rgba(10, 12, 11, 0.5) 55%, rgba(10, 12, 11, 0.72) 100%); }
+:root.contrast .vedette-voile { background: linear-gradient(115deg, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0.62) 55%, rgba(0, 0, 0, 0.8) 100%); }
+:root.contrast.dark .recent-vedette { border-color: rgba(255, 255, 255, 0.3); }
+:root.contrast .hero-voile {
+  background: linear-gradient(110deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.72) 50%, rgba(0, 0, 0, 0.9) 100%);
+}
+
+/* Hero en clair : pastel. La pochette floutée donne la teinte, un voile chaud l'éclaircit. */
+:root:not(.dark) .hero-reprise { background: #ffffff; border-color: rgba(0, 0, 0, 0.06); }
+:root:not(.dark) .hero-voile {
+  background: linear-gradient(110deg, rgba(255, 251, 248, 0.5) 0%, rgba(255, 251, 248, 0.74) 55%, rgba(255, 251, 248, 0.88) 100%);
+}
+:root:not(.dark) .hero-vert { background: linear-gradient(120deg, #dcefe1 0%, #eef6f0 55%, #f8f6f1 100%); }
+:root:not(.dark) .ensuite-panneau {
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06), 0 10px 30px rgba(0, 0, 0, 0.05);
+}
+:root.contrast:not(.dark) .hero-voile {
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.86) 55%, rgba(255, 255, 255, 0.94) 100%);
+}
+:root.contrast:not(.dark) .ensuite-panneau { background: rgba(255, 255, 255, 0.85); }

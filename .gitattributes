@@ -1,0 +1,4 @@
+# Scripts exécutés dans les conteneurs Linux : toujours en LF, même extraits sous Windows
+# (un CRLF casserait la ligne #! et le conteneur ne démarrerait pas).
+*.sh text eol=lf
+deploy/docker/Dockerfile text eol=lf

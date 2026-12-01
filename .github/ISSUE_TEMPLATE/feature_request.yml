@@ -1,0 +1,56 @@
+name: Feature request
+description: Suggest an idea or an improvement.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion! Please check the [existing issues](https://github.com/larevuegeek/rustmusic-server/issues) first.
+        Issues can be written in English or French.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve?
+      description: The situation you are in, and what is missing or painful today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What you would like RustMusic Server to do.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Library, scan and tags
+        - Web player and interface
+        - Local playback (sound card, DAC)
+        - Network players (DLNA/UPnP, Sonos, AirPlay)
+        - Streaming, transcoding, formats
+        - Subsonic API and third-party apps
+        - RustMusic apps (pairing, offline)
+        - Podcasts, radios, scrobbling, lyrics
+        - Accounts, security, administration
+        - Docker, NAS, deployment
+        - Other
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you use today, or how other software handles it.
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Mockups, links, examples of files or devices involved.

@@ -10,6 +10,8 @@ pub struct UserData {
     pub email: String,
     pub display_name: Option<String>,
     pub role: Option<String>,
+    /// Mot de passe provisoire posé par un administrateur : à changer avant tout.
+    pub must_change_password: bool,
 }
 
 /// Un profil d'écoute rattaché au compte.

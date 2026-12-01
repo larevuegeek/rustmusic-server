@@ -1,0 +1,88 @@
+name: Bug report
+description: Something does not work as expected.
+title: "[Bug] "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please search the [existing issues](https://github.com/larevuegeek/rustmusic-server/issues) first.
+        **Security problem?** Do not open a public issue: see [SECURITY.md](https://github.com/larevuegeek/rustmusic-server/blob/main/SECURITY.md).
+        Issues can be written in English or French.
+
+  - type: input
+    id: version
+    attributes:
+      label: RustMusic Server version
+      description: Settings › About, or `GET /api/server`.
+      placeholder: "0.5.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install method
+      options:
+        - Docker / Docker Compose
+        - NAS app or template (Synology, Unraid, TrueNAS, QNAP, OpenMediaVault…)
+        - Release binary
+        - Windows service / systemd service
+        - Built from source
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: OS / NAS model and architecture
+      description: For Docker, the host. Mention the network mode (bridge or host) if relevant.
+      placeholder: "Synology DS923+ (DSM 7.2, x86_64), host network"
+    validations:
+      required: true
+
+  - type: input
+    id: client
+    attributes:
+      label: Client
+      description: Where the problem shows up.
+      placeholder: "Firefox 140 on Windows / Symfonium (Subsonic) / Sonos / DLNA TV / local sound card…"
+
+  - type: input
+    id: formats
+    attributes:
+      label: Audio formats involved
+      description: Format, bit depth and sample rate if known (shown in the player's audio chain).
+      placeholder: "FLAC 24/96, DSF DSD128, SACD ISO multichannel…"
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to …
+        2. Click on …
+        3. See …
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Settings › Server › Logs, `docker logs <container>`, or the `logs/` folder next to the database. Remove passwords, tokens and personal paths.
+      render: text
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, reverse proxy configuration, browser console errors…

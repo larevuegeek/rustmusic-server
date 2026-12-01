@@ -1,9 +1,15 @@
 node_modules
-/logs/audio-comparison-*.log
-/logs/audio-optimization-*.log
-/logs/audio-parallel-*.log
-/logs/audio-corpus-*.log
-/logs/audio-reorganization-*.log
-/logs/audio-reorganization-*.json
-/tests/audio-corpus/files/
-/tests/audio-corpus/references/
+/target
+
+# Journaux, données et secrets locaux (jamais dans le dépôt public)
+/logs/
+*.log
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+server.secret
+/backend/covers/
+/backend/uploads/

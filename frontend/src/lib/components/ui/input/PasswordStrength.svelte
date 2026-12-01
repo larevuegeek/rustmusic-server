@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { t } from "$lib/i18n/i18n";
     import Icon from "@iconify/svelte";
 
     let {
@@ -14,21 +15,21 @@
 
     // ─── Critères évalués ───
     const criteria = $derived([
-        { ok: password.length >= 8,                              label: "8 caractères minimum" },
-        { ok: /[a-z]/.test(password) && /[A-Z]/.test(password),  label: "Majuscules et minuscules" },
-        { ok: /\d/.test(password),                               label: "Au moins un chiffre" },
-        { ok: /[^a-zA-Z0-9]/.test(password),                     label: "Un caractère spécial" },
+        { ok: password.length >= 8,                              label: $t("msg.8_caracteres_minimum") },
+        { ok: /[a-z]/.test(password) && /[A-Z]/.test(password),  label: $t("msg.majuscules_et_minuscules") },
+        { ok: /\d/.test(password),                               label: $t("msg.au_moins_un_chiffre") },
+        { ok: /[^a-zA-Z0-9]/.test(password),                     label: $t("msg.un_caractere_special") },
     ]);
 
     const score = $derived(criteria.filter((c) => c.ok).length);
 
     // ─── Niveau affiché (libellé + couleurs) ───
     const levels = [
-        { label: "Trop faible", text: "text-red-500",     bar: "bg-red-500" },
-        { label: "Faible",      text: "text-red-500",     bar: "bg-red-500" },
-        { label: "Moyen",       text: "text-amber-500",   bar: "bg-amber-500" },
+        { label: $t("msg.trop_faible"), text: "text-red-500",     bar: "bg-red-500" },
+        { label: $t("msg.faible"),      text: "text-red-500",     bar: "bg-red-500" },
+        { label: $t("msg.moyen"),       text: "text-amber-500",   bar: "bg-amber-500" },
         { label: "Bon",         text: "text-lime-500",    bar: "bg-lime-500" },
-        { label: "Excellent",   text: "text-emerald-500", bar: "bg-emerald-500" },
+        { label: $t("msg.excellent"),   text: "text-emerald-500", bar: "bg-emerald-500" },
     ];
 
     const level = $derived(levels[score]);

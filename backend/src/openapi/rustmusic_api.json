@@ -1,0 +1,1366 @@
+{
+  "info": {
+    "title": "RustMusic Server API",
+    "description": "API des applications RustMusic (Desktop, mobile) et de l'interface web.\n\n## Connexion d'une application\n\n1. **Trouver le serveur** : mDNS `_rustmusic._tcp` sur le réseau local, ou adresse saisie. `GET /api/server` confirme `product: rustmusic-server`, donne son `id` (stable) et la version de l'`api`.\n2. **Se déclarer** sur chaque requête d'authentification : `X-RustMusic-Client: desktop|mobile` et `X-RustMusic-Device: <nom de l'appareil>`. Les jetons arrivent alors dans le corps (`data.session`), jamais en cookies.\n3. **Se connecter** : `POST /api/auth/login`, ou sans rien taper par appairage (`POST /api/auth/pairing/claim` avec le code du QR code affiché dans Réglages › Applications mobiles).\n4. **Appeler l'API** avec `Authorization: Bearer <access_token>` (15 min). Sur un 401, `POST /api/auth/refresh` avec le `refresh_token` : il tourne à chaque renouvellement.\n\nUne requête de navigateur (en-têtes `Sec-Fetch-*`) n'est jamais traitée en application : ses jetons restent en cookies HttpOnly.\n\n## Profil d'écoute\n\nUn compte a plusieurs profils (bibliothèques, playlists, favoris). L'en-tête `X-Profil-Id` choisit le profil ; sans lui, c'est le premier du compte. Une adresse de flux lue par un lecteur audio qui n'envoie pas d'en-tête accepte `?profil=<id>`.\n\n## Réponses\n\nToutes les routes JSON répondent par une enveloppe `{ valid, data, errors }` : `valid: false` avec `errors` (champ → message) pour une saisie refusée (HTTP 200). Les erreurs HTTP (401, 403, 404, 500) portent un message lisible.\n\n## Écoute\n\n`GET /api/stream/{track_id}` envoie le fichier tel quel quand c'est possible (reprise par `Range`), sinon un flux transcodé (`x-transcoded: 1`, départ par `start=`). `format=aac&bitrate=128` sert de l'AAC pour un réseau mobile ; `/download` sert un fichier pour l'écoute hors ligne.\n\nLes routes non détaillées ci-dessous sont celles de l'interface web : elles existent et suivent les mêmes règles."
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "parameters": {
+      "ProfilId": {
+        "name": "X-Profil-Id",
+        "in": "header",
+        "required": false,
+        "description": "Profil d'écoute du compte ; le premier par défaut.",
+        "schema": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "AppClient": {
+        "name": "X-RustMusic-Client",
+        "in": "header",
+        "required": true,
+        "description": "Type d'application : ses jetons sont rendus dans le corps.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "desktop",
+            "mobile"
+          ]
+        }
+      },
+      "AppDevice": {
+        "name": "X-RustMusic-Device",
+        "in": "header",
+        "required": false,
+        "description": "Nom de l'appareil, affiché dans « Appareils connectés » (100 caractères).",
+        "schema": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "LibraryId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "format": "int64"
+        }
+      }
+    },
+    "schemas": {
+      "Envelope": {
+        "type": "object",
+        "required": [
+          "valid",
+          "data",
+          "errors"
+        ],
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "data": {
+            "description": "Le résultat (null si `valid` est faux)."
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Champ → message, quand `valid` est faux."
+          }
+        }
+      },
+      "ServerInfo": {
+        "type": "object",
+        "properties": {
+          "product": {
+            "type": "string",
+            "example": "rustmusic-server"
+          },
+          "name": {
+            "type": "string",
+            "example": "Salon"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Identifiant stable du serveur."
+          },
+          "api": {
+            "type": "integer",
+            "example": 1,
+            "description": "Version de cette API ; change seulement quand une évolution casse les clients."
+          },
+          "installed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "login",
+          "password"
+        ],
+        "properties": {
+          "login": {
+            "type": "string",
+            "description": "Nom d'utilisateur ou email."
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "AppSession": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "L'appareil dans GET /api/auth/sessions ; à renvoyer en `X-RustMusic-Session` pour y être marqué `current`."
+          },
+          "token_type": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "access_token": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "description": "Secondes."
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "refresh_expires_in": {
+            "type": "integer",
+            "description": "Secondes."
+          }
+        }
+      },
+      "LoginData": {
+        "type": "object",
+        "properties": {
+          "two_factor": {
+            "type": "boolean",
+            "description": "Vrai : envoyer le code TOTP avec `challenge` à /api/auth/2fa/verify."
+          },
+          "challenge": {
+            "type": "string",
+            "nullable": true
+          },
+          "session": {
+            "$ref": "#/components/schemas/AppSession"
+          }
+        }
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "required": [
+          "refresh_token"
+        ],
+        "properties": {
+          "refresh_token": {
+            "type": "string"
+          }
+        }
+      },
+      "Pairing": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "ABCDE-FGHJK"
+          },
+          "expires_in": {
+            "type": "integer",
+            "example": 300
+          },
+          "uri": {
+            "type": "string",
+            "example": "rustmusic://pair?url=http%3A%2F%2F192.168.1.20%3A3000&id=…&code=ABCDEFGHJK"
+          },
+          "qr_svg": {
+            "type": "string"
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "client_type": {
+            "type": "string",
+            "enum": [
+              "web",
+              "desktop",
+              "mobile"
+            ]
+          },
+          "client_name": {
+            "type": "string"
+          },
+          "browser": {
+            "type": "string",
+            "nullable": true
+          },
+          "os": {
+            "type": "string",
+            "nullable": true
+          },
+          "device_type": {
+            "type": "string"
+          },
+          "ip_address": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "last_used_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "current": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TranscodeCacheEntry": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Clé du fichier (32 caractères hexadécimaux)."
+          },
+          "track_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "source_path": {
+            "type": "string",
+            "description": "Chemin en bibliothèque de la source (`…/album.iso#sacd:stereo/3` pour une piste SACD)."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "flac",
+              "wav",
+              "aac"
+            ]
+          },
+          "bitrate": {
+            "type": "integer",
+            "description": "Débit AAC en bits par seconde.",
+            "nullable": true
+          },
+          "size": {
+            "type": "integer",
+            "description": "Taille en octets."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hits": {
+            "type": "integer",
+            "description": "Fois où le fichier a été servi."
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "artist": {
+            "type": "string",
+            "nullable": true
+          },
+          "album": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "TranscodeCache": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "object",
+            "properties": {
+              "dir": {
+                "type": "string",
+                "description": "Dossier en service."
+              },
+              "default_dir": {
+                "type": "boolean",
+                "description": "Le dossier par défaut est en service (aucun dossier choisi)."
+              },
+              "default_dir_path": {
+                "type": "string"
+              },
+              "max_bytes": {
+                "type": "integer",
+                "description": "Taille maximale en octets ; 0 : cache coupé."
+              },
+              "default_max_bytes": {
+                "type": "integer"
+              },
+              "max_parallel": {
+                "type": "integer",
+                "description": "Conversions simultanées au plus (flux et cache)."
+              },
+              "default_max_parallel": {
+                "type": "integer"
+              }
+            }
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "bytes": {
+                "type": "integer"
+              },
+              "files": {
+                "type": "integer"
+              },
+              "free_bytes": {
+                "type": "integer",
+                "description": "Place libre sur le disque du dossier.",
+                "nullable": true
+              },
+              "active_conversions": {
+                "type": "integer"
+              }
+            }
+          },
+          "entries": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TranscodeCacheEntry"
+                }
+              },
+              "total": {
+                "type": "integer"
+              },
+              "page": {
+                "type": "integer"
+              },
+              "per_page": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/server": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "summary": "Identité du serveur (sans session)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "`data` : ServerInfo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ServerInfo"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Connexion",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppClient"
+          },
+          {
+            "$ref": "#/components/parameters/AppDevice"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`data` : LoginData (jetons dans `session` pour une application) ; `valid: false` et `errors.credentials` si refusée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/LoginData"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/2fa/verify": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Code de double authentification (suite de la connexion)",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppClient"
+          },
+          {
+            "$ref": "#/components/parameters/AppDevice"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "challenge",
+                  "code"
+                ],
+                "properties": {
+                  "challenge": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string",
+                    "example": "123456"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`data` : LoginData avec `session`."
+          }
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Nouvelle paire de jetons",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppClient"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`data` : AppSession (l'ancien refresh token ne vaut plus rien)."
+          },
+          "401": {
+            "description": "Session expirée ou révoquée : se reconnecter."
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Déconnexion de l'appareil",
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session révoquée (idempotent)."
+          }
+        }
+      }
+    },
+    "/api/auth/pairing": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Code d'appairage d'une application (interface web)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "server_url"
+                ],
+                "properties": {
+                  "server_url": {
+                    "type": "string",
+                    "example": "http://192.168.1.20:3000"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`data` : Pairing (code en clair et QR code, 5 minutes, usage unique)."
+          }
+        }
+      }
+    },
+    "/api/auth/pairing/{id}": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Où en est un appairage",
+        "responses": {
+          "200": {
+            "description": "`data.status` : `pending`, `paired` ou `expired`."
+          },
+          "404": {
+            "description": "Inconnu ou d'un autre compte."
+          }
+        }
+      }
+    },
+    "/api/auth/pairing/claim": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Échanger un code d'appairage contre une session (application)",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppClient"
+          },
+          {
+            "$ref": "#/components/parameters/AppDevice"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "example": "ABCDE-FGHJK",
+                    "description": "Tirets, espaces et minuscules acceptés."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`data` : LoginData avec `session` ; `valid: false` et `errors.code` si le code est inconnu, expiré ou déjà utilisé."
+          }
+        }
+      }
+    },
+    "/api/auth/sessions": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Appareils connectés du compte",
+        "parameters": [
+          {
+            "name": "X-RustMusic-Session",
+            "in": "header",
+            "required": false,
+            "description": "`session_id` de l'application : sa ligne est marquée `current`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` : Session[]",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Session"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/me": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Le compte connecté et ses profils",
+        "responses": {
+          "200": {
+            "description": "`data` : utilisateur et profils."
+          }
+        }
+      }
+    },
+    "/api/libraries": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Bibliothèques du profil",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProfilId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` : bibliothèques."
+          }
+        }
+      }
+    },
+    "/api/libraries/search": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Recherche (morceaux, albums, artistes, playlists)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProfilId"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` : résultats par catégorie."
+          }
+        }
+      }
+    },
+    "/api/libraries/{id}/tracks": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Morceaux d'une bibliothèque (paginés)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LibraryId"
+          },
+          {
+            "$ref": "#/components/parameters/ProfilId"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Texte recherché."
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "favorites",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "quality",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` : page de morceaux et total."
+          }
+        }
+      }
+    },
+    "/api/libraries/{id}/albums": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Albums d'une bibliothèque",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LibraryId"
+          },
+          {
+            "$ref": "#/components/parameters/ProfilId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` : albums."
+          }
+        }
+      }
+    },
+    "/api/libraries/{id}/artists": {
+      "get": {
+        "tags": [
+          "libraries"
+        ],
+        "summary": "Artistes d'une bibliothèque",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LibraryId"
+          },
+          {
+            "$ref": "#/components/parameters/ProfilId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` : artistes."
+          }
+        }
+      }
+    },
+    "/api/covers": {
+      "get": {
+        "tags": [
+          "covers"
+        ],
+        "summary": "Pochette ou portrait (image)",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "`thumbnail_path` d'un morceau, d'un album ou d'un artiste."
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thumb",
+                "blur"
+              ]
+            },
+            "description": "Absent : l'image entière."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "L'image.",
+            "content": {
+              "image/*": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/stream/{track_id}": {
+      "get": {
+        "tags": [
+          "stream"
+        ],
+        "summary": "Écouter un morceau",
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "profil",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Profil, pour un lecteur qui n'envoie pas d'en-tête."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "original",
+                "flac",
+                "wav",
+                "aac"
+              ],
+              "default": "auto"
+            },
+            "description": "`auto` : tel quel si le client le lit (voir `codecs`), sinon converti."
+          },
+          {
+            "name": "bitrate",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 32,
+              "maximum": 320,
+              "default": 160
+            },
+            "description": "kbit/s, pour `format=aac`."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            },
+            "description": "Départ en secondes d'un flux transcodé."
+          },
+          {
+            "name": "max_rate",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "max_bits",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Fichier servi tel quel seulement."
+          },
+          {
+            "name": "codecs",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Formats que le client décode (`flac,alac,mp3,aac,vorbis,opus,dsd,wav,aiff,wavpack,ape,wma`), à défaut de l'en-tête `X-RustMusic-Codecs`. Sans liste : la règle d'un navigateur."
+          },
+          {
+            "name": "X-RustMusic-Codecs",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comme `codecs`. En `auto`, le fichier part tel quel si le client le lit, sinon converti en FLAC, à défaut WAVE, à défaut AAC. Une piste d'image SACD est toujours convertie."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le son. Un flux transcodé au fil de l'eau porte `x-transcoded: 1` (pas de `Content-Length`). Quand la même conversion a déjà été faite pour un téléchargement, le fichier du cache des conversions part à la place (`x-transcode-cache: hit`, `Content-Length`, reprise par `Range`).",
+            "content": {
+              "audio/*": {}
+            }
+          },
+          "206": {
+            "description": "Partie demandée par `Range`."
+          },
+          "400": {
+            "description": "Aucun format commun avec le client (il ne lit ni FLAC, ni WAVE, ni AAC)."
+          },
+          "503": {
+            "description": "Trop de conversions en cours (limite des conversions simultanées, réglée par l'administrateur) : réessayer dans un instant."
+          }
+        }
+      }
+    },
+    "/api/stream/{track_id}/download": {
+      "get": {
+        "tags": [
+          "stream"
+        ],
+        "summary": "Télécharger un morceau (écoute hors ligne)",
+        "parameters": [
+          {
+            "name": "track_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "original",
+                "auto",
+                "flac",
+                "aac"
+              ],
+              "default": "original"
+            },
+            "description": "`auto` : l'original si le client le lit (voir `codecs`), sinon converti (FLAC d'abord) ; `flac` : converti sans perte (DSD, APE…). Une piste d'image SACD part toujours convertie."
+          },
+          {
+            "name": "bitrate",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 32,
+              "maximum": 320,
+              "default": 160
+            }
+          },
+          {
+            "name": "codecs",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Formats que le client décode (`flac,alac,mp3,aac,vorbis,opus,dsd,wav,aiff,wavpack,ape,wma`), à défaut de l'en-tête `X-RustMusic-Codecs`. Sans liste : la règle d'un navigateur."
+          },
+          {
+            "name": "X-RustMusic-Codecs",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comme `codecs`. En `auto`, le fichier part tel quel si le client le lit, sinon converti en FLAC, à défaut WAVE, à défaut AAC. Une piste d'image SACD est toujours convertie."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le fichier, avec `Content-Disposition` : nom d'origine (numéro de piste pour une image SACD), extension du format servi (`.flac`, `.wav`, `.aac`) s'il est converti. `Content-Length` et `Accept-Ranges: bytes` ; `x-transcode-cache` : `hit` (déjà converti), `stored` (converti et gardé) ou `temporary` (plus gros que le cache : converti pour cette demande seulement).",
+            "content": {
+              "audio/*": {}
+            }
+          },
+          "206": {
+            "description": "Partie demandée par `Range` (reprise d'un téléchargement)."
+          },
+          "400": {
+            "description": "Format inconnu, ou aucun format commun avec le client."
+          },
+          "404": {
+            "description": "Morceau introuvable."
+          },
+          "416": {
+            "description": "Plage hors du fichier converti."
+          },
+          "503": {
+            "description": "Trop de conversions en cours (limite des conversions simultanées, réglée par l'administrateur) : réessayer dans un instant."
+          }
+        },
+        "description": "Un fichier converti passe par le cache des conversions du serveur : converti en entier à la première demande (une seule conversion pour des demandes simultanées), gardé dans la limite de taille fixée par l'administrateur (les moins récemment servis partent d'abord), puis servi comme un fichier ordinaire. La réponse arrive donc après la conversion, avec `Content-Length` et la reprise par `Range` (une application peut montrer la progression et reprendre un téléchargement interrompu). Cache coupé (taille 0) : conversion au fil de l'eau, sans `Content-Length`."
+      }
+    },
+    "/api/playlists": {
+      "get": {
+        "tags": [
+          "playlists"
+        ],
+        "summary": "Playlists du profil",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProfilId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` : playlists."
+          }
+        }
+      }
+    },
+    "/api/admin/transcode-cache": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Cache des conversions : réglages, place occupée, fichiers convertis",
+        "description": "Administrateurs. Les fichiers, le plus récemment servi d'abord, avec le morceau quand il est connu.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` : réglages, place occupée et une page de la liste.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TranscodeCache"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Régler le cache des conversions",
+        "description": "Administrateurs. Changer de dossier repart d'un cache vide ; les fichiers de l'ancien dossier sont effacés seulement avec `delete_old`. La taille maximale s'applique tout de suite (purge des moins récemment servis), la limite des conversions aux conversions suivantes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "max_bytes",
+                  "max_parallel"
+                ],
+                "properties": {
+                  "dir": {
+                    "type": "string",
+                    "description": "Dossier absolu, créé au besoin, où le serveur peut écrire ; vide : le dossier par défaut (`transcode-cache` dans les données du serveur)."
+                  },
+                  "max_bytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Taille maximale en octets (10 Gio par défaut) ; 0 coupe le cache."
+                  },
+                  "max_parallel": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 64,
+                    "description": "Conversions simultanées au plus (par défaut : la moitié des cœurs)."
+                  },
+                  "delete_old": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Changement de dossier : effacer les fichiers convertis de l'ancien."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "`data` : réglages, place occupée et une page de la liste.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TranscodeCache"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Réglage refusé (dossier relatif ou non inscriptible, taille ou limite hors bornes)."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Vider le cache des conversions",
+        "description": "Administrateurs. Les conversions en cours vont au bout.",
+        "responses": {
+          "200": {
+            "description": "`data` : réglages, place occupée et une page de la liste.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TranscodeCache"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/transcode-cache/{key}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Retirer un fichier converti",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`data` : réglages, place occupée et une page de la liste.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TranscodeCache"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Fichier converti introuvable."
+          }
+        }
+      }
+    }
+  }
+}

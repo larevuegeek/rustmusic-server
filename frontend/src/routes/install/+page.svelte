@@ -1,27 +1,34 @@
 <script lang="ts">
-    import Input from "$lib/components/ui/input/Input.svelte";
+    import { t } from "$lib/i18n/i18n";
     import PasswordStrength from "$lib/components/ui/input/PasswordStrength.svelte";
-    import Button from "$lib/components/ui/button/Button.svelte";
     import Icon from "@iconify/svelte";
     import { fly } from "svelte/transition";
 
     import { page } from "$app/state";
     import { goto } from "$app/navigation";
 
+    import { apiFetch } from "$lib/api/http";
+    import { localizeErrors } from "$lib/api/json";
     import type { HttpResponse } from "$lib/types/common/http-response";
     import type { AdminData, LibraryData } from "$lib/types/request/install";
-    import CardTitle from "$lib/components/install/CardTitle.svelte";
-    import FolderExplorer from "$lib/components/install/FolderExplorer.svelte";
+    import InstallFolderExplorer from "$lib/components/install/InstallFolderExplorer.svelte";
+    import InstallDisc from "$lib/components/install/InstallDisc.svelte";
+    import InstallFeatures from "$lib/components/install/InstallFeatures.svelte";
+    import InstallStepper from "$lib/components/install/InstallStepper.svelte";
+    import InstallTokenField from "$lib/components/install/InstallTokenField.svelte";
+    import InstallField from "$lib/components/install/InstallField.svelte";
+    import InstallHeading from "$lib/components/install/InstallHeading.svelte";
+    import InstallButton from "$lib/components/install/InstallButton.svelte";
 
     import { installStore } from "$lib/stores/install/install.store";
 
 
-    const steps = [
-        { icon: "lucide:sparkles",       label: "Bienvenue",      description: "Présentation du serveur" },
-        { icon: "lucide:user-round-cog", label: "Administrateur", description: "Création du compte" },
-        { icon: "lucide:folder-search",  label: "Bibliothèque",   description: "Dossiers musicaux" },
-        { icon: "lucide:check-check",    label: "Finalisation",   description: "Prêt à écouter" },
-    ];
+    const steps = $derived([
+        { label: $t("msg.bienvenue"),      description: $t("msg.presentation_du_serveur") },
+        { label: $t("msg.administrateur"), description: $t("msg.creation_du_compte") },
+        { label: $t("msg.bibliotheque"),   description: $t("msg.dossiers_musicaux") },
+        { label: $t("msg.finalisation"),   description: $t("msg.pret_a_ecouter") },
+    ]);
 
     // L'état du wizard (étape courante, formulaire, token) vit dans
     // installStore, persisté en sessionStorage : un refresh reprend où on
@@ -56,7 +63,7 @@
         serverError = null;
 
         if (!$installStore.token.trim()) {
-            errors.install_token = "Saisissez le code affiché dans la console du serveur.";
+            errors.install_token = $t("server.install_token_required");
             showTokenField = true;
             return;
         }
@@ -64,19 +71,19 @@
         submitting = true;
 
         try {
-            const res = await fetch("/api/install/token/verify", {
+            const res = await apiFetch("/api/install/token/verify", {
                 headers: { "X-Install-Token": $installStore.token.trim() },
             });
 
             if (!res.ok) {
-                errors.install_token = "Le serveur ne répond pas. Réessayez dans un instant.";
+                errors.install_token = $t("msg.le_serveur_ne_repond_pas_reessayez_dans");
                 return;
             }
 
             const valid: boolean = await res.json();
 
             if (!valid) {
-                errors.install_token = "Code d'installation invalide.";
+                errors.install_token = $t("server.install_token_invalid");
                 showTokenField = true;
                 return;
             }
@@ -84,7 +91,7 @@
             $installStore.token = $installStore.token.trim();
             nextStep();
         } catch {
-            errors.install_token = "Impossible de contacter le serveur.";
+            errors.install_token = $t("msg.impossible_de_contacter_le_serveur");
         } finally {
             submitting = false;
         }
@@ -98,14 +105,14 @@
         serverError = null;
 
         if ($installStore.form.admin.password_confirm !== $installStore.form.admin.password) {
-            errors.password_confirm = "Les deux mots de passe ne correspondent pas.";
+            errors.password_confirm = $t("server.settings_password_mismatch");
             return;
         }
 
         submitting = true;
 
         try {
-            const res = await fetch("/api/install/validate/admin", {
+            const res = await apiFetch("/api/install/validate/admin", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -120,16 +127,16 @@
             });
 
             if (res.status === 401 || res.status === 403) {
-                serverError = "Code d'installation invalide ou installation déjà effectuée.";
+                serverError = $t("server.install_token_invalid_or_done");
                 return;
             }
 
             if (!res.ok) {
-                serverError = "Le serveur ne répond pas. Réessayez dans un instant.";
+                serverError = $t("msg.le_serveur_ne_repond_pas_reessayez_dans");
                 return;
             }
 
-            const result: HttpResponse<AdminData> = await res.json();
+            const result: HttpResponse<AdminData> = localizeErrors(await res.json());
 
             if (!result.valid) {
                 // Les erreurs du serveur ont déjà la bonne forme
@@ -146,7 +153,7 @@
 
             nextStep();
         } catch {
-            serverError = "Impossible de contacter le serveur.";
+            serverError = $t("msg.impossible_de_contacter_le_serveur");
         } finally {
             submitting = false;
         }
@@ -164,7 +171,7 @@
         submitting = true;
 
         try {
-            const res = await fetch("/api/install/validate/library", {
+            const res = await apiFetch("/api/install/validate/library", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -178,16 +185,16 @@
             });
 
             if (res.status === 401 || res.status === 403) {
-                serverError = "Code d'installation invalide ou installation déjà effectuée.";
+                serverError = $t("server.install_token_invalid_or_done");
                 return;
             }
 
             if (!res.ok) {
-                serverError = "Le serveur ne répond pas. Réessayez dans un instant.";
+                serverError = $t("msg.le_serveur_ne_repond_pas_reessayez_dans");
                 return;
             }
 
-            const result: HttpResponse<LibraryData> = await res.json();
+            const result: HttpResponse<LibraryData> = localizeErrors(await res.json());
 
             if (!result.valid) {
                 errors = result.errors;
@@ -203,7 +210,7 @@
 
             nextStep();
         } catch {
-            serverError = "Impossible de contacter le serveur.";
+            serverError = $t("msg.impossible_de_contacter_le_serveur");
         } finally {
             submitting = false;
         }
@@ -217,29 +224,29 @@
     const recap = $derived([
         {
             icon: "lucide:server",
-            label: "Serveur",
+            label: $t("msg.serveur"),
             value: $installStore.form.server.name,
             detail: null as string | null,
         },
         {
             icon: "lucide:user-round-cog",
-            label: "Compte administrateur",
+            label: $t("msg.compte_administrateur"),
             value: $installStore.form.admin.username,
             detail: $installStore.form.admin.email,
         },
         {
             icon: "lucide:circle-user-round",
-            label: "Profil d'écoute",
+            label: $t("msg.profil_d_ecoute"),
             value: $installStore.form.profil.name || $installStore.form.admin.username,
-            detail: $installStore.form.profil.name ? null : "Reprend le nom du compte (étape passée).",
+            detail: $installStore.form.profil.name ? null : $t("msg.reprend_le_nom_du_compte_etape_passee"),
         },
         {
             icon: "lucide:library",
-            label: "Bibliothèque",
+            label: $t("msg.bibliotheque"),
             value: $installStore.form.library.name || "Aucune pour l'instant",
             detail: $installStore.form.library.paths.length > 0
-                ? `${$installStore.form.library.paths.length} dossier(s) — le scan démarrera depuis le tableau de bord.`
-                : "Vous pourrez la créer plus tard dans les réglages.",
+                ? $t("msg.p0_dossier_s_le_scan_demarrera_depuis_le", { p0: $installStore.form.library.paths.length })
+                : $t("msg.vous_pourrez_la_creer_plus_tard_dans_les"),
         },
     ]);
 
@@ -250,7 +257,7 @@
         installing = true;
 
         try {
-            const res = await fetch("/api/install/run", {
+            const res = await apiFetch("/api/install/run", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -268,21 +275,21 @@
             });
 
             if (res.status === 401 || res.status === 403) {
-                serverError = "Code d'installation invalide ou installation déjà effectuée.";
+                serverError = $t("server.install_token_invalid_or_done");
                 return;
             }
 
             if (!res.ok) {
-                serverError = "Le serveur ne répond pas. Réessayez dans un instant.";
+                serverError = $t("msg.le_serveur_ne_repond_pas_reessayez_dans");
                 return;
             }
 
-            const result: HttpResponse<boolean> = await res.json();
+            const result: HttpResponse<boolean> = localizeErrors(await res.json());
 
             if (!result.valid) {
                 //Les messages s'afficheront sous les champs en revenant en arrière
                 errors = result.errors;
-                serverError = "La validation finale a échoué — revenez vérifier les étapes précédentes.";
+                serverError = $t("server.install_final_failed");
                 return;
             }
 
@@ -294,7 +301,7 @@
                 goto("/account");
             }, 1800);
         } catch {
-            serverError = "Impossible de contacter le serveur.";
+            serverError = $t("msg.impossible_de_contacter_le_serveur");
         } finally {
             installing = false;
         }
@@ -326,14 +333,6 @@
         $installStore.form.library.paths = $installStore.form.library.paths.filter((p) => p !== path);
     }
 
-    // Arguments mis en avant sur l'écran de bienvenue
-    const features = [
-        { icon: "lucide:disc-3",    title: "DSD natif",             description: "Lecture bit-perfect, sans conversion." },
-        { icon: "lucide:speaker",   title: "SACD multicanal",       description: "Vos couches multicanales prises en charge." },
-        { icon: "lucide:cast",      title: "Serveur DLNA",          description: "Diffusez sur tous vos appareils." },
-        { icon: "lucide:mic-vocal", title: "Paroles synchronisées", description: "Les lyrics défilent en temps réel." },
-    ];
-
     // ─── Garde-fou de navigation ───
     // Étape la plus avancée déverrouillée. Seul nextStep() la fait
     // progresser — et nextStep() n'est appelé qu'après validation de
@@ -360,805 +359,383 @@
     }
 </script>
 
-<div class="relative flex-1 flex items-center justify-center px-4 md:px-10 pb-8 min-h-0">
+<div class="relative flex-1 min-h-0 flex items-center justify-center px-4 md:px-10 pb-4">
+<div
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="install-title"
+    class="relative isolate w-full max-w-265 p-px rounded-[29px]
+           {$installStore.currentStep === 2 ? 'h-full max-h-215 flex flex-col' : 'max-h-full flex flex-col'}
+           bg-neutral-200/80 dark:bg-white/8
+           shadow-[0_1px_2px_rgba(0,0,0,0.06),0_8px_16px_-6px_rgba(0,0,0,0.08),0_28px_56px_-16px_rgba(0,0,0,0.18),0_60px_120px_-30px_rgba(0,0,0,0.22),0_0_80px_-30px_rgb(0_201_80/0.25)]
+           dark:shadow-[0_1px_2px_rgba(0,0,0,0.6),0_10px_20px_-6px_rgba(0,0,0,0.6),0_32px_64px_-16px_rgba(0,0,0,0.85),0_70px_140px_-30px_rgba(0,0,0,0.95),0_0_100px_-30px_rgb(0_201_80/0.3)]"
+>
+    <!-- Liseré : un trait de lumière sur le bord haut, qui s'éteint vers les côtés -->
     <div
-      class="w-full max-w-5xl h-full max-h-184
-             flex flex-col md:flex-row overflow-hidden
-             rounded-2xl
-             bg-white/70 dark:bg-neutral-900/60
-             backdrop-blur-xl
-             border
-             border-neutral-200/60
-             dark:border-neutral-800/60
-             shadow-2xl shadow-emerald-500/5"
+        aria-hidden="true"
+        class="absolute top-0 inset-x-[20%] h-px z-10 pointer-events-none
+               bg-linear-to-r from-transparent via-green-500/50 dark:via-green-400/60 to-transparent"
+    ></div>
+    <div
+        class="relative h-full min-h-0 flex flex-col overflow-hidden rounded-[28px]
+               bg-white dark:bg-linear-to-b dark:from-[#111312] dark:to-[#0A0B0B]
+               shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]"
     >
-
-      <aside
-        class="md:w-76 shrink-0
-               md:flex md:flex-col
-               px-5 md:px-7 py-5 md:py-8
-               border-b md:border-b-0 md:border-r
-               border-neutral-200/60
-               dark:border-neutral-800/60
-               bg-neutral-50/50 dark:bg-neutral-950/30"
-      >
-
-        <div class="hidden md:block mb-7">
-
-          <p
-            class="text-[11px] font-semibold uppercase tracking-wider
-                   text-neutral-400 dark:text-neutral-500"
-          >
-            Configuration
-          </p>
-
-          <!-- Progression globale -->
-          <div class="mt-3 flex items-center gap-3">
-
-            <div
-              class="flex-1 h-1 rounded-full overflow-hidden
-                     bg-neutral-200/70 dark:bg-neutral-800/70"
-            >
-              <div
-                class="h-full rounded-full
-                       bg-linear-to-r from-emerald-400 to-emerald-600
-                       transition-all duration-500"
-                style="width: {(($installStore.currentStep + 1) / steps.length) * 100}%"
-              ></div>
-            </div>
-
-            <span
-              class="text-[11px] font-medium tabular-nums
-                     text-neutral-400 dark:text-neutral-500"
-            >
-              {$installStore.currentStep + 1}/{steps.length}
-            </span>
-
-          </div>
-
-        </div>
-
-
-        <div class="relative">
-
-          <!-- Rail vertical continu derrière les icônes (desktop) -->
-          <div
+        <!-- Le reflet du liseré, qui descend à peine dans la carte -->
+        <div
             aria-hidden="true"
-            class="hidden md:block
-                   absolute left-8 top-6 bottom-6 w-px
-                   bg-neutral-200/80 dark:bg-neutral-800/80"
-          ></div>
-
-          <!-- Remplissage émeraude du rail au fil de la progression -->
-          <div
-            aria-hidden="true"
-            class="hidden md:block
-                   absolute left-8 top-6 w-px
-                   bg-linear-to-b from-emerald-400 to-emerald-500
-                   transition-all duration-500"
-            style="height: calc((100% - 3rem) * {$installStore.currentStep / (steps.length - 1)})"
-          ></div>
-
-
-          <ol class="relative flex md:flex-col gap-2 md:gap-1.5">
-
-          {#each steps as step, i}
-
-            {@const isDone = i < $installStore.currentStep}
-            {@const isCurrent = i === $installStore.currentStep}
-            {@const isClickable = i <= $installStore.maxStepReached && !isCurrent}
-
-            <li class="flex-1 md:flex-none">
-
-              <button
-                type="button"
-                disabled={!isClickable}
-                onclick={() => goTo(i)}
-                class="w-full flex items-center gap-3.5
-                       px-3 py-3 rounded-xl
-                       text-left
-                       transition-all duration-300
-
-                       {isCurrent
-                         ? 'bg-emerald-500/10 ring-1 ring-emerald-500/20'
-                         : ''}
-
-                       {isClickable
-                         ? 'cursor-pointer hover:bg-neutral-100 dark:hover:bg-white/5'
-                         : 'cursor-default'}"
-              >
-
-                <!-- Icône : coche sur les étapes complétées -->
-                <div class="relative shrink-0">
-
-                  {#if isCurrent}
-                    <span
-                      aria-hidden="true"
-                      class="absolute inset-0 rounded-xl
-                             bg-emerald-500/40 blur-md
-                             animate-pulse
-                             pointer-events-none"
-                    ></span>
-                  {/if}
-
-                  <div
-                    class="relative w-10 h-10 rounded-xl
-                           flex items-center justify-center
-                           transition-all duration-300
-
-                           {isCurrent
-                             ? 'bg-linear-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/30 scale-105'
-                             : isDone
-                               ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400'
-                               : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-400 dark:text-neutral-500'}"
-                  >
-                    <Icon icon={isDone ? "lucide:check" : step.icon} width={17} />
-                  </div>
-
-                </div>
-
-                <!-- Libellés (masqués sur mobile) -->
-                <div class="hidden md:block min-w-0">
-
-                  <p
-                    class="text-sm font-semibold truncate
-                           transition-colors duration-300
-
-                           {isCurrent
-                             ? 'text-emerald-600 dark:text-emerald-400'
-                             : isDone
-                               ? 'text-neutral-700 dark:text-neutral-300'
-                               : 'text-neutral-500 dark:text-neutral-400'}"
-                  >
-                    {step.label}
-                  </p>
-
-                  <p
-                    class="text-xs truncate
-                           text-neutral-400 dark:text-neutral-500
-                           {!isCurrent && !isDone ? 'opacity-70' : ''}"
-                  >
-                    {step.description}
-                  </p>
-
-                </div>
-              </button>
-            </li>
-
-
-          {/each}
-          </ol>
-        </div>
-
-
-        <!-- Pied de colonne : aide + version -->
-        <div class="hidden md:block mt-auto pt-6">
-
-          <a
-            href="https://rustmusic.dev"
-            target="_blank"
-            rel="noopener"
-            class="group flex items-center gap-3
-                   p-3 rounded-xl
-
-                   bg-white/50 dark:bg-neutral-900/40
-
-                   border
-                   border-neutral-200/60
-                   dark:border-neutral-800/60
-
-                   hover:border-emerald-500/30
-                   dark:hover:border-emerald-500/30
-
-                   transition-colors duration-200"
-          >
-
-            <div
-              class="w-9 h-9 shrink-0 rounded-lg
-                     flex items-center justify-center
-                     bg-emerald-500/10
-                     text-emerald-500"
-            >
-              <Icon icon="lucide:life-buoy" width={17} />
-            </div>
-
-            <div class="min-w-0">
-
-              <p
-                class="text-[13px] font-semibold
-                       text-neutral-700 dark:text-neutral-200"
-              >
-                Besoin d'aide ?
-              </p>
-
-              <p
-                class="text-[11px] truncate
-                       text-neutral-400 dark:text-neutral-500"
-              >
-                Documentation &amp; communauté
-              </p>
-
-            </div>
-
-            <Icon
-              icon="lucide:arrow-up-right"
-              width={14}
-              class="ml-auto shrink-0
-                     text-neutral-400 dark:text-neutral-600
-                     group-hover:text-emerald-500
-                     transition-colors duration-200"
-            />
-
-          </a>
-
-          <p
-            class="mt-3 text-center text-[10px]
-                   text-neutral-400/80 dark:text-neutral-600"
-          >
-            RustMusic Server · v0.1.0 · GPL-3.0
-          </p>
-
-        </div>
-      </aside>
-
-      <!-- En-tête et navigation restent visibles : seule la zone de
-           contenu de chaque étape défile -->
-      <section
-        class="flex-1 min-w-0 min-h-0 flex flex-col px-6 md:px-12 py-8">
-
+            class="absolute top-0 inset-x-[15%] h-24 pointer-events-none
+                   bg-[radial-gradient(50%_100%_at_50%_0%,rgb(0_201_80/0.07),transparent)] dark:bg-[radial-gradient(50%_100%_at_50%_0%,rgb(0_201_80/0.1),transparent)]"
+        ></div>
         <!-- Le contenu glisse à chaque changement d'étape -->
         {#key $installStore.currentStep}
         <div class="flex-1 min-h-0 flex flex-col" in:fly={{ y: 12, duration: 300 }}>
 
         {#if $installStore.currentStep === 0}
 
+            <!-- Centré quand tout tient, sinon on défile depuis le haut -->
             <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app">
-            <div class="min-h-full flex flex-col items-center justify-center text-center">
+            <div class="min-h-full flex">
 
-                <!-- Icône -->
-                <div
-                    class="w-16 h-16 mb-6
-                           rounded-2xl
-                           flex items-center justify-center
-
-                           bg-linear-to-br
-                           from-emerald-500 to-emerald-600
-
-                           text-white
-                           shadow-lg shadow-emerald-500/30"
-                >
-                    <Icon icon="lucide:headphones" width={30} />
+                <div class="hidden md:block flex-[1_1_300px]">
+                    <InstallDisc />
                 </div>
 
+                <div class="flex-[1.5_1_480px] min-w-0 flex flex-col justify-center short:gap-3.5 px-5 md:pl-3 md:pr-12 short:pt-5 short:pb-5 {showTokenField ? 'gap-5 pt-10 pb-9' : 'gap-7 pt-14 pb-12'}">
 
-                <!-- Titre -->
-                <h1
-                    class="text-3xl font-bold tracking-tight
-                           text-neutral-800 dark:text-neutral-50
-                           mb-2"
-                >
-                    Bienvenue sur
-                    <span
-                        class="text-transparent bg-clip-text
-                               bg-linear-to-r
-                               from-emerald-400 to-emerald-600"
-                    >
-                        RustMusic
-                    </span>
-                </h1>
+                    <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-green-600 dark:text-green-400">
+                        <span aria-hidden="true" class="w-7 h-0.5 rounded-sm bg-current"></span>
+                        {$t("server.install_kicker")}
+                        <span class="normal-case tracking-normal text-xs font-medium rounded-full px-2.5 py-1 border border-neutral-200 dark:border-white/14 text-neutral-600 dark:text-[#D5DBD7]">
+                            {$t("server.install_duration", { steps: steps.length })}
+                        </span>
+                    </div>
 
+                    <h1 id="install-title" class="text-[clamp(32px,3.2vw,46px)] leading-[1.05] font-bold tracking-[-0.045em] text-balance">
+                        {$t("ui.bienvenue_sur")}
+                        <span class="text-green-500 dark:text-green-400 [text-shadow:0_0_44px_rgb(0_201_80/0.55)]">{$t("app.name")}</span>
+                    </h1>
 
-                <!-- Sous-titre -->
-                <p
-                    class="text-sm
-                           text-neutral-500 dark:text-neutral-400
-                           max-w-md mb-8 leading-relaxed"
-                >
-                    Votre serveur musical audiophile est presque prêt.
-                    Cet assistant configure l'essentiel en quelques étapes,
-                    comptez à peine deux minutes.
-                </p>
+                    <p class="max-w-105 text-[15px] leading-relaxed text-pretty text-neutral-500 dark:text-[#B3BBB6]">
+                        {$t("ui.votre_serveur_musical_audiophile_est_pre")}
+                    </p>
 
+                    <!-- Code d'installation : masqué quand il arrive par l'URL
+                         (navigateur ouvert par le serveur lui-même) -->
+                    {#if showTokenField}
+                        <InstallTokenField bind:value={$installStore.token} error={errors.install_token} onsubmit={startInstall} />
+                    {/if}
 
-                <!-- Features -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8 w-full text-left">
+                    <div class="flex flex-wrap items-center gap-x-5 gap-y-3.5">
+                        <InstallButton
+                            label={$t("ui.commencer_l_installation")}
+                            icon="lucide:play"
+                            loading={submitting}
+                            onclick={startInstall}
+                        />
 
-                    {#each features as feature}
+                        <!-- Avec le champ du code, son aide suffit : on allège -->
+                        {#if !showTokenField}
+                            <p class="flex items-center gap-2 text-xs text-neutral-500 dark:text-[#A3ACA7]">
+                                <Icon icon="lucide:shield-check" width={15} />
+                                {$t("ui.vos_donnees_restent_chez_vous_sur_votre")}
+                            </p>
+                        {/if}
+                    </div>
 
-                        <div
-                            class="flex items-start gap-3
-                                   p-3.5 rounded-xl
-                                   bg-neutral-50 dark:bg-neutral-950/40
-                                   border
-                                   border-neutral-200/60
-                                   dark:border-neutral-800/60
-                                   hover:border-emerald-500/30
-                                   dark:hover:border-emerald-500/30
-                                   transition-colors duration-200"
-                        >
-
-                            <div
-                                class="w-9 h-9 shrink-0 rounded-lg
-                                       flex items-center justify-center
-                                       bg-emerald-500/10
-                                       text-emerald-500"
-                            >
-                                <Icon icon={feature.icon} width={17} />
-                            </div>
-
-                            <div class="min-w-0">
-
-                                <p
-                                    class="text-[13px] font-semibold
-                                           text-neutral-800 dark:text-neutral-100"
-                                >
-                                    {feature.title}
-                                </p>
-
-                                <p
-                                    class="text-[11px] leading-relaxed
-                                           text-neutral-500 dark:text-neutral-400"
-                                >
-                                    {feature.description}
-                                </p>
-                            </div>
-                        </div>
-                    {/each}
-
+                    <div class={showTokenField ? "short:hidden" : ""}>
+                        <InstallFeatures />
+                    </div>
                 </div>
-
-                <!-- Code d'installation : masqué quand il arrive par l'URL
-                     (navigateur ouvert par le serveur lui-même) -->
-                {#if showTokenField}
-                    <Input
-                        label="Code d'installation"
-                        name="install_token"
-                        icon="lucide:key-round"
-                        placeholder="Ex : 3f6c1c9a-…"
-                        hint="Affiché dans la console du serveur à son démarrage."
-                        required
-                        clearable
-                        bind:value={$installStore.token}
-                        error={errors.install_token}
-                        class="w-full max-w-sm mx-auto mb-6 text-left"
-                    />
-                {/if}
-
-                <Button
-                    label="Commencer l'installation"
-                    iconRight="lucide:arrow-right"
-                    onclick={startInstall}
-                    loading={submitting}
-                />
-
-                <!-- Note -->
-                <p
-                    class="mt-4
-                           text-[11px]
-                           text-neutral-400 dark:text-neutral-500
-                           flex items-center gap-1.5"
-                >
-                    <Icon icon="lucide:shield-check" width={12} />
-
-                    Vos données restent chez vous, sur votre propre serveur.
-                </p>
-
             </div>
             </div>
 
         {/if}
 
         {#if $installStore.currentStep === 1}
-            <form
-                class="flex-1 min-h-0 flex flex-col"
-                onsubmit={handleSubmitStep1}>
-                <div class="flex-1 min-h-0 flex flex-col">
 
-                    <CardTitle
-                        title="Compte administrateur"
-                        description="Ce compte aura tous les droits sur le serveur :
-                            gestion des bibliothèques, des utilisateurs et des réglages."
+            <!-- Étape Administrateur : le disque à gauche, comme l'accueil -->
+            <form class="flex-1 min-h-0 overflow-y-auto scrollbar-app" onsubmit={handleSubmitStep1} novalidate>
+            <div class="min-h-full flex">
+
+                <div class="hidden md:block flex-[1_1_280px]">
+                    <InstallDisc />
+                </div>
+
+                <div class="flex-[2.4_1_520px] min-w-0 flex flex-col justify-center gap-5.5 short:gap-3.5 px-5 md:pl-4 md:pr-12 pt-11 pb-8 short:pt-5 short:pb-5">
+
+                    <InstallHeading
+                        step={2}
+                        total={steps.length}
+                        title={$t("ui.compte_administrateur")}
+                        description={$t("ui.ce_compte_aura_tous_les_droits_sur_le_se")}
                     />
 
-                    <!-- Formulaire — seule cette zone défile -->
-                    <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pr-2 flex flex-col gap-5">
-
-                        <Input
-                            label="Nom du serveur"
+                    <div class="flex flex-col gap-4 short:gap-3">
+                        <InstallField
+                            label={$t("servers.name")}
                             name="server_name"
                             icon="lucide:server"
-                            placeholder="Ex : RustMusic du salon, Serveur Hi-Fi, NAS Musique…"
-                            hint="Le nom affiché sur votre réseau et vos appareils DLNA."
+                            placeholder={$t("ui.ex_rustmusic_du_salon_serveur_hi_fi_nas")}
+                            hint={$t("msg.le_nom_affiche_sur_votre_reseau_et_vos_a")}
                             required
                             bind:value={$installStore.form.server.name}
                             error={errors.server_name}
                         />
 
-
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-                            <Input
-                                label="Nom d'utilisateur"
+                            <InstallField
+                                label={$t("ui.nom_d_utilisateur")}
                                 name="username"
                                 icon="lucide:user"
-                                placeholder="Ex : admin, david, melomane…"
-                                hint="Lettres, chiffres, tirets et underscores."
+                                placeholder={$t("ui.ex_admin_david_melomane")}
+                                hint={$t("msg.lettres_chiffres_tirets_et_underscores")}
                                 autocomplete="username"
                                 required
                                 bind:value={$installStore.form.admin.username}
                                 error={errors.username}
                             />
 
-                            <Input
-                                label="Email"
+                            <InstallField
+                                label={$t("ui.email")}
                                 name="email"
                                 type="email"
                                 icon="lucide:mail"
-                                placeholder="Ex : prenom.nom@domaine.com"
-                                hint="Sert à récupérer votre compte."
+                                placeholder={$t("ui.ex_prenom_nom_domaine_com")}
+                                hint={$t("msg.sert_a_recuperer_votre_compte")}
                                 autocomplete="email"
                                 required
                                 bind:value={$installStore.form.admin.email}
                                 error={errors.email}
                             />
-
                         </div>
 
-
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-                            <Input
-                                label="Mot de passe"
+                            <InstallField
+                                label={$t("servers.password")}
                                 name="password"
                                 type="password"
                                 icon="lucide:lock"
-                                placeholder="8 caractères minimum"
-                                hint="Mélangez majuscules, chiffres et caractères spéciaux."
+                                placeholder={$t("ui.8_caracteres_minimum")}
+                                hint={$t("msg.melangez_majuscules_chiffres_et_caracter")}
                                 autocomplete="new-password"
                                 required
                                 bind:value={$installStore.form.admin.password}
                                 error={errors.password}
-                            />
+                            >
+                                <PasswordStrength password={$installStore.form.admin.password} />
+                            </InstallField>
 
-                            <Input
-                                label="Confirmation"
+                            <InstallField
+                                label={$t("ui.confirmation")}
                                 name="password_confirm"
                                 type="password"
                                 icon="lucide:lock-keyhole"
-                                placeholder="Retapez le même mot de passe"
+                                placeholder={$t("ui.retapez_le_meme_mot_de_passe")}
                                 autocomplete="new-password"
                                 required
                                 bind:value={$installStore.form.admin.password_confirm}
                                 error={errors.password_confirm}
                             />
-
                         </div>
-
-                        <PasswordStrength
-                            password={$installStore.form.admin.password}
-                            showCriteria
-                            class="-mt-1"
-                        />
-
                     </div>
-
 
                     <!-- Erreur serveur (réseau, 500…) -->
                     {#if serverError}
-                        <p class="mt-4 flex items-center gap-1.5 text-xs text-red-500">
-                            <Icon icon="heroicons:exclamation-circle" class="w-3.5 h-3.5 shrink-0" />
+                        <p class="flex items-center gap-1.5 text-xs text-red-500 dark:text-red-400">
+                            <Icon icon="lucide:circle-alert" width={14} class="shrink-0" />
                             {serverError}
                         </p>
                     {/if}
 
-
-                    <!-- Navigation -->
-                    <div class="mt-auto pt-6 flex items-center justify-between">
-
-                        <Button
-                            label="Retour"
-                            variant="ghost"
-                            icon="lucide:arrow-left"
-                            onclick={prevStep}
-                        />
-
-                        <Button
-                            type="submit"
-                            label="Suivant"
-                            iconRight="lucide:arrow-right"
-                            loading={submitting}
-                        />
-
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 short:pt-0">
+                        <InstallButton variant="back" label={$t("common.back")} onclick={prevStep} />
+                        <InstallButton type="submit" label={$t("common.next")} loading={submitting} />
                     </div>
-
                 </div>
+            </div>
             </form>
+
         {/if}
 
         {#if $installStore.currentStep === 2}
-            <form
-                class="flex-1 min-h-0 flex flex-col"
-                onsubmit={handleSubmitStep2}>
-                <div class="flex-1 min-h-0 flex flex-col">
 
-                    <CardTitle
-                        title="Profil &amp; bibliothèque"
-                        description="Créez votre profil d'écoute et indiquez où vit votre musique.
-                            Vous pourrez ajouter d'autres bibliothèques plus tard."
+            <!-- Étape Bibliothèque : l'explorateur prend la hauteur restante -->
+            <form class="flex-1 min-h-0 flex" onsubmit={handleSubmitStep2} novalidate>
+
+                <div class="hidden md:block flex-[1_1_280px]">
+                    <InstallDisc />
+                </div>
+
+                <!-- Grille : en-tête, champs et boutons à leur hauteur, les dossiers prennent le reste (200 px au moins) -->
+                <div class="flex-[2.4_1_520px] min-w-0 min-h-0 overflow-y-auto scrollbar-app grid grid-rows-[auto_auto_minmax(12.5rem,1fr)_auto] gap-5 short:gap-3.5 px-5 md:pl-4 md:pr-12 pt-10 pb-7 short:pt-5 short:pb-5">
+
+                    <InstallHeading
+                        step={3}
+                        total={steps.length}
+                        title={$t("ui.profil_et_bibliotheque")}
+                        description={$t("ui.creez_votre_profil_d_ecoute_et_indiquez")}
                     />
 
-                    <!-- Formulaire — seule cette zone défile -->
-                    <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pr-2 flex flex-col gap-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <InstallField
+                            label={$t("profil.name_label")}
+                            name="profil_name"
+                            icon="lucide:circle-user-round"
+                            placeholder={$t("ui.ex_david_salon_invites")}
+                            hint={$t("msg.le_profil_porte_vos_favoris_playlists_et")}
+                            required
+                            bind:value={$installStore.form.profil.name}
+                            error={errors.profil_name}
+                        />
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-                            <Input
-                                label="Nom du profil"
-                                name="profil_name"
-                                icon="lucide:circle-user-round"
-                                placeholder="Ex : David, Salon, Invités…"
-                                hint="Le profil porte vos favoris, playlists et historique."
-                                required
-                                bind:value={$installStore.form.profil.name}
-                                error={errors.profil_name}
-                            />
-
-                            <Input
-                                label="Nom de la bibliothèque"
-                                name="library_name"
-                                icon="lucide:library"
-                                placeholder="Ex : Ma musique, Vinyles rippés, Jazz…"
-                                required
-                                bind:value={$installStore.form.library.name}
-                                error={errors.library_name}
-                            />
-
-                        </div>
-
-
-                        <!-- Dossiers musicaux -->
-                        <div class="flex flex-col gap-1.5">
-
-                            <span
-                                class="text-[11px] font-semibold uppercase tracking-wider
-                                       text-neutral-500 dark:text-neutral-400"
-                            >
-                                Dossiers musicaux <span class="text-red-500">*</span>
-                            </span>
-
-                            <FolderExplorer onadd={addPath} token={$installStore.token} />
-
-                            {#if errors.paths}
-                                <p class="flex items-center gap-1.5 text-xs text-red-500">
-                                    <Icon icon="heroicons:exclamation-circle" class="w-3.5 h-3.5 shrink-0" />
-                                    {errors.paths}
-                                </p>
-                            {/if}
-
-                            <!-- Dossiers retenus -->
-                            {#if $installStore.form.library.paths.length > 0}
-                                <ul class="mt-1 flex flex-col gap-1.5">
-
-                                    {#each $installStore.form.library.paths as path}
-                                        <li
-                                            class="flex items-center gap-2.5
-                                                   px-3 py-2 rounded-xl
-                                                   text-[13px]
-
-                                                   bg-emerald-500/5
-                                                   border border-emerald-500/20
-
-                                                   text-neutral-700 dark:text-neutral-200"
-                                        >
-                                            <Icon
-                                                icon="lucide:folder-check"
-                                                width={15}
-                                                class="shrink-0 text-emerald-500"
-                                            />
-
-                                            <span class="flex-1 min-w-0 truncate">{path}</span>
-
-                                            <Button
-                                                icon="lucide:x"
-                                                variant="danger-ghost"
-                                                size="sm"
-                                                aria-label="Retirer ce dossier"
-                                                onclick={() => removePath(path)}
-                                                class="shrink-0"
-                                            />
-                                        </li>
-                                    {/each}
-
-                                </ul>
-                            {/if}
-
-                        </div>
-
+                        <InstallField
+                            label={$t("popins.library_name")}
+                            name="library_name"
+                            icon="lucide:library"
+                            placeholder={$t("ui.ex_ma_musique_vinyles_rippes_jazz")}
+                            required
+                            bind:value={$installStore.form.library.name}
+                            error={errors.library_name}
+                        />
                     </div>
 
-                    <!-- Erreur serveur (réseau, 500…) -->
+                    <!-- Dossiers musicaux -->
+                    <div class="min-h-0 flex flex-col gap-2">
+                        <span id="install_folders_label" class="text-xs font-medium text-neutral-600 dark:text-[#D5DBD7]">
+                            {$t("ui.dossiers_musicaux")} <span aria-hidden="true" class="text-green-500">*</span>
+                        </span>
+
+                        <InstallFolderExplorer onadd={addPath} token={$installStore.token} error={errors.paths} />
+
+                        {#if errors.paths}
+                            <p class="flex items-center gap-1.5 text-xs text-red-500 dark:text-red-400">
+                                <Icon icon="lucide:circle-alert" width={13} class="shrink-0" />
+                                {errors.paths}
+                            </p>
+                        {/if}
+
+                        <!-- Dossiers retenus -->
+                        {#if $installStore.form.library.paths.length > 0}
+                            <ul class="flex flex-wrap gap-2 max-h-24 overflow-y-auto scrollbar-app">
+                                {#each $installStore.form.library.paths as path (path)}
+                                    <li class="flex items-center gap-2 h-9 min-w-0 max-w-full pl-3 pr-1 rounded-xl text-[13px] font-medium border border-green-500/25 bg-green-500/8 text-neutral-800 dark:text-neutral-100">
+                                        <Icon icon="lucide:folder-check" width={15} class="shrink-0 text-green-600 dark:text-green-400" />
+                                        <span class="min-w-0 truncate" title={path}>{path}</span>
+                                        <button
+                                            type="button"
+                                            aria-label={$t("ui.retirer_ce_dossier")}
+                                            onclick={() => removePath(path)}
+                                            class="size-7 shrink-0 rounded-lg flex items-center justify-center cursor-pointer transition-colors
+                                                   text-neutral-400 hover:text-red-500 hover:bg-red-500/10 dark:text-white/40 dark:hover:text-red-400"
+                                        >
+                                            <Icon icon="lucide:x" width={14} />
+                                        </button>
+                                    </li>
+                                {/each}
+                            </ul>
+                        {/if}
+                    </div>
+
+                    <!-- Erreur serveur (réseau, 500…) et boutons -->
+                    <div class="flex flex-col gap-3">
                     {#if serverError}
-                        <p class="mt-4 flex items-center gap-1.5 text-xs text-red-500">
-                            <Icon icon="heroicons:exclamation-circle" class="w-3.5 h-3.5 shrink-0" />
+                        <p class="flex items-center gap-1.5 text-xs text-red-500 dark:text-red-400">
+                            <Icon icon="lucide:circle-alert" width={14} class="shrink-0" />
                             {serverError}
                         </p>
                     {/if}
 
-                    <!-- Navigation -->
-                    <div class="mt-auto pt-6 flex items-center justify-between">
-
-                        <Button
-                            label="Retour"
-                            variant="ghost"
-                            icon="lucide:arrow-left"
-                            onclick={prevStep}
-                        />
-
-                        <div class="flex items-center gap-1.5">
-
-                            <Button
-                                label="Passer cette étape"
-                                variant="ghost"
-                                onclick={skipStep2}
-                            />
-
-                            <Button
-                                type="submit"
-                                label="Suivant"
-                                iconRight="lucide:arrow-right"
-                                loading={submitting}
-                            />
-
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-1 short:pt-0">
+                        <InstallButton variant="back" label={$t("common.back")} onclick={prevStep} />
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                            <InstallButton variant="ghost" label={$t("ui.passer_cette_etape")} onclick={skipStep2} />
+                            <InstallButton type="submit" label={$t("common.next")} loading={submitting} />
                         </div>
+                    </div>
                     </div>
                 </div>
             </form>
+
         {/if}
 
         {#if $installStore.currentStep === 3}
 
-            <div class="flex-1 min-h-0 flex flex-col">
+            <!-- Étape Finalisation : récapitulatif, puis l'installation -->
+            <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app">
+            <div class="min-h-full flex">
 
-                {#if installDone}
+                <div class="hidden md:block flex-[1_1_280px]">
+                    <InstallDisc />
+                </div>
 
-                    <!-- Succès : le compte existe, la session est posée -->
-                    <div class="flex-1 flex flex-col items-center justify-center text-center">
+                <div class="flex-[2.4_1_520px] min-w-0 flex flex-col justify-center gap-6 short:gap-4 px-5 md:pl-4 md:pr-12 pt-10 pb-7 short:pt-5 short:pb-5 md:min-h-140 short:min-h-0">
 
-                        <div
-                            class="w-16 h-16 mb-6
-                                   rounded-2xl
-                                   flex items-center justify-center
-                                   bg-linear-to-br
-                                   from-emerald-500 to-emerald-600
-                                   text-white
-                                   shadow-lg shadow-emerald-500/30"
-                        >
-                            <Icon icon="lucide:check" width={30} />
+                    {#if installDone}
+
+                        <!-- Succès : le compte existe, la session est posée -->
+                        <div class="flex flex-col items-start gap-4">
+                            <span aria-hidden="true" class="size-14 rounded-2xl flex items-center justify-center bg-green-500/15 border border-green-500/30 text-green-600 dark:text-green-400">
+                                <Icon icon="lucide:check" width={28} />
+                            </span>
+                            <h1 id="install-title" class="text-[clamp(30px,3vw,42px)] leading-[1.06] font-bold tracking-[-0.045em] text-green-500 dark:text-green-400 [text-shadow:0_0_44px_rgb(0_201_80/0.55)]">
+                                {$t("ui.serveur_installe")}
+                            </h1>
+                            <p class="max-w-155 text-[15px] leading-relaxed text-neutral-500 dark:text-[#B3BBB6]">
+                                {$t("ui.votre_compte_est_cree_et_vous_etes_conne")}
+                            </p>
+                            <Icon icon="lucide:loader-circle" width={22} class="animate-spin text-green-500" />
                         </div>
 
-                        <h2
-                            class="text-2xl font-bold tracking-tight
-                                   text-neutral-800 dark:text-neutral-50
-                                   mb-2"
-                        >
-                            Serveur installé !
-                        </h2>
+                    {:else}
 
-                        <p
-                            class="text-sm
-                                   text-neutral-500 dark:text-neutral-400
-                                   max-w-md mb-8 leading-relaxed"
-                        >
-                            Votre compte est créé et vous êtes connecté.
-                            Direction votre tableau de bord…
-                        </p>
-
-                        <Icon
-                            icon="lucide:loader-circle"
-                            width={20}
-                            class="animate-spin text-emerald-500"
+                        <InstallHeading
+                            step={4}
+                            total={steps.length}
+                            title={$t("ui.finalisation")}
+                            description={$t("ui.verifiez_le_recapitulatif_l_installation")}
                         />
 
-                    </div>
-
-                {:else}
-
-                    <CardTitle
-                        title="Finalisation"
-                        description="Vérifiez le récapitulatif : l'installation crée le compte,
-                            le profil et la bibliothèque, puis vous connecte."
-                    />
-
-                    <!-- Récapitulatif -->
-                    <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pr-2 flex flex-col gap-3">
-
-                        {#each recap as row}
-
-                            <div
-                                class="flex items-start gap-3
-                                       p-4 rounded-xl
-                                       bg-neutral-50 dark:bg-neutral-950/40
-                                       border
-                                       border-neutral-200/60
-                                       dark:border-neutral-800/60"
-                            >
-
+                        <!-- Récapitulatif -->
+                        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {#each recap as row (row.label)}
                                 <div
-                                    class="w-9 h-9 shrink-0 rounded-lg
-                                           flex items-center justify-center
-                                           bg-emerald-500/10
-                                           text-emerald-500"
+                                    class="flex items-start gap-3.5 p-4 short:p-3 rounded-2xl border
+                                           border-neutral-200/80 bg-neutral-50 dark:border-white/9 dark:bg-transparent dark:bg-linear-to-b dark:from-white/5 dark:to-white/1.5
+                                           shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                                 >
-                                    <Icon icon={row.icon} width={17} />
+                                    <span aria-hidden="true" class="size-10.5 shrink-0 rounded-xl flex items-center justify-center bg-green-500/15 border border-green-500/30 text-green-600 dark:text-green-400">
+                                        <Icon icon={row.icon} width={19} />
+                                    </span>
+                                    <div class="flex flex-col gap-1 min-w-0">
+                                        <dt class="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-500 dark:text-[#A3ACA7]">{row.label}</dt>
+                                        <dd class="text-base font-semibold wrap-anywhere">{row.value}</dd>
+                                        {#if row.detail}
+                                            <dd class="text-[13px] leading-snug wrap-anywhere text-neutral-500 dark:text-[#B3BBB6]">{row.detail}</dd>
+                                        {/if}
+                                    </div>
                                 </div>
+                            {/each}
+                        </dl>
 
-                                <div class="min-w-0">
+                        <!-- Erreur serveur (réseau, 500…) et boutons -->
+                        <div class="flex flex-col gap-3">
+                            {#if serverError}
+                                <p class="flex items-center gap-1.5 text-xs text-red-500 dark:text-red-400">
+                                    <Icon icon="lucide:circle-alert" width={14} class="shrink-0" />
+                                    {serverError}
+                                </p>
+                            {/if}
 
-                                    <p
-                                        class="text-[11px] font-semibold uppercase tracking-wider
-                                               text-neutral-400 dark:text-neutral-500"
-                                    >
-                                        {row.label}
-                                    </p>
-
-                                    <p
-                                        class="text-sm font-medium
-                                               text-neutral-800 dark:text-neutral-100
-                                               break-words"
-                                    >
-                                        {row.value}
-                                    </p>
-
-                                    {#if row.detail}
-                                        <p
-                                            class="text-[11px] leading-relaxed
-                                                   text-neutral-500 dark:text-neutral-400"
-                                        >
-                                            {row.detail}
-                                        </p>
-                                    {/if}
-
-                                </div>
-
+                            <div class="flex flex-wrap items-center justify-between gap-3 pt-1 short:pt-0">
+                                <InstallButton variant="back" label={$t("common.back")} disabled={installing} onclick={prevStep} />
+                                <InstallButton label={$t("ui.lancer_l_installation")} icon="lucide:rocket" emphasis loading={installing} onclick={handleInstall} />
                             </div>
+                        </div>
 
-                        {/each}
-
-                    </div>
-
-
-                    <!-- Erreur serveur (réseau, 500…) -->
-                    {#if serverError}
-                        <p class="mt-4 flex items-center gap-1.5 text-xs text-red-500">
-                            <Icon icon="heroicons:exclamation-circle" class="w-3.5 h-3.5 shrink-0" />
-                            {serverError}
-                        </p>
                     {/if}
-
-
-                    <!-- Navigation -->
-                    <div class="mt-auto pt-6 flex items-center justify-between">
-
-                        <Button
-                            label="Retour"
-                            variant="ghost"
-                            icon="lucide:arrow-left"
-                            disabled={installing}
-                            onclick={prevStep}
-                        />
-
-                        <Button
-                            label="Lancer l'installation"
-                            icon="lucide:rocket"
-                            size="lg"
-                            loading={installing}
-                            onclick={handleInstall}
-                        />
-
-                    </div>
-
-                {/if}
-
+                </div>
+            </div>
             </div>
 
         {/if}
@@ -1166,6 +743,7 @@
         </div>
         {/key}
 
-      </section>
+        <InstallStepper steps={steps} current={$installStore.currentStep} maxReached={$installStore.maxStepReached} onselect={goTo} />
     </div>
-  </div>
+</div>
+</div>

@@ -1,267 +1,553 @@
 <script lang="ts">
-    import { page } from "$app/state";
-    import { goto } from "$app/navigation";
-    import LogoRustMusic from "../ui/logo/LogoRustMusic.svelte";
-    import SidebarItem from "./SidebarItem.svelte";
-    import SidebarSeparator from "./SidebarSeparator.svelte";
-    //import { t } from "$lib/i18n";
+    // Barre latérale (repris de la 0.4) : ouvrir un fichier, navigation, bibliothèque, puis
+    // playlists, écoute en ligne et épinglés — sections et playlists à réordonner en mode
+    // « Organiser » — et le pied (profil, état du scan). Se replie en colonne d'icônes.
     import Icon from "@iconify/svelte";
-    import { popinStore } from "$lib/stores/ui/popin/popin.store";
-    import { libraryStore } from "$lib/stores/library/library.store";
+    import { goto, invalidateAll } from "$app/navigation";
+    import { page } from "$app/state";
+    import { untrack } from "svelte";
 
-    let singleInput: HTMLInputElement
-    let multipleInput: HTMLInputElement
+    import { lang, t } from "$lib/i18n/i18n";
+    import { apiFetch } from "$lib/api/http";
+    import { sendJson } from "$lib/api/json";
+    import { sendOrToast } from "$lib/api/notify";
+    import AddLibraryForm from "$lib/components/library/AddLibraryForm.svelte";
+    import AddPlaylistPopin from "$lib/components/playlist/popin/AddPlaylistPopin.svelte";
+    import SmartPlaylistPopin from "$lib/components/playlist/smart/SmartPlaylistPopin.svelte";
+    import { libraryStore } from "$lib/stores/library/library.store";
+    import { player } from "$lib/stores/player/player.store";
+    import { couverturesPlaylists } from "$lib/stores/playlist/covers.store";
+    import { liked } from "$lib/stores/playlist/like.store";
+    import { recent } from "$lib/stores/recent/recent.store";
+    import { podcastStore } from "$lib/stores/podcast/podcast.store";
+    import { activeProfil } from "$lib/stores/profil/profil.store";
+    import { radioStore } from "$lib/stores/radio/radio.store";
+    import { settingsStore } from "$lib/stores/settings/settings.store";
+    import { ONGLETS_CHOISISSABLES, ORDRE_ONGLETS, readPlacement, readTabs, type PlacementOnglets } from "$lib/config/libraryLayout";
+    import { onlineFeatures } from "$lib/stores/online/online.store";
+    import { sidebarOrganize } from "$lib/stores/ui/panels.store";
+    import { popinStore } from "$lib/stores/ui/popin/popin.store";
+    import { shellSettings } from "$lib/stores/ui/shellSettings.store";
+    import { sidebarOpen } from "$lib/stores/ui/sidebar.store";
+    import type { MeData } from "$lib/types/response/account";
+    import type { Library, LibraryPin } from "$lib/types/response/library";
+    import type { Playlist } from "$lib/types/response/playlist";
+    import LibrarySelector from "./LibrarySelector.svelte";
+    import PlaylistItem from "./PlaylistItem.svelte";
+    import SidebarButton from "./SidebarButton.svelte";
+    import SidebarFooter from "./SidebarFooter.svelte";
+    import SidebarMenu, { type MenuItem } from "./SidebarMenu.svelte";
+    import SidebarNav from "./SidebarNav.svelte";
+    import SidebarOnline from "./SidebarOnline.svelte";
+    import SidebarPins from "./SidebarPins.svelte";
+    import SidebarRow from "./SidebarRow.svelte";
+    import SidebarThumbnail from "./SidebarThumbnail.svelte";
+    import SidebarTitle from "./SidebarTitle.svelte";
 
     const pathname = $derived(page.url.pathname);
-    const profilColor = $derived('#22c55e');
+    const replie = $derived($shellSettings.sidebar_collapsed);
 
-    function handlOpenFile(event: Event) {
-      const input = event.currentTarget as HTMLInputElement
-      const file = input.files?.[0]
+    // Le compte, ses bibliothèques et ses playlists (layout de l'application), le profil actif
+    const me = $derived(page.data.me as MeData | undefined);
+    const libraries = $derived((page.data.libraries ?? []) as Library[]);
+    const playlists = $derived((page.data.playlists ?? []) as Playlist[]);
+    const isAdmin = $derived(me?.user.role === "admin");
+    const profil = $derived(me?.profils.find((p) => p.id === $activeProfil) ?? me?.profils[0] ?? null);
 
-      if (!file) return
+    // La bibliothèque de l'URL, sinon celle par défaut, sinon la première
+    const active = $derived(
+        libraries.find((l) => pathname.startsWith("/library/") && l.id === Number(page.params.id)) ??
+            libraries.find((l) => l.is_default) ??
+            libraries[0] ??
+            null,
+    );
+    const libraryId = $derived(active?.id ?? null);
 
-      console.log(file.name)
-      console.log(file.size)
-      console.log(file.type)
+    const montrerLikes = $derived($shellSettings.show_liked_in_playlists);
+    const montrerRecents = $derived($shellSettings.show_recent_in_playlists);
+    const montrerBoutonsOuvrir = $derived($shellSettings.show_open_buttons);
+
+    // ─── Données de la barre, relues après chaque invalidation (playlist créée, épingle…) ───
+    let pins = $state<LibraryPin[]>([]);
+    // Partagés avec l'accueil : un cœur donné ailleurs, un historique effacé, et le compte suit
+    const likedCount = $derived($liked.paths.size);
+    const recentCount = $derived($recent.length);
+
+    async function loadPins(id: number | null) {
+        if (id == null) {
+            pins = [];
+            return;
+        }
+        const { result } = await sendJson<LibraryPin[]>(`/api/libraries/${id}/pins`);
+        if (libraryId === id) pins = result?.data ?? [];
     }
 
-    function handleOpenDirectory() {
-        throw new Error("Function not implemented.");
+    $effect(() => {
+        loadPins(libraryId);
+    });
+
+    // `page.data` change à chaque invalidation : compteurs, pochettes, podcasts et radios suivent
+    $effect(() => {
+        void page.data.playlists;
+        couverturesPlaylists.refresh();
+        podcastStore.refresh();
+        radioStore.refresh();
+        // Ce que le serveur ouvre (une question par session)
+        void onlineFeatures.load();
+        liked.load();
+        recent.refresh();
+        // La bibliothèque, elle, a son propre suivi juste au-dessus
+        untrack(() => loadPins(libraryId));
+    });
+
+
+    // ─── Ordre des sections, et mode « Organiser » ───
+    type Section = "playlists" | "online" | "pins";
+    const TOUTES: Section[] = ["playlists", "online", "pins"];
+    const ordre = $derived.by((): Section[] => {
+        const choisi = $shellSettings.sidebar_order.filter((s): s is Section => TOUTES.includes(s as Section));
+        return [...new Set([...choisi, ...TOUTES])];
+    });
+    // Comme la 0.4 : podcasts et radios n'apparaissent qu'activés pour ce profil (et ouverts par le
+    // serveur) ; la section Playlists suit son interrupteur des réglages (Apparence).
+    const podcastsActifs = $derived($settingsStore.podcasts === "true" && $onlineFeatures.podcasts);
+    const radiosActives = $derived($settingsStore.radios === "true" && $onlineFeatures.radios);
+    const visible = (s: Section) =>
+        s === "pins" ? libraryId != null : s === "online" ? podcastsActifs || radiosActives : $settingsStore.show_sidebar_playlists !== "false";
+    const sections = $derived(ordre.filter(visible));
+    const sectionTitle = (s: Section) => (s === "playlists" ? $t("nav.playlists") : s === "online" ? $t("podcasts.kicker") : $t("sidebar.pinned"));
+
+    // Les playlists du profil : épinglées d'abord, puis dans l'ordre du serveur
+    const rangees = $derived([...playlists].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.position - b.position));
+
+    /** Lignes de la section Playlists : `liked`, `recent`, `playlist:<id>`, dans l'ordre choisi. */
+    const elementsPlaylists = $derived.by((): string[] => {
+        const defaut = [...(montrerLikes ? ["liked"] : []), ...(montrerRecents ? ["recent"] : []), ...rangees.map((p) => `playlist:${p.id}`)];
+        const rang = new Map($shellSettings.sidebar_playlists_order.map((k, i) => [k, i]));
+        // Les inconnues (playlist créée depuis) gardent leur place d'origine, après les rangées.
+        return defaut
+            .map((k, i) => ({ k, r: rang.get(k) ?? 1000 + i }))
+            .sort((a, b) => a.r - b.r)
+            .map((x) => x.k);
+    });
+    const findPlaylist = (k: string) => playlists.find((p) => `playlist:${p.id}` === k) ?? null;
+
+    let edition = $state(false);
+    // Demandé depuis un menu : ouvre l'organisation.
+    $effect(() => {
+        if (!$sidebarOrganize) return;
+        sidebarOrganize.set(false);
+        if (!replie) edition = true;
+    });
+    $effect(() => {
+        if (replie) edition = false;
+    });
+
+    /** Place la section `de` à l'endroit de `vers` ; les sections masquées gardent leur rang. */
+    function moveSection(de: Section, vers: Section) {
+        if (de === vers) return;
+        const liste = ordre.filter((s) => s !== de);
+        const cible = liste.indexOf(vers) + (ordre.indexOf(de) < ordre.indexOf(vers) ? 1 : 0);
+        liste.splice(cible, 0, de);
+        shellSettings.set("sidebar_order", liste);
+    }
+    function shiftSection(i: number, sens: -1 | 1) {
+        const vers = sections[i + sens];
+        if (vers) moveSection(sections[i], vers);
+    }
+    async function movePlaylist(de: number, vers: number) {
+        if (de === vers) return;
+        const cles = [...elementsPlaylists];
+        const [x] = cles.splice(de, 1);
+        cles.splice(vers, 0, x);
+        shellSettings.set("sidebar_playlists_order", cles);
+        // Les playlists gardent aussi cet ordre sur le serveur (PUT /api/playlists/order).
+        const ids = cles.filter((k) => k.startsWith("playlist:")).map((k) => Number(k.slice(9)));
+        await sendOrToast("/api/playlists/order", "PUT", { ids });
     }
 
-    function isActive(section: string) {
-      return pathname.endsWith(`/${section}`);
+    // Glisser-déposer par la poignée (elle capture le pointeur), comme dans la file d'attente.
+    let glisse = $state<{ liste: "sections" | "playlists"; depart: number; survol: number } | null>(null);
+    function grab(e: PointerEvent, liste: "sections" | "playlists", i: number) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        glisse = { liste, depart: i, survol: i };
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    }
+    function drag(e: PointerEvent) {
+        if (!glisse) return;
+        const attr = glisse.liste === "sections" ? "data-sec-i" : "data-pl-i";
+        const el = document.elementFromPoint(e.clientX, e.clientY)?.closest(`[${attr}]`) as HTMLElement | null;
+        if (el) glisse = { ...glisse, survol: Number(el.getAttribute(attr)) };
+    }
+    function drop() {
+        if (glisse) {
+            if (glisse.liste === "sections") moveSection(sections[glisse.depart], sections[glisse.survol]);
+            else movePlaylist(glisse.depart, glisse.survol);
+        }
+        glisse = null;
     }
 
-    function AddLibraryPopin() {
-      throw new Error("Function not implemented.");
+    // Pastille sur le « … » quand un raccourci est masqué : c'est là qu'on le retrouve.
+    const raccourcisMasques = $derived(
+        [montrerLikes, montrerRecents, montrerBoutonsOuvrir, $shellSettings.show_pinned_albums, $shellSettings.show_pinned_artists].filter((v) => !v).length,
+    );
+
+    function genreLabel(genre: string, n: number): string {
+        if (n === 0) return `${genre} · ${$t("sidebar.empty")}`;
+        const titres = n === 1 ? $t("home.track_one") : $t("home.tracks_n").replace("{n}", n.toLocaleString($lang));
+        return `${genre} · ${titres}`;
     }
 
-    function AddPlaylistPopin() {
-      throw new Error("Function not implemented.");
+    function nav(path: string) {
+        goto(path);
+        sidebarOpen.set(false);
     }
+
+    // ─── Ouvrir un fichier ou un dossier de cet appareil : lu dans l'onglet ───
+    let fileInput = $state<HTMLInputElement>();
+    let folderInput = $state<HTMLInputElement>();
+    let m3uInput = $state<HTMLInputElement>();
+
+    function openFiles(event: Event) {
+        const input = event.currentTarget as HTMLInputElement;
+        const files = [...(input.files ?? [])];
+        input.value = "";
+        if (files.length) player.playFiles(files);
+    }
+
+    /** Importe un fichier M3U : ses morceaux trouvés forment une playlist. */
+    async function importM3u(event: Event) {
+        const input = event.currentTarget as HTMLInputElement;
+        const file = input.files?.[0];
+        input.value = "";
+        if (!file) return;
+        const body = new FormData();
+        body.append("playlist", file);
+        await apiFetch("/api/playlists/m3u", { method: "POST", body });
+        await invalidateAll();
+    }
+
+    const newPlaylist = () => popinStore.open($t("playlist.new"), AddPlaylistPopin, {}, { icon: "material-symbols:queue-music-rounded" });
+    // Le compositeur de règles, en popin comme dans la 0.4
+    const newSmartPlaylist = () => popinStore.open($t("playlist.new_smart"), SmartPlaylistPopin, {}, { size: "xl", icon: "lucide:sparkles", flush: true });
+    const newLibrary = () => popinStore.open($t("library.create_library"), AddLibraryForm, {}, { size: "lg", icon: "lucide:library" });
+
+    // ─── Menus ───
+    // Le menu ouvert retient sa zone, pas ses entrées : les cases cochées suivent pendant qu'il reste ouvert.
+    type Zone = "playlists" | "library" | "open";
+    let menu = $state<{ x: number; y: number; zone: Zone } | null>(null);
+    function openMenu(e: MouseEvent, zone: Zone) {
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        menu = { x: r.right, y: r.bottom + 4, zone };
+    }
+
+    const afficher = (key: "show_liked_in_playlists" | "show_recent_in_playlists" | "show_pinned_albums" | "show_pinned_artists" | "show_open_buttons", label: string): MenuItem => ({
+        icon: "material-symbols:visibility-outline-rounded",
+        label,
+        checked: $shellSettings[key],
+        action: () => shellSettings.toggle(key),
+    });
+
+    const playlistZoneItems = $derived<MenuItem[]>([
+        { icon: "material-symbols:upload-file-outline-rounded", label: $t("ui.importer_un_m3u"), action: () => m3uInput?.click() },
+        { icon: "material-symbols:swap-vert-rounded", label: $t("sidebar.organize_menu"), action: () => (edition = true), disabled: replie },
+        null,
+        afficher("show_liked_in_playlists", $t("playlist_page.liked_title")),
+        afficher("show_recent_in_playlists", $t("playlist_page.recent_title")),
+        afficher("show_pinned_albums", $t("sidebar.pinned_albums")),
+        afficher("show_pinned_artists", $t("sidebar.pinned_artists")),
+        afficher("show_open_buttons", `${$t("nav.import_file")} · ${$t("nav.import_folder")}`),
+    ]);
+
+    // Où et quelles sections de la bibliothèque proposer (0.4, LibraryTabsOptions) : partagé
+    // par les deux menus « … » du haut de la barre, comme la page Apparence.
+    const placementOnglets = $derived(readPlacement($settingsStore.library_tabs_position));
+    const ongletsRetenus = $derived(readTabs($settingsStore.library_tabs));
+    const PLACEMENTS: { valeur: PlacementOnglets; labelKey: string; icon: string }[] = [
+        { valeur: "sidebar", labelKey: "settings.library_tabs_sidebar", icon: "material-symbols:left-panel-open-outline-rounded" },
+        { valeur: "top", labelKey: "settings.library_tabs_top", icon: "material-symbols:top-panel-open-outline-rounded" },
+        { valeur: "both", labelKey: "settings.library_tabs_both", icon: "material-symbols:space-dashboard-outline-rounded" },
+    ];
+    /** Conserve l'ordre d'origine, et refuse de tout décocher. */
+    function toggleTab(cle: (typeof ORDRE_ONGLETS)[number]) {
+        const suivant = ongletsRetenus.includes(cle) ? ongletsRetenus.filter((c) => c !== cle) : ORDRE_ONGLETS.filter((c) => c === cle || ongletsRetenus.includes(c));
+        if (suivant.length > 0) settingsStore.set("library_tabs", JSON.stringify(suivant));
+    }
+    const ongletsItems = $derived<MenuItem[]>([
+        { heading: $t("settings.library_tabs") },
+        ...PLACEMENTS.map((p): MenuItem => ({
+            icon: p.icon,
+            label: $t(p.labelKey),
+            checked: placementOnglets === p.valeur,
+            keepOpen: true,
+            action: () => settingsStore.set("library_tabs_position", p.valeur),
+        })),
+        null,
+        { heading: $t("settings.library_tabs_shown") },
+        ...ONGLETS_CHOISISSABLES.map((o): MenuItem => {
+            const dernier = ongletsRetenus.length === 1 && ongletsRetenus.includes(o.key);
+            return {
+                icon: o.icon,
+                label: $t(o.labelKey),
+                hint: dernier ? $t("settings.library_tabs_last") : undefined,
+                checked: ongletsRetenus.includes(o.key),
+                disabled: dernier,
+                keepOpen: true,
+                action: () => toggleTab(o.key),
+            };
+        }),
+    ]);
+    const reglagesAffichage: MenuItem = {
+        icon: "material-symbols:tune-rounded",
+        label: $t("playlist.display_settings"),
+        action: () => nav("/account/settings/appearance"),
+    };
+
+    const libraryZoneItems = $derived<MenuItem[]>(
+        active
+            ? [
+                  { icon: "material-symbols:tune-rounded", label: $t("library_head.manage"), action: () => nav(`/library/${active.id}/manage`) },
+                  { icon: "material-symbols:bar-chart-rounded", label: $t("stats.title"), action: () => nav(`/library/${active.id}/stats`) },
+                  { icon: "material-symbols:sell-outline-rounded", label: $t("sidebar.audit"), action: () => nav(`/library/${active.id}/tags`) },
+                  null,
+                  afficher("show_open_buttons", `${$t("nav.import_file")} · ${$t("nav.import_folder")}`),
+                  null,
+                  ...ongletsItems,
+                  null,
+                  reglagesAffichage,
+              ]
+            : [],
+    );
+
+    const openZoneItems = $derived<MenuItem[]>([
+        ...ongletsItems,
+        null,
+        {
+            icon: "material-symbols:visibility-off-outline-rounded",
+            label: $t("sidebar.hide_open_buttons"),
+            hint: $t("server.show_again_hint"),
+            action: () => shellSettings.set("show_open_buttons", false),
+        },
+        null,
+        reglagesAffichage,
+    ]);
 </script>
-<aside class="w-64 shrink-0 border-r border-neutral-300/70 dark:border-white/6
-              h-full flex flex-col
-              bg-neutral-50 dark:bg-zinc-950 md:bg-neutral-50/90 md:dark:bg-zinc-950/60 md:backdrop-blur-sm">
-    
-    
-  <!-- Logo + Profil -->
-  <div class="py-5 px-5 shrink-0 space-y-4">
-    <h1 class="flex items-center justify-center">
-      <LogoRustMusic width={170} />
-    </h1>
 
-    <div class="flex items-center gap-2.5 px-2 py-2 rounded-lg
-                bg-white/80 dark:bg-white/3
-                border border-neutral-200/80 dark:border-white/4
-                shadow-sm shadow-black/3">
-    </div>
-  </div>
+{#snippet secPlaylists()}
+    {#if !replie}
+        <SidebarTitle titre={$t("nav.playlists")} aide={$t("playlists_view.all")} onclick={() => nav("/playlists")}>
+            {#snippet actions()}
+                <SidebarButton icon="material-symbols:auto-awesome-outline-rounded" label={$t("playlist.new_smart")} taille={16} onclick={newSmartPlaylist} />
+                <SidebarButton icon="material-symbols:add-rounded" label={$t("playlist.new")} taille={16} onclick={newPlaylist} />
+                <SidebarButton icon="material-symbols:more-horiz" label={$t("playlist.options")} taille={16} onclick={(e) => openMenu(e, "playlists")}>
+                    {#if raccourcisMasques > 0}
+                        <span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-(--sb-g)"></span>
+                    {/if}
+                </SidebarButton>
+            {/snippet}
+        </SidebarTitle>
+    {/if}
 
-  <div class="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-4 smart-scroll">
+    {#each elementsPlaylists as k (k)}{@render lignePlaylist(k, false)}{/each}
+{/snippet}
 
-    <div class="pb-1 mb-1">
-      <SidebarItem onclick={() => goto("/")} icon="mynaui:home-solid" active={pathname === '/'}> Accueil</SidebarItem>
-    </div>
-
-    <SidebarSeparator />
-
-    <h3 class="text-[10px] font-semibold uppercase tracking-widest text-neutral-500 dark:text-neutral-500 px-2 mb-2">
-      Ouvrir
-    </h3>
-    <div class="flex gap-1.5 px-1 mb-3">
-      <button
-        class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg cursor-pointer
-               text-[11px] font-medium
-               text-neutral-600 dark:text-neutral-400
-               bg-white/80 dark:bg-white/3
-               border border-neutral-200/80 dark:border-white/5
-               hover:bg-neutral-100 dark:hover:bg-white/6
-               hover:text-neutral-800 dark:hover:text-neutral-200
-               hover:border-neutral-300/80 dark:hover:border-white/10
-               shadow-sm shadow-black/3
-               transition-all duration-150"
-        onclick={() => singleInput.click()}
-      >
-        <Icon icon="lucide:file-audio" width="13" height="13" />
-        Fichier
-      </button>
-      <button
-        class="flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg cursor-pointer
-               text-[11px] font-medium
-               text-neutral-600 dark:text-neutral-400
-               bg-white/80 dark:bg-white/3
-               border border-neutral-200/80 dark:border-white/5
-               hover:bg-neutral-100 dark:hover:bg-white/6
-               hover:text-neutral-800 dark:hover:text-neutral-200
-               hover:border-neutral-300/80 dark:hover:border-white/10
-               shadow-sm shadow-black/3
-               transition-all duration-150"
-        onclick={() => multipleInput.click()}
-      >
-        <Icon icon="lucide:folder-plus" width="13" height="13" />
-        Dossier
-      </button>
-
-      <input
-        bind:this={singleInput}
-        type="file"
-        onchange={handlOpenFile}
-        style="display:none"
-      />
-
-      <input
-        bind:this={multipleInput}
-        type="file"
-        multiple
-        onchange={handleOpenDirectory}
-        style="display:none"
-      />
-    </div>
-
-    <SidebarSeparator />
-
-    <div class="mb-4">
-          <div class="flex justify-between items-center mb-3 px-1">
-            <h3 class="text-[10px] font-semibold uppercase tracking-widest text-neutral-500 dark:text-neutral-500">
-              Bibliothèque
-            </h3>
-            <button
-              class="w-5 h-5 flex items-center justify-center rounded
-                    text-neutral-400 hover:text-green-500 cursor-pointer
-                    transition-colors"
-              onclick={() => popinStore.open("Créer une bibliothèque", AddLibraryPopin, {})}
-              aria-label="Ajouter une bibliothèque"
-            >
-              <Icon icon="lucide:plus" width="13" height="13" />
-            </button>
-          </div>
-
-          {#if $libraryStore.isLoading}
-            <div class="px-3 py-2 text-xs text-neutral-400">
-              Chargement en cours
-            </div>
-          {:else if $libraryStore.libraries.length === 0}
-            <div class="mx-1">
-              <div class="flex flex-col items-center text-center rounded-xl
-                          border border-dashed border-neutral-200/80 dark:border-neutral-700/40
-                          bg-neutral-50/50 dark:bg-neutral-900/30
-                          px-3 py-4">
-                <div class="relative mb-2.5">
-                  <div class="absolute inset-0 rounded-xl blur-md scale-150 opacity-30"
-                      style="background: {profilColor};"></div>
-                  <div class="relative w-8 h-8 rounded-lg
-                              bg-white dark:bg-neutral-800
-                              border border-neutral-200/60 dark:border-neutral-700/40
-                              flex items-center justify-center"
-                      style="color: {profilColor};">
-                    <Icon icon="lucide:library" width={14} />
-                  </div>
-                </div>
-
-                <p class="text-[11px] font-medium text-neutral-600 dark:text-neutral-300 mb-2.5">
-                  Aucune Bibliothèque
-                </p>
-
-                <button
-                  class="w-full px-3 py-1.5 text-[10px] font-semibold rounded-lg
-                        text-white cursor-pointer
-                        hover:brightness-110 active:scale-[0.96]
-                        shadow-sm transition-all duration-150
-                        flex items-center justify-center gap-1"
-                  style="background: {profilColor}; box-shadow: 0 2px 8px {profilColor}30;"
-                  onclick={() => popinStore.open('Créer une biblothèque', AddLibraryPopin, {})}
-                >
-                  <Icon icon="lucide:plus" width={10} />
-                  Créer
-                </button>
-              </div>
-            </div>
-          {:else}
-            <!-- <LibrarySelector /> -->
-
-            <SidebarItem onclick={() => goto(`/library/1/tracks`)} active={isActive("tracks")} icon="mynaui:music">Morceaux</SidebarItem>
-            <SidebarItem onclick={() => goto(`/library/1/albums`)} active={isActive("albums")} icon="lucide:disc-album">Albums</SidebarItem>
-            <SidebarItem onclick={() => goto(`/library/1/artists`)} active={isActive("artists")} icon="lucide:mic-2">Artistes</SidebarItem>
-            <SidebarItem onclick={() => goto(`/library/1/genres`)} active={isActive("genres")} icon="lucide:tag">Genres</SidebarItem>
-            <SidebarItem onclick={() => goto(`/library/1/folders`)} active={isActive("folders")} icon="lucide:folder-open">Explorateur</SidebarItem>
-          {/if}
-        </div>
-
-    
-    <SidebarSeparator />
-
-    <!-- Playlists -->
-    <div>
-      <div class="flex justify-between items-center mb-3 px-1">
-        <h3 class="text-[10px] font-semibold uppercase tracking-widest text-neutral-500 dark:text-neutral-500">
-          Playlist
-        </h3>
-        <button
-          class="w-5 h-5 flex items-center justify-center rounded
-                 text-neutral-400 hover:text-green-500 cursor-pointer
-                 transition-colors"
-          onclick={() => popinStore.open("Playlists", AddPlaylistPopin, {})}
-          aria-label="Ajouter une playlist"
+{#snippet lignePlaylist(k: string, edite: boolean)}
+    {#if k === "liked"}
+        <SidebarRow
+            titre={$t("playlist_page.liked_title")}
+            sousTitre={genreLabel($t("sidebar.playlist"), likedCount)}
+            replie={replie && !edite}
+            actif={!edite && pathname === "/playlist/liked"}
+            onclick={() => nav("/playlist/liked")}
         >
-          <Icon icon="lucide:plus" width="13" height="13" />
-        </button>
-      </div>
+            {#snippet vignette()}
+                <SidebarThumbnail couvertures={$couverturesPlaylists.liked ?? []} couleur="#f43f5e" icone="material-symbols:favorite-rounded" />
+            {/snippet}
+        </SidebarRow>
+    {:else if k === "recent"}
+        <SidebarRow
+            titre={$t("playlist_page.recent_title")}
+            sousTitre={genreLabel($t("sidebar.history"), recentCount)}
+            replie={replie && !edite}
+            actif={!edite && pathname === "/playlist/recent"}
+            onclick={() => nav("/playlist/recent")}
+        >
+            {#snippet vignette()}
+                <SidebarThumbnail couvertures={$couverturesPlaylists.recent ?? []} couleur="#0ea5e9" icone="material-symbols:history-rounded" />
+            {/snippet}
+        </SidebarRow>
+    {:else}
+        {@const playlist = findPlaylist(k)}
+        {#if playlist}
+            <PlaylistItem {playlist} replie={replie && !edite} couvertures={$couverturesPlaylists[`playlist:${playlist.id}`] ?? []} />
+        {/if}
+    {/if}
+{/snippet}
 
-      <!-- Liked -->
-      <button
-        class="group flex w-full items-center gap-3 px-2 py-1.5 rounded-lg text-left cursor-pointer
-              transition-all duration-150
-              {pathname === '/playlist/liked/'
-                ? 'bg-green-500/10'
-                : 'hover:bg-neutral-100/80 dark:hover:bg-white/4'}"
-        onclick={() => goto('/playlist/liked/')}
-      >
-        <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0
-                    bg-linear-to-br from-rose-500/15 to-pink-500/25
-                    border border-rose-500/15">
-          <Icon icon="mynaui:heart-solid" width="16" height="16"
-                class="text-rose-400" />
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="font-medium text-[13px] truncate text-neutral-800 dark:text-neutral-200">
-            Titres likés
-          </div>
-          <div class="text-[11px] truncate text-neutral-400 dark:text-neutral-500">0 titre</div>
-        </div>
-      </button>
+{#snippet secOnline()}
+    <SidebarOnline {replie} {podcastsActifs} {radiosActives} onnav={nav} />
+{/snippet}
 
-      <!-- Recent -->
-      <button
-        class="group flex w-full items-center gap-3 px-2 py-1.5 rounded-lg text-left cursor-pointer
-               transition-all duration-150
-               {pathname === '/playlist/recent/'
-                 ? 'bg-green-500/10'
-                 : 'hover:bg-neutral-100/80 dark:hover:bg-white/4'}"
-        onclick={() => goto("/playlist/recent")}
-      >
-        <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0
-                    bg-linear-to-br from-sky-500/15 to-cyan-500/25
-                    border border-sky-500/15">
-          <Icon icon="mynaui:clock-8" width="16" height="16"
-                class="text-sky-400" />
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="font-medium text-[13px] truncate text-neutral-800 dark:text-neutral-200">
-            Récemment joués
-          </div>
-          <div class="text-[11px] truncate text-neutral-400 dark:text-neutral-500">0 titre</div>
-        </div>
-      </button>
+{#snippet secPins()}
+    {#if libraryId != null}
+        <SidebarPins {libraryId} {pins} {replie} onchange={() => invalidateAll()} />
+    {/if}
+{/snippet}
 
-      <!-- Custom playlists
-      {#each $playlistStore.playlists as playlist (playlist.id)}
-        <PlaylistItem {playlist} />
-      {/each}
-       -->
+<aside
+    class="sidebar h-full shrink-0 flex flex-col gap-3 overflow-y-auto overflow-x-hidden smart-scroll
+           bg-(--sb-bg) border-r border-(--sb-sep) transition-[width] duration-200
+           {replie ? 'w-19 items-center pt-3 pb-3' : 'w-72 px-4 pt-4 pb-3'}"
+    aria-label={$t("nav.library")}
+>
+    <!-- ─── Haut : ouvrir, navigation, bibliothèque. Le logo est dans la barre du haut. ─── -->
+    <div class="shrink-0 flex flex-col gap-3 {replie ? 'items-center' : ''}">
+        {#if montrerBoutonsOuvrir && !replie}
+            <div class="flex items-center gap-2">
+                {#each [
+                    { icone: "material-symbols:audio-file-outline-rounded", label: $t("nav.import_file"), action: () => fileInput?.click() },
+                    { icone: "material-symbols:create-new-folder-outline-rounded", label: $t("nav.import_folder"), action: () => folderInput?.click() },
+                ] as bouton (bouton.icone)}
+                    <button
+                        type="button"
+                        class="flex-1 h-9 flex items-center justify-center gap-1.5 rounded-lg cursor-pointer transition-colors
+                               text-xs font-semibold bg-(--sb-s1) border border-(--sb-bd) text-(--sb-tx2) hover:border-(--sb-bd2) hover:text-(--sb-tx)"
+                        onclick={bouton.action}
+                        title={$t("server.open_local_hint")}
+                    >
+                        <Icon icon={bouton.icone} width="17" />
+                        {bouton.label}
+                    </button>
+                {/each}
+                <SidebarButton icon="material-symbols:more-horiz" label={$t("nav.open")} onclick={(e) => openMenu(e, "open")} />
+            </div>
+            <!-- Part avec la section. -->
+            <div class="h-px bg-linear-to-r from-transparent via-(--sb-mu)/40 to-transparent" role="presentation"></div>
+        {/if}
+        <input bind:this={fileInput} type="file" accept="audio/*,.flac,.m4a,.opus,.ogg" multiple class="hidden" onchange={openFiles} />
+        <input bind:this={folderInput} type="file" webkitdirectory multiple class="hidden" onchange={openFiles} />
+        <input bind:this={m3uInput} type="file" accept=".m3u,.m3u8" class="hidden" onchange={importM3u} />
+
+        <SidebarNav {libraryId} {replie} />
+
+        {#if libraries.length === 0}
+            {#if isAdmin}
+                <button
+                    type="button"
+                    class="flex items-center gap-3 rounded-xl cursor-pointer transition-colors bg-(--sb-s1) border border-dashed border-(--sb-bd2) hover:border-(--sb-g)
+                           {replie ? 'p-1.75' : 'w-full py-2 pr-2.5 pl-2'}"
+                    onclick={newLibrary}
+                    title={$t("library.create_library")}
+                >
+                    <span class="w-9 h-9 rounded-[9px] shrink-0 flex items-center justify-center bg-(--sb-gbg) text-(--sb-g)">
+                        <Icon icon="material-symbols:add-rounded" width="22" />
+                    </span>
+                    {#if !replie}
+                        <span class="flex flex-col gap-px min-w-0 text-left">
+                            <b class="text-sm font-bold truncate text-(--sb-tx)">{$t("library.no_library")}</b>
+                            <small class="text-xs truncate text-(--sb-g) font-semibold">{$t("library.create")}</small>
+                        </span>
+                    {/if}
+                </button>
+            {:else if !replie}
+                <div class="flex items-center gap-3 rounded-xl w-full py-2 pr-2.5 pl-2 bg-(--sb-s1) border border-dashed border-(--sb-bd2)">
+                    <span class="w-9 h-9 rounded-[9px] shrink-0 flex items-center justify-center bg-(--sb-s2) text-(--sb-mu)">
+                        <Icon icon="lucide:library" width="18" />
+                    </span>
+                    <span class="flex flex-col gap-px min-w-0">
+                        <b class="text-sm font-bold truncate text-(--sb-tx)">{$t("library.no_library")}</b>
+                        <small class="text-xs leading-snug text-(--sb-mu)">{$t("server.no_library_admin")}</small>
+                    </span>
+                </div>
+            {/if}
+        {:else}
+            <div class="flex gap-2">
+                <LibrarySelector {libraries} {active} {isAdmin} {replie} />
+                <!-- Ses réglages vivent dans le « … » de Fichier / Dossier ; masqués, il reprend le relais. -->
+                {#if !replie && !montrerBoutonsOuvrir}
+                    <button
+                        type="button"
+                        class="w-9 shrink-0 rounded-xl flex items-center justify-center cursor-pointer transition-colors
+                               bg-(--sb-s1) border border-(--sb-bd) text-(--sb-tx2) hover:border-(--sb-bd2) hover:text-(--sb-tx)"
+                        onclick={(e) => openMenu(e, "library")}
+                        title={$t("sidebar.library_options")}
+                        aria-label={$t("sidebar.library_options")}
+                    >
+                        <Icon icon="material-symbols:more-vert" width="20" />
+                    </button>
+                {/if}
+            </div>
+        {/if}
     </div>
-  </div>
 
+    <!-- ─── Milieu : playlists, écoute en ligne et épinglés, seule zone qui défile.
+         Repliée, sans barre de défilement : elle mangerait la colonne. ─── -->
+    <div
+        class="flex flex-col border-t border-(--sb-sep)
+               {replie
+                 ? 'flex-1 min-h-0 w-full items-center gap-2 py-2 overflow-y-auto overflow-x-hidden [scrollbar-width:none]'
+                 : 'flex-[1_0_140px] min-h-35 gap-0.5 -mx-2 px-2 pb-8 overflow-y-auto overflow-x-hidden smart-scroll sb-liste-fondu'}"
+    >
+        {#if edition}
+            <!-- ─── Organiser : sections et playlists, glissées par leur poignée ─── -->
+            <div class="sticky top-0 z-10 -mx-2 px-2 pt-2 pb-1 bg-(--sb-bg)">
+                <div class="flex items-center gap-2 py-2 pl-2.5 pr-1.5 rounded-xl bg-(--sb-gbg) border border-(--sb-gbd)">
+                    <Icon icon="material-symbols:swap-vert-rounded" width="18" class="shrink-0 text-(--sb-g)" />
+                    <span class="flex-1 min-w-0 text-xs leading-snug text-(--sb-tx2)">{$t("sidebar.organize_hint")}</span>
+                    <button type="button" onclick={() => (edition = false)}
+                            class="shrink-0 h-7 px-2.5 rounded-lg cursor-pointer text-xs font-bold bg-(--sb-g) text-white dark:text-[#04140a] hover:brightness-110">
+                        {$t("sidebar.organize_done")}
+                    </button>
+                </div>
+            </div>
+            {#each sections as s, i (s)}
+                <div data-sec-i={i}
+                     class="mt-2 rounded-xl border p-1.5 transition-colors
+                            {glisse?.liste === 'sections' && glisse.survol === i ? 'border-(--sb-g) bg-(--sb-gbg)' : 'border-dashed border-(--sb-bd2)'}
+                            {glisse?.liste === 'sections' && glisse.depart === i ? 'opacity-60' : ''}">
+                    <div class="flex items-center gap-0.5">
+                        <span role="presentation" title={$t("sidebar.move")}
+                              class="w-6 h-7.5 shrink-0 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none text-(--sb-mu) hover:text-(--sb-tx)"
+                              onpointerdown={(e) => grab(e, "sections", i)} onpointermove={drag} onpointerup={drop} onpointercancel={() => (glisse = null)}>
+                            <Icon icon="material-symbols:drag-indicator" width="18" />
+                        </span>
+                        <span class="flex-1 min-w-0 truncate text-xs font-bold uppercase tracking-[.08em] text-(--sb-hd)">{sectionTitle(s)}</span>
+                        {#if i > 0}<SidebarButton icon="material-symbols:keyboard-arrow-up-rounded" label={$t("sidebar.move_up")} taille={18} onclick={() => shiftSection(i, -1)} />{/if}
+                        {#if i < sections.length - 1}<SidebarButton icon="material-symbols:keyboard-arrow-down-rounded" label={$t("sidebar.move_down")} taille={18} onclick={() => shiftSection(i, 1)} />{/if}
+                    </div>
+                    {#if s === "playlists"}
+                        {#each elementsPlaylists as k, j (k)}
+                            <div data-pl-i={j}
+                                 class="flex items-center gap-0.5 rounded-lg transition-colors
+                                        {glisse?.liste === 'playlists' && glisse.survol === j ? 'bg-(--sb-gbg)' : ''}
+                                        {glisse?.liste === 'playlists' && glisse.depart === j ? 'opacity-60' : ''}">
+                                <span role="presentation" title={$t("sidebar.move")}
+                                      class="w-6 h-10 shrink-0 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none text-(--sb-mu) hover:text-(--sb-tx)"
+                                      onpointerdown={(e) => grab(e, "playlists", j)} onpointermove={drag} onpointerup={drop} onpointercancel={() => (glisse = null)}>
+                                    <Icon icon="material-symbols:drag-indicator" width="18" />
+                                </span>
+                                <!-- Inerte pendant l'organisation : ni navigation ni menu par mégarde. -->
+                                <div class="flex-1 min-w-0 pointer-events-none">{@render lignePlaylist(k, true)}</div>
+                            </div>
+                        {:else}
+                            <p class="px-2 py-1.5 text-xs text-(--sb-mu)">{$t("sidebar.organize_no_playlist")}</p>
+                        {/each}
+                    {/if}
+                </div>
+            {/each}
+        {:else}
+            {#each sections as s (s)}
+                {#if s === "playlists"}{@render secPlaylists()}{:else if s === "online"}{@render secOnline()}{:else}{@render secPins()}{/if}
+            {/each}
+        {/if}
+    </div>
+
+    <!-- ─── Pied : profil et état du scan ─── -->
+    <SidebarFooter library={active} {profil} {replie} />
 </aside>
+
+{#if menu}
+    <SidebarMenu x={menu.x} y={menu.y} items={menu.zone === "playlists" ? playlistZoneItems : menu.zone === "library" ? libraryZoneItems : openZoneItems} onclose={() => (menu = null)} />
+{/if}

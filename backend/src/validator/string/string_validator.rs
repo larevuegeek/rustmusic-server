@@ -29,9 +29,10 @@ pub fn validate_max_length(value: &str, max: usize) -> bool {
     value.chars().count() <= max
 }
 
-/// Uniquement lettres et chiffres ASCII.
-pub fn validate_alphanumeric(value: &str) -> bool {
-    value.chars().all(|c| c.is_ascii_alphanumeric())
+/// Identifiant technique : minuscules ASCII, chiffres et `_`, de 1 à `max`
+/// caractères (clés de préférences…).
+pub fn validate_key(value: &str, max: usize) -> bool {
+    (1..=max).contains(&value.len()) && value.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
 /// Aucun caractère de contrôle (retours à la ligne, tabulations, NUL…).
@@ -41,7 +42,6 @@ pub fn validate_alphanumeric(value: &str) -> bool {
 pub fn validate_no_control_chars(value: &str) -> bool {
     !value.chars().any(char::is_control)
 }
-
 
 #[cfg(test)]
 mod tests {

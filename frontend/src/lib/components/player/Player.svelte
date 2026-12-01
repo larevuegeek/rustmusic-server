@@ -1,660 +1,552 @@
-<!-- PLAYER SHELL — aucune logique, aucun câblage -->
+<script lang="ts">
+    // Le lecteur du bas de l'écran (dock de la 0.4), branché sur le store `player` :
+    // lecture dans le navigateur (flux du serveur), radios, épisodes, fichiers de
+    // l'appareil. Pochette et titres · commandes et progression · actions, puis la
+    // ligne d'état : qualité du son, fichier, chaîne audio, sortie, réseau, tâches.
+    import Icon from "@iconify/svelte";
+    import { fly } from "svelte/transition";
+    import { goto } from "$app/navigation";
+    import { motion } from "$lib/utils/motion";
+    import { page } from "$app/state";
 
-<div class="flex w-full flex-col">
+    import { lang, t } from "$lib/i18n/i18n";
+    import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
+    import ImgZoom from "$lib/components/ui/tools/ImgZoom.svelte";
+    import LoadingRing from "$lib/components/ui/loader/LoadingRing.svelte";
+    import StatusBar from "$lib/components/ui/statusbar/StatusBar.svelte";
+    import ShortcutsHelp from "$lib/components/player/ShortcutsHelp.svelte";
+    import PlayerProgressBar from "./PlayerProgressBar.svelte";
+    import PlayerSoundBar from "./PlayerSoundBar.svelte";
+    import RadioPlayerBar from "./RadioPlayerBar.svelte";
+    import PlaybackSpeedButton from "./PlaybackSpeedButton.svelte";
+    import ChaptersButton from "./ChaptersButton.svelte";
+    import PipelineInfoPopover from "./PipelineInfoPopover.svelte";
+    import NetworkMenu from "./NetworkMenu.svelte";
+    import ServerPlayerPanel from "./ServerPlayerPanel.svelte";
+    import { lossyBitrate, player, playerTime } from "$lib/stores/player/player.store";
+    import { couleurMorceau } from "$lib/stores/player/trackColor.store";
+    import { chapters, chapterAt } from "$lib/stores/podcast/chapters.store";
+    import { outputStore } from "$lib/stores/audio/output.store";
+    import { lyricsPanelOpened, queuePanelOpened, serverPanel, toggleLyricsPanel, toggleQueuePanel } from "$lib/stores/ui/panels.store";
+    import { toggleMiniPlayer } from "$lib/stores/ui/miniPlayer.store";
+    import { popinStore } from "$lib/stores/ui/popin/popin.store";
+    import { theme } from "$lib/stores/ui/theme.store";
+    import { settingsStore } from "$lib/stores/settings/settings.store";
+    import { eventToBinding, findAction, resolveShortcuts, type ShortcutAction } from "$lib/config/shortcuts";
+    import { CHAINE, TEINTE, dsdLabel, isDsd, isTranscoded, minutesSeconds, pipelineMode, readableRate } from "$lib/utils/audioChain";
+    import { dateToYear } from "$lib/utils/date";
 
-  <!-- PLAYER PRINCIPAL -->
-  <div
-    class="relative bg-white/95 dark:bg-zinc-950/90 backdrop-blur-sm
-           border-t border-neutral-300/80 dark:border-white/6
-           shadow-[0_-1px_4px_rgba(0,0,0,0.04)] dark:shadow-none"
-  >
+    const isAdmin = $derived(page.data.me?.user.role === "admin");
 
-    <!-- ====================================================== -->
-    <!-- MOBILE PLAYER < 500px                                 -->
-    <!-- ====================================================== -->
+    // ─── Lecteur réduit : la carte se retire vers la gauche, une vignette reste ───
+    const reduit = $derived($settingsStore.player_collapsed === "true");
+    // Pendant le glissement, le dock masque ce qui dépasse (les menus débordent sinon).
+    let glissement = $state(false);
+    function basculerReduit() {
+        glissement = true;
+        setTimeout(() => (glissement = false), motion(420));
+        settingsStore.set("player_collapsed", reduit ? "false" : "true");
+    }
 
-    <div class="min-[500px]:hidden relative z-10">
+    const media = $derived($player.media);
+    const track = $derived(media ? null : ($player.queue[$player.index] ?? null));
+    const episode = $derived(media?.kind === "episode");
+    const hasTrack = $derived(!!track || (!!media && media.kind !== "radio"));
+    const isPlaying = $derived($player.playing);
+    // Le son n'est pas encore là (flux qui arrive)
+    const enAttente = $derived(isPlaying && $player.buffering);
+    const duration = $derived($playerTime.duration);
+    const position = $derived($playerTime.position);
+    const percent = $derived(duration > 0 ? Math.min(100, Math.max(0, (position / duration) * 100)) : 0);
 
-      <!-- Progress -->
-      <div class="px-3 pt-1">
+    // Chapitres de l'épisode : repères sur la barre, chapitre en cours sous le titre.
+    const listeChapitres = $derived(episode ? $chapters.list : []);
 
-        <div class="relative w-full h-1 bg-neutral-200 dark:bg-neutral-800 rounded-full">
-          <div class="absolute left-0 top-0 h-full w-[35%] bg-emerald-500 rounded-full"></div>
-        </div>
+    // ─── Fiche du morceau : titre, artiste, album et année mènent quelque part ───
+    const lib = $derived($player.libraryId);
+    const albumLink = $derived(track?.album_id && lib ? `/library/${lib}/albums/${track.album_id}` : null);
+    const artistLink = $derived(track?.library_artist_id && lib ? `/library/${lib}/artists/${track.library_artist_id}` : null);
+    const annee = $derived(dateToYear(track?.year));
+    const yearLink = $derived(annee && lib ? `/library/${lib}/years?year=${annee}` : null);
 
-        <div
-          class="flex justify-between text-[9px] tabular-nums
-                 text-neutral-400 dark:text-neutral-500
-                 mt-0.5 px-0.5"
-        >
-          <span>1:24</span>
-          <span>4:08</span>
-        </div>
+    // ─── Ligne d'état ───
+    const dsd = $derived(isDsd(track?.audio_format));
+    const transcode = $derived(track ? isTranscoded(track) : false);
+    const format = $derived(!track ? null : dsd ? dsdLabel(track.sample_rate) : ((track.audio_format ?? track.extension)?.toUpperCase() ?? null));
+    const frequence = $derived(track?.sample_rate ? readableRate(track.sample_rate, $lang) : null);
+    // « 16 bit · 44,1 kHz » ; le DSD n'a qu'une fréquence.
+    const qualite = $derived([track?.bits_per_sample && !dsd ? `${track.bits_per_sample} bit` : null, frequence].filter(Boolean).join(" · "));
+    const debitTaille = $derived(
+        [track?.bitrate ? `${track.bitrate} kbit/s` : null, track?.size ? $t("player.size_mb").replace("{n}", String(Math.round(track.size / 1024 / 1024))) : null]
+            .filter(Boolean)
+            .join(" · "),
+    );
+    // Économie de données (Réglages › Général) : le flux est de l'AAC à ce débit.
+    const economie = $derived($settingsStore.stream_quality && track ? lossyBitrate() : 0);
+    const chaine = $derived.by(() => {
+        const m = pipelineMode(track);
+        return m ? CHAINE[m] : null;
+    });
+    let showPipelinePopover = $state(false);
 
-      </div>
+    const cheminDecoupe = $derived.by(() => {
+        const p = track?.path ?? "";
+        const i = Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/"));
+        return { dossier: p.slice(0, i + 1), fichier: p.slice(i + 1) };
+    });
+    // Le dossier du morceau dans l'explorateur de la bibliothèque
+    const folderLink = $derived(lib && cheminDecoupe.dossier ? `/library/${lib}/folders?path=${encodeURIComponent(cheminDecoupe.dossier.replace(/[\\/]$/, ""))}` : null);
 
+    // Marque LTR : le chemin tronqué par la gauche garde ses « \ » à leur place.
+    const MARQUE = "‎";
 
-      <!-- Cover + informations -->
-      <div class="flex items-center gap-2.5 px-3 pt-1">
+    const pastille = "shrink-0 h-5.5 px-2 flex items-center gap-1.5 rounded-full whitespace-nowrap text-[10.5px] font-semibold border";
+    // Service actif : pastille verte, voyant allumé.
+    const voyant = "w-1.5 h-1.5 rounded-full bg-current shadow-[0_0_6px_currentColor]";
+    const pastilleCliquable = "cursor-pointer transition-colors hover:border-current/50";
 
-        <div
-          class="w-10 h-10 min-w-10 rounded-md overflow-hidden
-                 shadow-sm ring-1 ring-black/5 dark:ring-white/10"
-        >
-          <img
-            src="/images/no-cd.png"
-            alt=""
-            class="w-full h-full object-cover"
-          />
-        </div>
+    let copie = $state(false);
+    async function copyPath() {
+        if (!track) return;
+        try {
+            await navigator.clipboard.writeText(track.path);
+            copie = true;
+            setTimeout(() => (copie = false), 1500);
+        } catch {
+            // presse-papiers refusé (contexte non sécurisé) : rien à copier
+        }
+    }
 
-        <div class="flex-1 min-w-0">
+    const libelleRepetition = $derived(
+        $player.repeat === "one" ? $t("player.repeat_one") : $player.repeat === "all" ? $t("player.repeat_all") : $t("player.repeat_off"),
+    );
 
-          <div
-            class="truncate text-xs font-semibold
-                   text-neutral-900 dark:text-neutral-100"
-          >
-            Titre du morceau
-          </div>
+    // ─── Raccourcis clavier hors des champs de saisie (« ? » pour la liste) ───
+    let muted: number | null = null;
+    function toggleMute() {
+        if (muted === null) {
+            muted = $player.volume;
+            player.setVolume(0);
+        } else {
+            player.setVolume(muted || 0.8);
+            muted = null;
+        }
+    }
 
-          <div
-            class="truncate text-[10px]
-                   text-emerald-600 dark:text-emerald-400"
-          >
-            Artiste
-          </div>
+    // Touches réglables (Réglages › Raccourcis, 0.4) ; les autres restent fixes.
+    const raccourcis = $derived(resolveShortcuts($settingsStore.shortcuts));
 
-        </div>
+    function onKey(event: KeyboardEvent) {
+        const target = event.target as HTMLElement;
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable || target.getAttribute?.("role") === "slider") return;
 
+        const playing = !!(track || media);
+        const reglables: Partial<Record<ShortcutAction, () => void>> = {
+            playPause: () => playing && player.toggle(),
+            seekForward: () => player.seek($playerTime.position + 10),
+            seekBackward: () => player.seek(Math.max(0, $playerTime.position - 10)),
+            next: () => player.next(),
+            previous: () => player.previous(),
+            volumeUp: () => player.setVolume($player.volume + 0.05),
+            volumeDown: () => player.setVolume($player.volume - 0.05),
+            mute: toggleMute,
+            toggleMini: () => toggleMiniPlayer(),
+        };
+        const binding = eventToBinding(event);
+        const reglable = binding ? findAction(raccourcis, binding) : undefined;
+        // La recherche est tenue par la barre du haut
+        if (reglable && reglable !== "search") {
+            event.preventDefault();
+            reglables[reglable]?.();
+            return;
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
 
-        <!-- Actions secondaires -->
-        <div class="flex items-center gap-0.5 shrink-0">
+        const actions: Record<string, () => void> = {
+            l: () => track && player.toggleLike(track),
+            s: () => player.toggleShuffle(),
+            r: () => player.cycleRepeat(),
+            q: toggleQueuePanel,
+            p: toggleLyricsPanel,
+            t: () => theme.cycle(),
+            "?": () => popinStore.open($t("server.shortcuts"), ShortcutsHelp, {}, { icon: "lucide:keyboard" }),
+        };
+        const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+        if (action) {
+            event.preventDefault();
+            action();
+        }
+    }
 
-          <!-- Like -->
-          <button
-            class="flex items-center justify-center rounded-full
-                   w-8 h-8
-                   text-neutral-500 dark:text-neutral-500
-                   hover:text-neutral-700 dark:hover:text-neutral-300"
-            aria-label="Aimer"
-          >
-            <svg
-              class="w-4 h-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-            >
-              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/>
-            </svg>
-          </button>
+    const ib = "relative w-9.5 h-9.5 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol)";
+    const actif = "text-(--lc-acc)! after:absolute after:bottom-0.75 after:left-1/2 after:-ml-[1.5px] after:w-0.75 after:h-0.75 after:rounded-full after:bg-current";
+    const gros = "w-11 h-11 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--lc-ic-fort) hover:bg-(--lc-survol)";
+</script>
 
+<svelte:window onkeydown={onKey} />
 
-          <!-- Queue -->
-          <button
-            class="flex items-center justify-center rounded-full
-                   w-8 h-8
-                   text-neutral-500 dark:text-neutral-500
-                   hover:text-neutral-700 dark:hover:text-neutral-300"
-            aria-label="File d'attente"
-          >
-            <svg
-              class="w-4 h-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-            >
-              <path d="M4 6h12M4 12h12M4 18h7"/>
-              <path d="m17 16 4 2-4 2z"/>
-            </svg>
-          </button>
+<!-- Info cliquable quand elle mène à une fiche. -->
+{#snippet info(texte: string, classes: string, cible: string | null)}
+    {#if cible}
+        <button type="button" class="{classes} min-w-0 truncate text-left cursor-pointer hover:underline underline-offset-3" title={texte} onclick={() => goto(cible)}>{texte}</button>
+    {:else}
+        <span class="{classes} min-w-0 truncate" title={texte}>{texte}</span>
+    {/if}
+{/snippet}
 
-
-          <!-- Lyrics -->
-          <button
-            class="flex items-center justify-center rounded-full
-                   w-8 h-8
-                   text-neutral-500 dark:text-neutral-500
-                   hover:text-neutral-700 dark:hover:text-neutral-300"
-            aria-label="Paroles"
-          >
-            <svg
-              class="w-4 h-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-            >
-              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>
-            </svg>
-          </button>
-
-        </div>
-
-      </div>
-
-
-      <!-- Infos techniques -->
-      <div
-        class="flex items-center gap-1.5 px-3 pt-1.5 pb-0.5
-               text-[9px] leading-none
-               text-neutral-500 dark:text-neutral-500
-               overflow-x-auto whitespace-nowrap"
-      >
-
-        <span
-          class="px-1 py-0.5 rounded-sm font-semibold
-                 bg-emerald-500/10
-                 text-emerald-600 dark:text-emerald-400"
-        >
-          Hi-Res
-        </span>
-
-        <span class="tabular-nums">
-          24/192k
-        </span>
-
-        <span>→</span>
-
-        <span class="tabular-nums text-emerald-600 dark:text-emerald-400/80">
-          192k
-        </span>
-
-        <span
-          class="px-1 py-0.5 rounded-sm font-semibold
-                 text-[8px] tracking-wider uppercase
-                 bg-emerald-500/10
-                 text-emerald-600 dark:text-emerald-400
-                 border border-emerald-500/25"
-        >
-          Bit Perfect
-        </span>
-
-      </div>
-
-
-      <!-- Volume -->
-      <div class="flex items-center justify-center gap-2 pt-1 pb-0.5">
-
-        <svg
-          class="w-4 h-4 text-neutral-500"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-        >
-          <path d="M11 5 6 9H2v6h4l5 4z"/>
-          <path d="M15 9a4 4 0 0 1 0 6"/>
-        </svg>
-
-        <div class="w-24 h-1 bg-neutral-200 dark:bg-neutral-800 rounded-full">
-          <div class="w-[70%] h-full bg-neutral-500 rounded-full"></div>
-        </div>
-
-      </div>
-
-
-      <!-- Transport -->
-      <div class="flex items-center justify-center gap-1 pb-2 pt-1">
-
-        <!-- Shuffle -->
-        <button
-          class="flex items-center justify-center rounded-full w-8 h-8
-                 text-neutral-500 dark:text-neutral-600"
-        >
-          ⇄
+<!-- Dock repliable : sa hauteur glisse à zéro (grille 1fr → 0fr) pendant que la carte se
+     retire vers la gauche ; la vignette prend le relais en bas à gauche. -->
+<div class="dock-lecteur shrink-0 grid {reduit ? 'replie' : ''}">
+<div class="min-h-0 {reduit || glissement ? 'overflow-hidden' : ''}">
+<div class="px-2.5 pt-1.5 pb-2.5" inert={reduit}>
+    <!-- Pas d'overflow-hidden : les menus (sortie, chaîne audio, vitesse…) débordent vers le haut. -->
+    <div class="lecteur relative rounded-[18px]" style:--lh={$couleurMorceau.h} style:--ls={$couleurMorceau.s}>
+        <!-- Réduire : en haut à droite de la carte -->
+        <button type="button" onclick={basculerReduit}
+                class="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-md flex items-center justify-center cursor-pointer
+                       text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol) transition-colors"
+                title={$t("server.player_collapse")} aria-label={$t("server.player_collapse")}>
+            <Icon icon="lucide:minimize-2" width="15" />
         </button>
-
-
-        <!-- Previous -->
-        <button
-          class="flex items-center justify-center rounded-full w-9 h-9
-                 text-neutral-700 dark:text-neutral-200"
-        >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M6 5h2v14H6zM18 5v14l-10-7z"/>
-          </svg>
-        </button>
-
-
-        <!-- Play -->
-        <button
-          class="flex items-center justify-center rounded-full
-                 w-11 h-11 mx-1
-                 text-white bg-emerald-500
-                 shadow-md shadow-emerald-500/20"
-        >
-          <svg
-            class="w-4 h-4 ml-0.5"
-            fill="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path d="M8 5v14l11-7z"/>
-          </svg>
-        </button>
-
-
-        <!-- Next -->
-        <button
-          class="flex items-center justify-center rounded-full w-9 h-9
-                 text-neutral-700 dark:text-neutral-200"
-        >
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M16 5h2v14h-2zM6 5v14l10-7z"/>
-          </svg>
-        </button>
-
-
-        <!-- Repeat -->
-        <button
-          class="flex items-center justify-center rounded-full w-8 h-8
-                 text-neutral-500 dark:text-neutral-600"
-        >
-          ↻
-        </button>
-
-      </div>
-
-    </div>
-
-
-
-    <!-- ====================================================== -->
-    <!-- DESKTOP >= 768px                                      -->
-    <!-- ====================================================== -->
-
-    <div
-      class="hidden md:flex relative z-10
-             items-center justify-between
-             gap-4 lg:gap-6 px-5 py-3"
-    >
-
-      <!-- GAUCHE : cover + metadata -->
-      <div class="flex items-center gap-4 w-48 lg:w-72 shrink-0">
-
-        <div
-          class="w-14 h-14 min-w-14
-                 lg:w-18 lg:h-18 lg:min-w-18
-                 rounded-lg overflow-hidden
-                 shadow-lg shadow-black/15 dark:shadow-black/40
-                 ring-1 ring-black/6 dark:ring-white/8"
-        >
-          <img
-            src="/images/no-cd.png"
-            alt=""
-            class="w-full h-full object-cover"
-          />
-        </div>
-
-
-        <div class="min-w-0 flex flex-col gap-0.5">
-
-          <div
-            class="truncate text-[13px] font-semibold
-                   text-neutral-900 dark:text-neutral-100"
-          >
-            Titre du morceau
-          </div>
-
-          <div
-            class="truncate text-xs
-                   text-emerald-600 dark:text-emerald-400"
-          >
-            Artiste
-          </div>
-
-          <div
-            class="flex items-center gap-1 min-w-0
-                   text-[11px]
-                   text-neutral-400 dark:text-neutral-500"
-          >
-            <span class="truncate">
-              Nom de l'album
-            </span>
-
-            <span>• 2026</span>
-          </div>
-
-        </div>
-
-      </div>
-
-
-      <!-- CENTRE -->
-      <div class="flex flex-col items-center gap-2 flex-1 max-w-xl">
-
-        <!-- Transport -->
-        <div class="flex items-center gap-0.5">
-
-          <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-            ⇄
-          </button>
-
-          <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-            −10
-          </button>
-
-          <button class="w-9 h-9 flex items-center justify-center rounded-full text-neutral-700 dark:text-neutral-200">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M6 5h2v14H6zM18 5v14l-10-7z"/>
-            </svg>
-          </button>
-
-
-          <button
-            class="flex items-center justify-center rounded-full
-                   w-10 h-10 lg:w-11 lg:h-11 mx-1
-                   text-white
-                   bg-emerald-500 hover:bg-emerald-400
-                   shadow-md shadow-emerald-500/20"
-          >
-            <svg
-              class="w-4.5 h-4.5 ml-0.5"
-              fill="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path d="M8 5v14l11-7z"/>
-            </svg>
-          </button>
-
-
-          <button class="w-9 h-9 flex items-center justify-center rounded-full text-neutral-700 dark:text-neutral-200">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M16 5h2v14h-2zM6 5v14l10-7z"/>
-            </svg>
-          </button>
-
-          <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-            +10
-          </button>
-
-          <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-            ■
-          </button>
-
-          <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-            ↻
-          </button>
-
-        </div>
-
-
-        <!-- Progress -->
-        <div class="flex items-center gap-3 w-full">
-
-          <span
-            class="text-[10px] tabular-nums
-                   text-neutral-400 dark:text-neutral-500
-                   w-9 text-right shrink-0"
-          >
-            1:24
-          </span>
-
-          <div class="flex-1 relative">
-            <div class="h-1 bg-neutral-200 dark:bg-neutral-800 rounded-full">
-              <div class="h-full w-[35%] bg-emerald-500 rounded-full"></div>
-            </div>
-          </div>
-
-          <span
-            class="text-[10px] tabular-nums
-                   text-neutral-400 dark:text-neutral-500
-                   w-9 shrink-0"
-          >
-            4:08
-          </span>
-
-        </div>
-
-      </div>
-
-
-      <!-- DROITE -->
-      <div
-        class="flex items-center gap-3
-               w-44 lg:w-72
-               justify-end shrink-0"
-      >
-
-        <!-- Like -->
-        <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-          ♡
-        </button>
-
-        <!-- Queue -->
-        <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-          ☷
-        </button>
-
-        <!-- Lyrics -->
-        <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-          ♪
-        </button>
-
-        <div class="w-px h-4 bg-neutral-200/80 dark:bg-neutral-700/30"></div>
-
-
-        <!-- Volume -->
-        <div class="flex items-center gap-2">
-
-          <svg
-            class="w-4 h-4 text-neutral-500"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-          >
-            <path d="M11 5 6 9H2v6h4l5 4z"/>
-            <path d="M15 9a4 4 0 0 1 0 6"/>
-          </svg>
-
-          <div
-            class="w-20 h-1
-                   bg-neutral-200 dark:bg-neutral-800
-                   rounded-full"
-          >
-            <div class="w-[70%] h-full bg-neutral-500 rounded-full"></div>
-          </div>
-
-        </div>
-
-      </div>
-
-    </div>
-
-
-
-    <!-- ====================================================== -->
-    <!-- INTERMEDIAIRE 500px → 767px                            -->
-    <!-- ====================================================== -->
-
-    <div
-      class="hidden min-[500px]:flex md:hidden
-             relative z-10
-             flex-col gap-1.5
-             px-3 py-2"
-    >
-
-      <div class="flex items-center justify-between gap-3">
-
-        <!-- Track -->
-        <div class="flex items-center gap-3 min-w-0 flex-1">
-
-          <div
-            class="w-14 h-14 min-w-14 rounded-lg overflow-hidden
-                   shadow-lg shadow-black/15
-                   ring-1 ring-black/6 dark:ring-white/8"
-          >
-            <img
-              src="/images/no-cd.png"
-              alt=""
-              class="w-full h-full object-cover"
-            />
-          </div>
-
-          <div class="min-w-0">
-
+        {#if media?.kind === "radio"}
+            <RadioPlayerBar {ib} {gros} />
+        {:else}
             <div
-              class="truncate text-[13px] font-semibold
-                     text-neutral-900 dark:text-neutral-100"
+                class="grid grid-cols-[minmax(220px,1fr)_minmax(300px,1.4fr)_minmax(max-content,1fr)] items-center gap-7 max-[1250px]:gap-5 h-23 pl-2 pr-5
+                       max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:h-auto max-lg:py-3 max-lg:gap-x-3 max-lg:gap-y-2"
             >
-              Titre du morceau
+                <!-- Pochette et titres -->
+                <div class="flex items-center gap-4 min-w-0">
+                    {#if hasTrack}
+                        <div class="relative shrink-0">
+                            <div class="lecteur-pochette w-19 h-19 rounded-xl overflow-hidden bg-(--lc-survol)">
+                                {#if track}
+                                    <ImgZoom path={track.thumbnail_path ?? ""}>
+                                        <CoverImg path={track.thumbnail_path} alt={track.title} class="w-19 h-19" />
+                                    </ImgZoom>
+                                {:else if media?.image}
+                                    <ImgZoom src={media.image}><img src={media.image} alt="" class="w-19 h-19 object-cover" /></ImgZoom>
+                                {:else}
+                                    <span class="w-full h-full flex items-center justify-center text-(--lc-mu)">
+                                        <Icon icon={media?.kind === "file" ? "material-symbols-light:audio-file-outline-rounded" : "material-symbols-light:podcasts-rounded"} width="34" />
+                                    </span>
+                                {/if}
+                            </div>
+                            <!-- Pastille de lecture, détourée de la couleur du lecteur. -->
+                            {#if isPlaying}
+                                <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#141816]"></span>
+                            {/if}
+                        </div>
+                        <div class="min-w-0 flex flex-col gap-0.75 leading-tight">
+                            {#if track}
+                                {@render info(track.title, "text-[17px] font-bold tracking-[-0.01em] text-(--lc-tx)", albumLink)}
+                                <span class="flex items-center gap-1 min-w-0 text-sm font-medium text-(--lc-tx2) whitespace-nowrap">
+                                    {#if track.artist}{@render info(track.artist, "text-(--lc-acc) shrink-0 max-w-[75%]", artistLink)}{/if}
+                                    {#if track.album}
+                                        <span class="shrink-0 text-(--lc-mu)">·</span>
+                                        {@render info(track.album, "text-(--lc-mu)", albumLink)}
+                                    {/if}
+                                </span>
+                                {#if annee}
+                                    {#if yearLink}
+                                        <button type="button" class="self-start text-xs font-medium tabular-nums text-(--lc-mu) cursor-pointer hover:text-(--lc-tx2) hover:underline underline-offset-3"
+                                                title={$t("player.year_albums").replace("{y}", annee)} onclick={() => yearLink && goto(yearLink)}>{annee}</button>
+                                    {:else}
+                                        <span class="text-xs font-medium tabular-nums text-(--lc-mu)">{annee}</span>
+                                    {/if}
+                                {/if}
+                            {:else if media}
+                                {@render info(media.title, "text-[17px] font-bold tracking-[-0.01em] text-(--lc-tx)", null)}
+                                {#if media.subtitle}{@render info(media.subtitle, "text-sm font-medium text-(--lc-acc)", null)}{/if}
+                                {#if listeChapitres.length}
+                                    {@const i = chapterAt(listeChapitres, position)}
+                                    {#if i >= 0}
+                                        <button type="button" class="self-start flex items-center gap-1 max-w-full min-w-0 text-xs font-medium text-(--lc-mu) cursor-pointer hover:text-(--lc-tx2)"
+                                                title={$t("podcasts.chapters")} onclick={() => chapters.setOpen(true)}>
+                                            <Icon icon="material-symbols-light:toc-rounded" width="15" class="shrink-0" />
+                                            <span class="truncate">{listeChapitres[i].title || $t("podcasts.chapter_untitled").replace("{n}", String(i + 1))}</span>
+                                        </button>
+                                    {/if}
+                                {/if}
+                            {/if}
+                        </div>
+                    {:else}
+                        <div class="lecteur-pochette w-19 h-19 shrink-0 rounded-xl overflow-hidden">
+                            <img src="/images/no-cd.png" alt="" class="w-full h-full object-cover" />
+                        </div>
+                        <span class="text-sm text-(--lc-mu)">{$t("player.no_track")}</span>
+                    {/if}
+                </div>
+
+                <!-- Commandes et progression -->
+                <div class="justify-self-center w-full max-w-155 flex flex-col items-center gap-1.5 min-w-0 max-lg:max-w-none max-lg:col-span-2 max-lg:row-start-2">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" class="{ib} {$player.shuffle ? actif : ''} max-sm:hidden" title={$t("player.shuffle")} aria-label={$t("player.shuffle")} aria-pressed={$player.shuffle}
+                                onclick={() => player.toggleShuffle()}>
+                            <Icon icon="material-symbols-light:shuffle-rounded" width="22" />
+                        </button>
+                        <button type="button" class="{ib} max-[1250px]:hidden" title={$t("player.back10")} aria-label={$t("player.back10")}
+                                onclick={() => player.seek(Math.max(0, position - 10))}>
+                            <Icon icon="material-symbols-light:replay-10-rounded" width="22" />
+                        </button>
+                        <button type="button" class={gros} title={$t("player.prev")} aria-label={$t("player.prev")} onclick={() => player.previous()}>
+                            <Icon icon="material-symbols-light:skip-previous-rounded" width="32" />
+                        </button>
+                        <button
+                            type="button"
+                            class="lecteur-lecture relative w-12.5 h-12.5 mx-2 shrink-0 flex items-center justify-center rounded-full cursor-pointer
+                                   bg-(--lc-play) text-(--lc-play-tx) transition-transform hover:scale-105 active:scale-95"
+                            title={enAttente ? $t("player.preparing") : isPlaying ? $t("player.pause") : $t("player.play")}
+                            aria-label={isPlaying ? $t("player.pause") : $t("player.play")}
+                            aria-busy={enAttente}
+                            onclick={() => player.toggle()}
+                        >
+                            <Icon icon={isPlaying ? "material-symbols-light:pause-rounded" : "material-symbols-light:play-arrow-rounded"} width="32" />
+                            <LoadingRing actif={enAttente} />
+                        </button>
+                        <button type="button" class={gros} title={$t("player.next")} aria-label={$t("player.next")} onclick={() => player.next()}>
+                            <Icon icon="material-symbols-light:skip-next-rounded" width="32" />
+                        </button>
+                        <button type="button" class="{ib} max-[1250px]:hidden" title={$t("player.fwd10")} aria-label={$t("player.fwd10")}
+                                onclick={() => duration && player.seek(Math.min(duration, position + 10))}>
+                            <Icon icon="material-symbols-light:forward-10-rounded" width="22" />
+                        </button>
+                        <button type="button" class="{ib} {$player.repeat !== 'off' ? actif : ''} max-sm:hidden" title={libelleRepetition} aria-label={libelleRepetition}
+                                onclick={() => player.cycleRepeat()}>
+                            <Icon icon={$player.repeat === "one" ? "material-symbols-light:repeat-one-rounded" : "material-symbols-light:repeat-rounded"} width="22" />
+                        </button>
+                        <button type="button" class="{ib} max-[1080px]:hidden disabled:opacity-40 disabled:cursor-default" disabled={!hasTrack}
+                                title={$t("player.stop")} aria-label={$t("player.stop")} onclick={() => player.stop()}>
+                            <Icon icon="material-symbols-light:stop-outline-rounded" width="22" />
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-3 w-full font-mono text-[11px] tabular-nums text-(--lc-mu)">
+                        <span class="min-w-9 text-right">{minutesSeconds(position)}</span>
+                        <div class="flex-1 min-w-0">
+                            <PlayerProgressBar position={percent} marks={duration ? listeChapitres.map((c) => (c.start / duration) * 100) : []}
+                                               onseek={(p) => duration && player.seek((p / 100) * duration)} />
+                        </div>
+                        <span class="min-w-9">{minutesSeconds(duration)}</span>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex items-center justify-end gap-0.5 max-lg:col-start-2 max-lg:row-start-1">
+                    {#if listeChapitres.length}
+                        <ChaptersButton />
+                    {/if}
+                    {#if episode}
+                        <PlaybackSpeedButton />
+                    {/if}
+                    {#if track}
+                        <button type="button" class="favori {ib} {track.favorite ? 'text-[#e2566a]! dark:text-[#ff7a88]!' : ''} max-sm:hidden" title={$t("player.like")} aria-label={$t("player.like")}
+                                aria-pressed={track.favorite} onclick={() => player.toggleLike(track)}>
+                            <Icon icon={track.favorite ? "material-symbols-light:favorite-rounded" : "material-symbols-light:favorite-outline-rounded"} width="22" />
+                        </button>
+                    {/if}
+                    <button type="button" class="{ib} {$queuePanelOpened ? actif : ''}" title={$t("player.queue")} aria-label={$t("player.queue")} aria-pressed={$queuePanelOpened}
+                            onclick={toggleQueuePanel}>
+                        <Icon icon="material-symbols-light:queue-music-rounded" width="22" />
+                    </button>
+                    <button type="button" class="{ib} {$lyricsPanelOpened ? actif : ''} max-sm:hidden" title={$t("player.lyrics")} aria-label={$t("player.lyrics")} aria-pressed={$lyricsPanelOpened}
+                            onclick={toggleLyricsPanel}>
+                        <Icon icon="material-symbols-light:lyrics-outline-rounded" width="22" />
+                    </button>
+                    <span class="w-px h-5.5 mx-2 shrink-0 bg-(--lc-trait) max-md:hidden"></span>
+                    <PlayerSoundBar />
+                </div>
             </div>
+        {/if}
 
-            <div
-              class="truncate text-xs
-                     text-emerald-600 dark:text-emerald-400"
-            >
-              Artiste
+        <!-- ─── Ligne d'état : qualité du son · fichier · chaîne, sortie et services ─── -->
+        <div class="flex items-center gap-2.5 h-8 pl-3 pr-2 rounded-b-[18px] text-[11px] text-(--lc-mu) border-t border-(--lc-statut-bd) bg-(--lc-statut)">
+            {#if $player.error}
+                <span class="flex-1 min-w-0 flex items-center gap-1.5 truncate text-red-600 dark:text-red-400">
+                    <Icon icon="material-symbols:error-outline-rounded" width="15" class="shrink-0" /><span class="truncate">{$player.error}</span>
+                </span>
+            {:else if media?.kind === "radio"}
+                {@const st = media.station}
+                <!-- Radio : format et débit du flux, adresse de la station. -->
+                <div class="shrink-0 flex items-center gap-2 whitespace-nowrap">
+                    {#if st?.codec}<span class="h-5 px-1.5 flex items-center rounded-[5px] text-[10px] font-bold tracking-[0.06em] bg-(--lc-fmt-bg) text-(--lc-fmt-tx)">{st.codec}</span>{/if}
+                    {#if st?.bitrate}<span class="font-mono font-medium text-(--lc-tx)">{st.bitrate} kbit/s</span>{/if}
+                    {#if st?.reduced_quality}<span class="text-amber-600 dark:text-amber-400" title={$t("radios.reduced_quality")}>{$t("radios.reduced_short")}</span>{/if}
+                </div>
+                {#if st}
+                    <span class="w-px h-3.5 shrink-0 bg-(--lc-trait) max-md:hidden"></span>
+                    <span class="flex-1 min-w-0 truncate font-mono text-[10.5px] max-md:hidden" title={st.stream_url}>{st.stream_url}</span>
+                {:else}
+                    <span class="flex-1"></span>
+                {/if}
+            {:else if track}
+                <div
+                    role="group"
+                    aria-label={$t("player.audio_chain")}
+                    class="shrink-0 flex items-center gap-2 whitespace-nowrap cursor-help"
+                    onmouseenter={() => (showPipelinePopover = true)}
+                    onmouseleave={() => (showPipelinePopover = false)}
+                >
+                    {#if format}
+                        <span class="h-5 px-1.5 flex items-center rounded-[5px] text-[10px] font-bold tracking-[0.06em] bg-(--lc-fmt-bg) text-(--lc-fmt-tx)">{format}</span>
+                    {/if}
+                    {#if qualite}<span class="font-mono font-medium text-(--lc-tx)">{qualite}</span>{/if}
+                    {#if economie}
+                        <span class="font-mono text-amber-600 dark:text-amber-400" title={$t("server.stream_lossy").replace("{k}", String(economie))}>→ AAC {economie}</span>
+                    {:else if transcode}<span class="font-mono text-amber-600 dark:text-amber-400">→ FLAC</span>{/if}
+                    {#if debitTaille}<span class="font-mono max-[1080px]:hidden">{debitTaille}</span>{/if}
+                </div>
+
+                <span class="w-px h-3.5 shrink-0 bg-(--lc-trait) max-md:hidden"></span>
+
+                <div class="group/chemin flex-1 min-w-0 overflow-hidden flex items-center gap-1 font-mono text-[10.5px] max-md:hidden">
+                    <button type="button" class="min-w-0 flex items-center gap-1.5 {folderLink ? 'cursor-pointer' : 'cursor-default'}" title={$t("player.open_folder")}
+                            onclick={() => folderLink && goto(folderLink)}>
+                        <Icon icon="material-symbols-light:folder-open-outline-rounded" width="15" class="shrink-0 group-hover/chemin:text-(--lc-tx2)" />
+                        <span class="lecteur-dossier min-w-0 shrink-[999] truncate group-hover/chemin:text-(--lc-tx2)">{MARQUE + cheminDecoupe.dossier + MARQUE}</span>
+                        <!-- Le dossier s'efface d'abord, le nom se tronque ensuite. -->
+                        <span class="min-w-8 truncate text-(--lc-tx2)" title={cheminDecoupe.fichier}>{cheminDecoupe.fichier}</span>
+                    </button>
+                    <button type="button" class="shrink-0 w-5.5 h-5.5 flex items-center justify-center rounded-md cursor-pointer opacity-0 group-hover/chemin:opacity-100 focus-visible:opacity-100 hover:bg-(--lc-survol) hover:text-(--lc-tx)"
+                            title={copie ? $t("player.path_copied") : $t("player.copy_path")} aria-label={$t("player.copy_path")} onclick={copyPath}>
+                        <Icon icon={copie ? "material-symbols-light:check-rounded" : "material-symbols-light:content-copy-outline-rounded"} width="14" />
+                    </button>
+                    <!-- En pause : le morceau se ferme, le lecteur redevient inactif (0.4). -->
+                    {#if !$player.playing}
+                        <button type="button" class="shrink-0 w-5.5 h-5.5 flex items-center justify-center rounded-md cursor-pointer hover:text-red-500 hover:bg-(--lc-survol)"
+                                title={$t("player.close_track")} aria-label={$t("player.close_track")} onclick={() => player.closeTrack()}>
+                            <Icon icon="material-symbols-light:close-rounded" width="15" />
+                        </button>
+                    {/if}
+                </div>
+            {:else if media}
+                <!-- Épisode ou fichier de l'appareil : sa nature, et son émission ou son dossier. -->
+                <div class="flex-1 min-w-0 flex items-center gap-2 whitespace-nowrap">
+                    <span class="h-5 px-1.5 flex items-center rounded-[5px] text-[10px] font-bold tracking-[0.06em] bg-(--lc-fmt-bg) text-(--lc-fmt-tx) uppercase">
+                        {media.kind === "file" ? $t("server.local_file") : $t("podcasts.kicker_podcast")}
+                    </span>
+                    {#if media.subtitle}<span class="min-w-0 truncate">{media.subtitle}</span>{/if}
+                </div>
+            {:else}
+                <span class="flex-1 pl-1 text-(--lc-mu2)">{$t("player.inactive")}</span>
+            {/if}
+
+            <div class="min-w-0 ml-auto flex items-center gap-1.5">
+                {#if chaine && $outputStore.target === "browser" && !media}
+                    <span class="{pastille} {chaine.teinte} max-sm:hidden" title={$t(chaine.desc)}>
+                        <span class="w-1.5 h-1.5 rounded-full bg-current"></span>{$t(chaine.cle)}
+                    </span>
+                {/if}
+                {#if $outputStore.target === "network" && $outputStore.selected}
+                    <!-- Lecteur réseau : c'est lui qui décode, la chaîne de l'onglet ne s'applique pas. -->
+                    <button type="button" class="{pastille} {TEINTE.vert} {pastilleCliquable} max-w-52 max-[1250px]:hidden"
+                            title="{$t('network_player.section')} · {$outputStore.selected.ip}" onclick={() => serverPanel.set($serverPanel ? null : "network")}>
+                        <Icon icon={$outputStore.selected.kind === "airplay" ? "material-symbols-light:airplay-rounded" : "material-symbols-light:cast-rounded"} width="14" class="shrink-0" />
+                        <span class="truncate">{$outputStore.selected.name}</span>
+                    </button>
+                {:else if $outputStore.target === "local"}
+                    <button type="button" class="{pastille} {TEINTE.bleu} {pastilleCliquable} max-w-44 max-[1250px]:hidden" title={$t("server.play_server")}
+                            onclick={() => serverPanel.set($serverPanel ? null : "local")}>
+                        <Icon icon="material-symbols-light:dns-outline-rounded" width="14" class="shrink-0" /><span class="truncate">{$t("server.server_card")}</span>
+                    </button>
+                {:else if hasTrack}
+                    <span class="{pastille} {TEINTE.bleu} max-w-44 max-[1250px]:hidden" title={$t("player.output")}>
+                        <Icon icon="material-symbols-light:computer-outline-rounded" width="14" class="shrink-0" /><span class="truncate">{$t("server.browser_output")}</span>
+                    </span>
+                {/if}
+                {#if isAdmin}
+                    <NetworkMenu {pastille} {voyant} cliquable={pastilleCliquable} />
+                    <!-- Télécommande de la lecture sur le serveur, même quand le son reste dans l'onglet -->
+                    <button type="button" class="shrink-0 w-6 h-6 flex items-center justify-center rounded-md cursor-pointer transition-colors hover:bg-(--lc-survol) hover:text-(--lc-tx)
+                                                 {$serverPanel ? 'text-(--lc-acc)' : ''}"
+                            title={$t("server.play_server")} aria-label={$t("server.play_server")} aria-pressed={!!$serverPanel}
+                            onclick={() => serverPanel.set($serverPanel ? null : $outputStore.target === "network" ? "network" : "local")}>
+                        <Icon icon="material-symbols-light:settings-remote-outline-rounded" width="16" />
+                    </button>
+                {/if}
+                <StatusBar />
             </div>
-
-          </div>
-
         </div>
 
+        <!-- Détail de la chaîne audio, posé sur le bord haut de la carte. -->
+        {#if showPipelinePopover && track}
+            <div class="absolute bottom-full left-2 mb-2 z-50 pointer-events-none">
+                <PipelineInfoPopover {track} />
+            </div>
+        {/if}
 
-        <!-- Actions -->
-        <div class="flex items-center gap-2 shrink-0">
-
-          <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-            ♡
-          </button>
-
-          <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-            ☷
-          </button>
-
-          <button class="w-8 h-8 flex items-center justify-center rounded-full text-neutral-500">
-            ♪
-          </button>
-
-        </div>
-
-      </div>
-
-
-      <!-- Controls -->
-      <div class="flex flex-col items-center gap-1.5 px-1">
-
-        <div class="flex items-center justify-center gap-1">
-
-          <button class="w-9 h-9 flex items-center justify-center rounded-full">
-            ◀
-          </button>
-
-          <button
-            class="w-11 h-11 flex items-center justify-center
-                   rounded-full bg-emerald-500 text-white"
-          >
-            ▶
-          </button>
-
-          <button class="w-9 h-9 flex items-center justify-center rounded-full">▶</button>
-
-        </div>
-
-
-        <div class="flex items-center gap-2 w-full">
-
-          <span class="text-[10px] text-neutral-400">
-            1:24
-          </span>
-
-          <div class="flex-1 h-1 bg-neutral-200 dark:bg-neutral-800 rounded-full">
-            <div class="w-[35%] h-full bg-emerald-500 rounded-full"></div>
-          </div>
-
-          <span class="text-[10px] text-neutral-400">
-            4:08
-          </span>
-        </div>
-      </div>
+        {#if $serverPanel && (isAdmin || $serverPanel === "network")}
+            <ServerPlayerPanel admin={isAdmin} />
+        {/if}
     </div>
-  </div>
-
-  <!-- ======================================================== -->
-  <!-- BARRE INFORMATIONS TECHNIQUES                             -->
-  <!-- ======================================================== -->
-  <div
-    class="hidden min-[500px]:flex items-center gap-2
-           text-[10px] leading-none
-           text-neutral-500 dark:text-neutral-500
-           bg-neutral-100/80 dark:bg-neutral-900/60
-           border-t border-neutral-200/80 dark:border-neutral-800/30
-           px-5 py-1.5"
-  >
-
-    <span
-      class="px-1.5 py-0.5 rounded-sm font-semibold
-             bg-emerald-500/10
-             text-emerald-600 dark:text-emerald-400"
-    >
-      Hi-Res 24bit
-    </span>
-
-    <span
-      class="px-1.5 py-0.5 rounded-sm font-semibold uppercase
-             bg-neutral-200/60 dark:bg-white/6
-             text-neutral-500 dark:text-neutral-400"
-    >
-      FLAC
-    </span>
-
-    <span class="h-2.5 w-px bg-neutral-200/80 dark:bg-neutral-700/30"></span>
-
-    <span class="tabular-nums">
-      24/192 kHz
-    </span>
-
-    <span>→</span>
-
-    <span class="text-emerald-600 dark:text-emerald-400">
-      192 kHz
-    </span>
-
-    <span
-      class="px-1.5 py-0.5 rounded-sm font-semibold
-             text-[9px] tracking-wider uppercase
-             bg-emerald-500/10
-             text-emerald-600 dark:text-emerald-400
-             border border-emerald-500/25"
-    >
-      Bit Perfect
-    </span>
-
-    <span class="text-neutral-400 dark:text-neutral-500">
-      · Périphérique audio
-    </span>
-
-    <span class="h-2.5 w-px bg-neutral-200/80 dark:bg-neutral-700/30"></span>
-    <span>9216 kbps</span>
-    <span>124 Mo</span>
-    <span class="h-2.5 w-px bg-neutral-200/80 dark:bg-neutral-700/30"></span>
-
-
-    <!-- Path -->
-    <div class="flex items-center gap-1.5 min-w-0 flex-1">
-
-      <span class="truncate block">
-        /Music/Artiste/Album/morceau.flac
-      </span>
-
-    </div>
-
-
-    <!-- Backend -->
-    <span
-      class="ml-auto shrink-0
-             inline-flex items-center gap-1.5
-             px-2 py-0.5 rounded-md
-             text-[10px] font-semibold uppercase tracking-wider
-             bg-neutral-500/10
-             text-neutral-500 dark:text-neutral-400
-             border border-neutral-500/20"
-    >
-      AUDIO
-    </span>
-  </div>
 </div>
+</div>
+</div>
+
+<!-- Lecteur réduit : pochette, titre et artiste, lecture/pause, et de quoi le rouvrir. -->
+{#if reduit}
+    <div class="lecteur lecteur-reduit fixed left-3 bottom-3 z-40 w-[min(264px,calc(100vw-24px))] rounded-2xl overflow-hidden
+                flex items-center gap-2.5 p-2 pr-1.5"
+         style:--lh={$couleurMorceau.h} style:--ls={$couleurMorceau.s}
+         in:fly={{ x: -80, duration: motion(300), delay: motion(180) }} out:fly={{ x: -80, duration: motion(160) }}>
+        <button type="button" onclick={basculerReduit} title={$t("server.player_expand")} aria-label={$t("server.player_expand")}
+                class="lecteur-pochette relative w-11 h-11 shrink-0 rounded-lg overflow-hidden bg-(--lc-survol) cursor-pointer">
+            {#if track}
+                <CoverImg path={track.thumbnail_path} alt={track.title} class="w-11 h-11" />
+            {:else if media?.image}
+                <img src={media.image} alt="" class="w-11 h-11 object-cover" />
+            {:else}
+                <img src="/images/no-cd.png" alt="" class="w-full h-full object-cover" />
+            {/if}
+        </button>
+        <div class="min-w-0 flex-1 flex flex-col gap-0.5 leading-tight">
+            <span class="text-[14px] font-bold text-(--lc-tx) truncate" title={track?.title ?? media?.title ?? ""}>
+                {track?.title ?? media?.title ?? $t("player.no_track")}
+            </span>
+            {#if track?.artist || media?.subtitle}
+                <span class="text-[12.5px] font-medium text-(--lc-acc) truncate">{track?.artist ?? media?.subtitle}</span>
+            {/if}
+        </div>
+        {#if hasTrack || media}
+            <button type="button" onclick={() => player.toggle()}
+                    class="lecteur-lecture shrink-0 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer
+                           bg-(--lc-play) text-(--lc-play-tx) transition-transform hover:scale-105"
+                    title={isPlaying ? $t("player.pause") : $t("player.play")} aria-label={isPlaying ? $t("player.pause") : $t("player.play")}>
+                <Icon icon={isPlaying ? "mynaui:pause-solid" : "mynaui:play-solid"} width="18" />
+            </button>
+        {/if}
+        <button type="button" onclick={basculerReduit}
+                class="shrink-0 w-7 h-7 rounded-md flex items-center justify-center cursor-pointer
+                       text-(--lc-ic) hover:text-(--lc-ic-fort) hover:bg-(--lc-survol) transition-colors"
+                title={$t("server.player_expand")} aria-label={$t("server.player_expand")}>
+            <Icon icon="lucide:maximize-2" width="15" />
+        </button>
+        <!-- Progression, en filet sous la vignette -->
+        {#if duration > 0}
+            <span class="absolute left-0 bottom-0 h-[2px] bg-(--lc-acc) transition-[width] duration-300" style:width="{percent}%"></span>
+        {/if}
+    </div>
+{/if}
+
+<style>
+    /* Hauteur du dock : glisse de sa hauteur à zéro. */
+    .dock-lecteur {
+        grid-template-rows: 1fr;
+        transition: grid-template-rows 380ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .dock-lecteur.replie {
+        grid-template-rows: 0fr;
+    }
+    /* La carte se retire vers la gauche (son bord droit file vers le gauche). Les menus
+       débordent vers le haut et l'ombre en bas : le découpage les laisse libres. */
+    .dock-lecteur :global(.lecteur) {
+        clip-path: inset(-100vh -80px -80px -100vw);
+        transition: clip-path 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease;
+    }
+    .dock-lecteur.replie :global(.lecteur) {
+        clip-path: inset(-100vh 100% -80px -100vw);
+        opacity: 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .dock-lecteur, .dock-lecteur :global(.lecteur) { transition: none; }
+    }
+</style>

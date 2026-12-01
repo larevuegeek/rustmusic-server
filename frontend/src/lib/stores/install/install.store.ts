@@ -40,10 +40,14 @@ const initialState: InstallState = {
 function load(): InstallState {
     try {
         const raw = sessionStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(initialState);
 
-        return raw
-            ? { ...structuredClone(initialState), ...JSON.parse(raw) }
-            : structuredClone(initialState);
+        const state: InstallState = { ...structuredClone(initialState), ...JSON.parse(raw) };
+
+        //Le mot de passe n'est jamais gardé : passé l'étape Administrateur,
+        //on y revient pour le retaper
+        if (state.currentStep > 1) state.currentStep = 1;
+        return state;
     } catch {
         return structuredClone(initialState);
     }
@@ -51,9 +55,11 @@ function load(): InstallState {
 
 const installWriter = writable<InstallState>(load());
 
-// Chaque mutation est persistée automatiquement
+// Chaque mutation est persistée automatiquement, sauf le mot de passe : il ne
+// quitte pas la mémoire de la page (ni rechargement ni onglet ne le retrouvent)
 installWriter.subscribe((state) => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const admin = { ...state.form.admin, password: "", password_confirm: "" };
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, form: { ...state.form, admin } }));
 });
 
 export const installStore = {

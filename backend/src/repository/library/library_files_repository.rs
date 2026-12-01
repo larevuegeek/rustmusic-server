@@ -1,0 +1,286 @@
+use sqlx::Row;
+use uuid::Uuid;
+
+use crate::entity::library::library_files::{FileFingerprint, LibraryFile};
+use crate::entity::library::library_files::LibraryFileCreate;
+
+pub struct LibraryFilesRepository;
+
+impl LibraryFilesRepository {
+    /// Identifiant d'un fichier, par son chemin.
+    ///
+    /// Volontairement limité à cette colonne : lire la ligne entière casse sur
+    /// `modified_at`, stocké en INTEGER mais déclaré `Option<String>` dans
+    /// l'entité. Tant que ce conflit de décodage n'est pas repris, la requête
+    /// ciblée est la seule à passer.
+    pub async fn find_id_by_path<'e, E>(exec: E, path: &str) -> Result<Option<String>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_scalar::<_, String>("SELECT id FROM library_files WHERE path = ? LIMIT 1")
+            .bind(path)
+            .fetch_optional(exec)
+            .await
+    }
+
+
+    /// Chemins des pistes d'une image SACD (`image#sacd:…`) dans une bibliothèque.
+    pub async fn image_track_paths<'e, E>(exec: E, library_id: i64, image: &str) -> Result<Vec<String>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_scalar::<_, String>(
+            "SELECT path FROM library_files WHERE library_id = ?1 AND substr(path, 1, length(?2)) = ?2",
+        )
+        .bind(library_id)
+        .bind(crate::utils::files::track_path::image_prefix(image))
+        .fetch_all(exec)
+        .await
+    }
+
+    /// Fichiers déjà indexés d'une bibliothèque : chemin → (id, date de modification).
+    /// Le rescan s'en sert pour ne pas relire un fichier inchangé.
+    pub async fn indexed_by_path<'e, E>(
+        exec: E,
+        library_id: i64,
+    ) -> Result<std::collections::HashMap<String, (String, Option<String>)>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        let lines = sqlx::query(
+            "SELECT path, id, CAST(modified_at AS TEXT) AS modified_at
+             FROM library_files WHERE library_id = ? AND status = 'indexed'",
+        )
+        .bind(library_id)
+        .fetch_all(exec)
+        .await?;
+        Ok(lines
+            .into_iter()
+            .map(|l| (l.get("path"), (l.get("id"), l.get("modified_at"))))
+            .collect())
+    }
+
+    /// Fichiers écartés d'une bibliothèque (`status = 'ignored'` : un `.iso` qui n'est pas
+    /// une image SACD) : chemin → (id, taille, date de modification). Le scan ne les relit
+    /// pas tant que taille et date n'ont pas bougé.
+    pub async fn ignored_by_path<'e, E>(
+        exec: E,
+        library_id: i64,
+    ) -> Result<std::collections::HashMap<String, (String, Option<i64>, Option<String>)>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        let lines = sqlx::query(
+            "SELECT path, id, size, CAST(modified_at AS TEXT) AS modified_at
+             FROM library_files WHERE library_id = ? AND status = 'ignored'",
+        )
+        .bind(library_id)
+        .fetch_all(exec)
+        .await?;
+        Ok(lines
+            .into_iter()
+            .map(|l| (l.get("path"), (l.get("id"), l.get("size"), l.get("modified_at"))))
+            .collect())
+    }
+
+    /// Enregistre un fichier écarté (`status = 'ignored'`), avec sa taille, sa date et la
+    /// raison : sans morceau, il n'apparaît nulle part (tout passe par `library_tracks`).
+    /// Un fichier déjà connu à ce chemin est mis à jour.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn mark_ignored<'e, E>(
+        exec: E,
+        library_id: i64,
+        library_dir_id: Option<&str>,
+        path: &str,
+        filename: &str,
+        extension: &str,
+        size: i64,
+        modified_at: Option<&str>,
+        reason: &str,
+    ) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query(
+            "INSERT INTO library_files (id, library_id, library_dir_id, path, filename, extension, size,
+                                        modified_at, status, is_available, error_message)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ignored', 1, ?)
+             ON CONFLICT(library_id, path) DO UPDATE SET
+                 status = 'ignored',
+                 size = excluded.size,
+                 modified_at = excluded.modified_at,
+                 error_message = excluded.error_message,
+                 library_dir_id = COALESCE(excluded.library_dir_id, library_files.library_dir_id),
+                 updated_at = CURRENT_TIMESTAMP",
+        )
+        .bind(Uuid::new_v4().to_string())
+        .bind(library_id)
+        .bind(library_dir_id)
+        .bind(path)
+        .bind(filename)
+        .bind(extension)
+        .bind(size)
+        .bind(modified_at)
+        .bind(reason)
+        .execute(exec)
+        .await
+        .map(drop)
+    }
+
+    pub async fn insert_library_file<'e, E>(
+        exec: E,
+        data: LibraryFileCreate,
+    ) -> Result<LibraryFile, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>
+    {
+        let id: String = Uuid::new_v4().to_string();
+
+        let result: LibraryFile = sqlx::query_as::<_, LibraryFile>(
+            r#"
+            INSERT INTO library_files (
+                id, library_id, library_dir_id, cache_id,
+                path, filename, extension, size,
+                file_hash, modified_at, status, is_available,
+                error_message, created_at, updated_at, last_verified_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(library_id, path) DO UPDATE SET
+                id = library_files.id
+            RETURNING
+                id, library_id, library_dir_id, cache_id,
+                path, filename, extension, size,
+                file_hash, CAST(modified_at AS TEXT) AS modified_at,
+                status, is_available, error_message,
+                created_at, updated_at, last_verified_at
+            "#
+        )
+        .bind(&id)
+        .bind(data.library_id)
+        .bind(data.library_dir_id)
+        .bind(data.cache_id)
+        .bind(&data.path)
+        .bind(&data.filename)
+        .bind(&data.extension)
+        .bind(data.size)
+        .bind(data.file_hash)
+        .bind(&data.modified_at)
+        .bind(&data.status)
+        .bind(data.is_available)
+        .bind(data.error_message)
+        .bind(&data.created_at)
+        .bind(&data.updated_at)
+        .bind(data.last_verified_at)
+        .fetch_one(exec)
+        .await?;
+
+        Ok(result)
+    }
+
+    pub async fn find_by_path<'e, E>(
+        exec: E,
+        library_id: i64,
+        path: &str,
+    ) -> Result<Option<LibraryFile>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>
+    {
+        sqlx::query_as::<_, LibraryFile>(
+            r#"
+            SELECT
+                id, library_id, library_dir_id, cache_id,
+                path, filename, extension, size,
+                file_hash, CAST(modified_at AS TEXT) AS modified_at,
+                status, is_available, error_message,
+                created_at, updated_at, last_verified_at
+            FROM library_files
+            WHERE library_id = ? AND path = ?
+            LIMIT 1
+            "#
+        )
+        .bind(library_id)
+        .bind(path)
+        .fetch_optional(exec)
+        .await
+    }
+
+    // Chercher un fichier par chemin dans toutes les bibliothèques
+    pub async fn find_by_path_any<'e, E>(
+        exec: E,
+        path: &str,
+    ) -> Result<Option<LibraryFile>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>
+    {
+        sqlx::query_as::<_, LibraryFile>(
+            r#"
+            SELECT
+                id, library_id, library_dir_id, cache_id,
+                path, filename, extension, size,
+                file_hash, CAST(modified_at AS TEXT) AS modified_at,
+                status, is_available, error_message,
+                created_at, updated_at, last_verified_at
+            FROM library_files
+            WHERE path = ?
+            LIMIT 1
+            "#
+        )
+        .bind(path)
+        .fetch_optional(exec)
+        .await
+    }
+
+    // Marquer un fichier comme indexé avec sa date de modification
+    pub async fn mark_as_indexed<'e, E>(
+        exec: E,
+        id: &str,
+        modified_at: Option<&str>,
+    ) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>
+    {
+        sqlx::query(
+            "UPDATE library_files SET status = 'indexed', modified_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+        )
+        .bind(modified_at)
+        .bind(id)
+        .execute(exec)
+        .await?;
+        Ok(())
+    }
+
+
+    pub async fn delete_by_id<'e, E>(exec: E, id: &str) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query("DELETE FROM library_files WHERE id = ?").bind(id).execute(exec).await.map(|_| ())
+    }
+
+    /// Tous les fichiers de la bibliothèque : (id, chemin).
+    pub async fn find_paths_by_library<'e, E>(exec: E, library_id: i64) -> Result<Vec<(String, String)>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_as("SELECT id, path FROM library_files WHERE library_id = ?").bind(library_id).fetch_all(exec).await
+    }
+
+    /// Empreintes des fichiers indexés de la bibliothèque, pour reconnaître un renommage.
+    pub async fn find_fingerprints<'e, E>(exec: E, library_id: i64) -> Result<Vec<FileFingerprint>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_as(
+            "SELECT lf.path, lf.size, CAST(lf.modified_at AS TEXT) AS modified_at,
+                    lc.title, lc.artist, COALESCE(lt.duration, lc.duration) AS duration, lt.library_album_id
+             FROM library_files lf
+             LEFT JOIN library_tracks lt ON lt.file_id = lf.id
+             LEFT JOIN library_cache lc ON lc.id = COALESCE(lt.cache_id, lf.cache_id)
+             WHERE lf.library_id = ? AND lf.status = 'indexed'",
+        )
+        .bind(library_id)
+        .fetch_all(exec)
+        .await
+    }
+
+}

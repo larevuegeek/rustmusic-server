@@ -1,0 +1,14 @@
+# `karbon dev` : compile et lance le serveur (port 3000, recompilé à chaque
+# enregistrement dans backend/src) et Vite (port 5173, rechargement à chaud).
+# `karbon build` : l'interface d'abord, puis le binaire qui l'embarque.
+
+[app]
+name = "RustMusic Server"
+
+[backend]
+package = "rustmusic-server"
+port = 3000
+
+[frontend]
+dir = "frontend"
+port = 5173

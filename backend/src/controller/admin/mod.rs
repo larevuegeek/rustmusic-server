@@ -1,0 +1,24 @@
+mod artist_check_controller;
+mod backup_controller;
+mod dlna_controller;
+mod explorer_controller;
+mod export_controller;
+mod mail_settings_controller;
+mod online_settings_controller;
+mod playlist_export_controller;
+mod server_controller;
+mod transcode_cache_controller;
+mod user_admin_controller;
+
+pub use artist_check_controller::ArtistCheckController;
+pub use backup_controller::BackupController;
+pub use dlna_controller::DlnaController;
+pub use explorer_controller::ExplorerController;
+pub use export_controller::ExportController;
+pub use mail_settings_controller::MailSettingsController;
+pub use online_settings_controller::OnlineSettingsController;
+pub(crate) use online_settings_controller::enabled as online_enabled;
+pub use playlist_export_controller::PlaylistExportController;
+pub use server_controller::{ServerController, server_name};
+pub use transcode_cache_controller::TranscodeCacheController;
+pub use user_admin_controller::UserAdminController;

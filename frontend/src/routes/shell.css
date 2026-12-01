@@ -1,0 +1,239 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   HABILLAGE DE L'APPLICATION — barre latérale, barre du haut, lecteur.
+   Repris de RustMusic 0.4 (app.css) ; importé par layout.css.
+
+   Le serveur pose `dark` et `contrast` sur <html> (store du thème) : les
+   variantes « contraste élevé » de la 0.4 (`[data-contrast="high"]`) lisent
+   donc ici la classe `.contrast`.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Contrôles natifs (listes, cases, barres) dessinés dans le bon thème. */
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+
+/* Palette claire de la maquette : tons chauds, partagée par tout l'habillage. */
+:root {
+  --c-barre: #efece5; --c-fond: #f6f4ef; --c-bord: #e2ddd3; --c-bord2: #cfc9bd; --c-kbd: #f1eee8;
+}
+
+/* ─── Barre latérale ─── */
+.sidebar {
+  --sb-bg: #efece5; --sb-s1: #f8f6f1; --sb-s2: #ebe7df; --sb-hover: #e8e4dc;
+  --sb-bd: #e2ddd3; --sb-bd2: #cfc9bd; --sb-sep: #e2ddd3;
+  --sb-tx: #1a1c1a; --sb-tx2: #3d403c; --sb-mu: #5e625d; --sb-mu2: #6f736d; --sb-hd: #5e625d;
+  --sb-g: #166534; --sb-gbg: #dcefe1; --sb-gbd: #dcefe1; --sb-point: #16a34a;
+  --sb-pied: #f8f6f1; --sb-piedbd: #e2ddd3;
+  font-family: 'Figtree Variable', 'Inter Variable', system-ui, sans-serif;
+}
+.dark .sidebar {
+  --sb-bg: #0b0d0c; --sb-s1: #131715; --sb-s2: #1b211e; --sb-hover: #131715;
+  --sb-bd: #1f2522; --sb-bd2: #2e3632; --sb-sep: #1a1f1c;
+  --sb-tx: #f2f5f3; --sb-tx2: #b7c0bb; --sb-mu: #8b948f; --sb-mu2: #6b746f; --sb-hd: #9aa39e;
+  --sb-g: #22c55e; --sb-gbg: #12301d; --sb-gbd: #1c4a2c; --sb-point: #22c55e;
+  --sb-pied: #111412; --sb-piedbd: #1c211e;
+}
+.sidebar .font-mono { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; }
+
+/* Contraste élevé : le texte monte d'un cran ; blocs et bordures restent ceux de la maquette. */
+.contrast .sidebar {
+  --sb-tx: #000000; --sb-tx2: #262d29; --sb-mu: #4a534e; --sb-mu2: #4a534e; --sb-hd: #3a433e;
+}
+.contrast.dark .sidebar {
+  --sb-tx: #ffffff; --sb-tx2: #c8d0cc; --sb-mu: #a3aca7; --sb-mu2: #8f9893; --sb-hd: #b0b9b4;
+}
+/* Icônes Material un cran plus épaisses, comme la police de la maquette. */
+.sb-icone path { stroke: currentColor; stroke-width: 0.55; stroke-linejoin: round; }
+
+/* Vignette sans pochette : un carré de sa couleur `--c`. Mélange en oklab : en oklch,
+   le fond quasi noir (légèrement vert) faisait tourner la teinte, le rose virait à l'olive. */
+.sb-vignette {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
+  background: color-mix(in oklab, var(--c) 30%, #ffffff);
+  color: color-mix(in oklab, var(--c) 75%, #000000);
+}
+.dark .sb-vignette {
+  background: color-mix(in oklab, var(--c) 24%, #0b0d0c);
+  color: color-mix(in oklab, var(--c) 80%, #ffffff);
+}
+
+/* Pied de la barre : halo de la couleur du profil `--profil`, avatar en relief. */
+.sb-pied-carte {
+  background:
+    radial-gradient(80% 170% at 0% 50%, color-mix(in oklch, var(--profil) 13%, transparent), transparent 72%),
+    var(--sb-pied);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+.sb-avatar {
+  background: linear-gradient(150deg, color-mix(in oklch, var(--profil), #ffffff 16%), color-mix(in oklch, var(--profil), #000000 20%));
+  box-shadow: 0 0 0 2px var(--sb-pied), 0 0 0 3px color-mix(in oklch, var(--profil) 45%, transparent),
+              0 6px 14px -6px color-mix(in oklch, var(--profil) 70%, transparent);
+}
+.sb-point { background: currentColor; box-shadow: 0 0 0 3px color-mix(in oklch, currentColor 22%, transparent); }
+
+/* Bas de la liste en fondu : la languette du pied la chevauche. */
+.sb-liste-fondu { mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
+
+/* ─── Menus flottants de l'habillage (barre latérale, profil, recherche) ─── */
+.sb-menu {
+  --mn-bg: rgb(255 255 255 / 0.98); --mn-bd: rgb(229 229 229 / 0.6); --mn-tx: #262626; --mn-mu: #737373;
+  --mn-hover: rgb(245 245 245 / 0.9); --mn-sep: rgb(229 229 229 / 0.7);
+  font-family: 'Figtree Variable', 'Inter Variable', system-ui, sans-serif;
+}
+.dark .sb-menu {
+  --mn-bg: rgb(23 23 23 / 0.98); --mn-bd: rgb(255 255 255 / 0.08); --mn-tx: #e5e5e5; --mn-mu: #a3a3a3;
+  --mn-hover: rgb(255 255 255 / 0.05); --mn-sep: rgb(255 255 255 / 0.08);
+}
+.contrast .sb-menu { --mn-mu: #404040; }
+.contrast.dark .sb-menu { --mn-mu: #d4d4d4; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   LECTEUR — dock flottant teinté par la pochette : `--lh` teinte, `--ls` intensité (0 gris → 1 franc)
+   ═══════════════════════════════════════════════════════════════════════ */
+@property --lh { syntax: "<number>"; inherits: true; initial-value: 150; }
+@property --ls { syntax: "<number>"; inherits: true; initial-value: 0; }
+.lecteur {
+  --lc-acc: oklch(0.5 calc(0.14 * var(--ls)) var(--lh));
+  --lc-play: oklch(0.55 calc(0.15 * var(--ls)) var(--lh)); --lc-play-tx: #ffffff;
+  --lc-tx: #1a1c1a; --lc-tx2: #3d403c; --lc-mu: #5e625d; --lc-mu2: #8a8e88;
+  --lc-ic: rgb(0 0 0 / 0.55); --lc-ic-fort: rgb(0 0 0 / 0.85); --lc-survol: rgb(0 0 0 / 0.05);
+  --lc-rail: rgb(0 0 0 / 0.12); --lc-vol: rgb(0 0 0 / 0.7); --lc-trait: rgb(0 0 0 / 0.08);
+  --lc-fmt-bg: oklch(0.87 calc(0.06 * var(--ls)) var(--lh)); --lc-fmt-tx: oklch(0.36 calc(0.1 * var(--ls)) var(--lh));
+  --lc-statut: oklch(0.93 calc(0.03 * var(--ls)) var(--lh) / 0.7); --lc-statut-bd: oklch(0.8 calc(0.04 * var(--ls)) var(--lh) / 0.5);
+  --lc-menu: #ffffff; --lc-menu-bd: #e2ddd3;
+  /* Choix validé dans un menu (sortie, lecteur réseau) : le vert de l'appli, quelle que soit la pochette. */
+  --lc-ok: #16a34a; --lc-ok-tx: #166534;
+  background: linear-gradient(100deg,
+    oklch(0.9 calc(0.06 * var(--ls)) var(--lh)),
+    oklch(0.95 calc(0.03 * var(--ls)) var(--lh)) 45%,
+    oklch(0.975 calc(0.012 * var(--ls)) var(--lh)));
+  box-shadow: 0 16px 40px oklch(0.45 calc(0.06 * var(--ls)) var(--lh) / 0.16),
+              inset 0 1px 0 rgb(255 255 255 / 0.7), 0 0 0 1px oklch(0.78 calc(0.05 * var(--ls)) var(--lh) / 0.6);
+  color: var(--lc-tx);
+  font-family: 'Figtree Variable', 'Inter Variable', system-ui, sans-serif;
+  transition: --lh 0.6s ease, --ls 0.6s ease;
+}
+.dark .lecteur {
+  --lc-acc: oklch(0.8 calc(0.12 * var(--ls)) var(--lh));
+  --lc-play: oklch(0.8 calc(0.12 * var(--ls)) var(--lh)); --lc-play-tx: oklch(0.18 calc(0.04 * var(--ls)) var(--lh));
+  --lc-tx: #f4f6f5; --lc-tx2: #c9d0cc; --lc-mu: #848d88; --lc-mu2: #5f6863;
+  --lc-ic: rgb(255 255 255 / 0.6); --lc-ic-fort: rgb(255 255 255 / 0.92); --lc-survol: rgb(255 255 255 / 0.06);
+  --lc-rail: rgb(255 255 255 / 0.1); --lc-vol: rgb(255 255 255 / 0.85); --lc-trait: rgb(255 255 255 / 0.08);
+  --lc-fmt-bg: oklch(0.32 calc(0.07 * var(--ls)) var(--lh)); --lc-fmt-tx: oklch(0.92 calc(0.07 * var(--ls)) var(--lh));
+  --lc-statut: oklch(0.1 calc(0.015 * var(--ls)) var(--lh) / 0.45); --lc-statut-bd: oklch(0.4 calc(0.05 * var(--ls)) var(--lh) / 0.25);
+  --lc-menu: #131715; --lc-menu-bd: #262d29;
+  --lc-ok: #22c55e; --lc-ok-tx: #22c55e;
+  background: linear-gradient(100deg,
+    oklch(0.3 calc(0.07 * var(--ls)) var(--lh) / 0.95),
+    oklch(0.18 calc(0.03 * var(--ls)) var(--lh) / 0.96) 45%,
+    oklch(0.13 calc(0.012 * var(--ls)) var(--lh) / 0.97));
+  box-shadow: 0 20px 50px oklch(0.2 calc(0.06 * var(--ls)) var(--lh) / 0.6),
+              inset 0 1px 0 oklch(0.7 calc(0.08 * var(--ls)) var(--lh) / 0.18),
+              0 0 0 1px oklch(0.4 calc(0.06 * var(--ls)) var(--lh) / 0.35);
+}
+/* Contraste élevé : texte et icônes montent, la carte et ses teintes restent. */
+.contrast .lecteur {
+  --lc-tx: #000000; --lc-tx2: #1f2421; --lc-mu: #3a433e; --lc-mu2: #4a534e; --lc-ic: rgb(0 0 0 / 0.8);
+}
+.contrast.dark .lecteur {
+  --lc-tx: #ffffff; --lc-tx2: #e4e9e6; --lc-mu: #b0b9b4; --lc-mu2: #8f9893; --lc-ic: rgb(255 255 255 / 0.82);
+}
+.lecteur .font-mono { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; }
+.lecteur-pochette {
+  box-shadow: 0 10px 26px oklch(0.25 calc(0.08 * var(--ls)) var(--lh) / 0.55), 0 0 0 1px oklch(0.6 calc(0.08 * var(--ls)) var(--lh) / 0.25);
+}
+.lecteur-lecture { box-shadow: 0 8px 22px oklch(0.55 calc(0.13 * var(--ls)) var(--lh) / 0.4); }
+/* Chemin : tronqué par la gauche, la fin (dossier de l'album) reste lisible. */
+.lecteur-dossier { direction: rtl; text-align: left; }
+
+/* Mini-lecteur : même palette que le dock, dégradé vertical, sélecteur d'onglets et paroles. */
+.mini-lecteur {
+  --lc-seg: rgb(0 0 0 / 0.05); --lc-seg-bd: rgb(0 0 0 / 0.06); --lc-seg-on: #ffffff;
+  --lc-panneau: rgb(255 255 255 / 0.35); --lc-encours: oklch(0.86 calc(0.06 * var(--ls)) var(--lh) / 0.6);
+  --lc-ly: rgb(0 0 0 / 0.3); --lc-ly-passe: rgb(0 0 0 / 0.5);
+  background: linear-gradient(160deg,
+    oklch(0.88 calc(0.07 * var(--ls)) var(--lh)),
+    oklch(0.95 calc(0.03 * var(--ls)) var(--lh)) 55%,
+    oklch(0.975 calc(0.012 * var(--ls)) var(--lh)));
+  box-shadow: none;
+}
+.dark .mini-lecteur {
+  --lc-seg: rgb(0 0 0 / 0.25); --lc-seg-bd: rgb(255 255 255 / 0.05); --lc-seg-on: rgb(255 255 255 / 0.1);
+  --lc-panneau: rgb(0 0 0 / 0.18); --lc-encours: oklch(0.35 calc(0.07 * var(--ls)) var(--lh) / 0.35);
+  --lc-ly: rgb(255 255 255 / 0.28); --lc-ly-passe: rgb(255 255 255 / 0.45);
+  background: linear-gradient(160deg,
+    oklch(0.3 calc(0.07 * var(--ls)) var(--lh) / 0.97),
+    oklch(0.17 calc(0.03 * var(--ls)) var(--lh) / 0.98) 55%,
+    oklch(0.12 calc(0.012 * var(--ls)) var(--lh)));
+  /* Pas de liseré haut : la fenêtre a déjà le cadre du système. */
+  box-shadow: none;
+}
+.contrast .mini-lecteur { --lc-ly: rgb(0 0 0 / 0.55); --lc-ly-passe: rgb(0 0 0 / 0.72); }
+.contrast.dark .mini-lecteur { --lc-ly: rgb(255 255 255 / 0.55); --lc-ly-passe: rgb(255 255 255 / 0.72); }
+/* Paroles : fondu en haut et en bas de la zone qui défile. */
+.mini-paroles { mask-image: linear-gradient(180deg, transparent, #000 18%, #000 78%, transparent); }
+/* Égaliseur du titre en cours (transform : aucun recalcul de mise en page) ; figé en pause. */
+.mini-eq i { width: 2px; height: 100%; border-radius: 1px; background: var(--eq, var(--lc-acc)); transform-origin: bottom;
+  animation: mini-eq 1s ease-in-out infinite; }
+.mini-eq i:nth-child(2) { animation-delay: -0.3s; }
+.mini-eq i:nth-child(3) { animation-delay: -0.6s; }
+.mini-eq[data-pause] i { animation-play-state: paused; }
+@keyframes mini-eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+
+/* Égaliseur de la carte « en cours » (file, paroles). */
+@keyframes lc-eq-1 { 0%, 100% { height: 4px; } 50% { height: 18px; } }
+@keyframes lc-eq-2 { 0%, 100% { height: 14px; } 50% { height: 5px; } }
+@keyframes lc-eq-3 { 0%, 100% { height: 8px; } 50% { height: 16px; } }
+
+/* Barre des tâches du lecteur : reflet qui glisse sur la progression. */
+@keyframes lc-reflet { 0% { transform: translateX(-100%); } 100% { transform: translateX(200%); } }
+.lc-reflet { animation: lc-reflet 1.5s ease-in-out infinite; }
+
+/* Arrivée des lignes de la file d'attente. */
+@keyframes lc-entree { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ─── Paroles — karaoké style Apple Music ─── */
+.lyric-line {
+  color: rgba(255, 255, 255, 0.55);
+  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.4);
+  transform: scale(0.97);
+  will-change: color, transform, opacity;
+}
+.lyric-active {
+  color: rgb(255, 255, 255) !important;
+  text-shadow: 0 0 20px rgba(255, 255, 255, 0.5), 0 4px 30px rgba(0, 0, 0, 0.6) !important;
+  transform: scale(1) !important;
+}
+.lyric-past { color: rgba(255, 255, 255, 0.22) !important; filter: blur(0.6px); transform: scale(0.93) !important; }
+.lyric-future { color: rgba(255, 255, 255, 0.55) !important; transform: scale(0.97) !important; }
+.contrast .lyric-line, .contrast .lyric-future { color: rgba(255, 255, 255, 0.82) !important; }
+.contrast .lyric-past { color: rgba(255, 255, 255, 0.55) !important; filter: none; }
+
+/* Contraste élevé : les flous d'arrière-plan brouillent le texte posé dessus. */
+.contrast :is(.sidebar, .lecteur, .sb-menu, .shell-panneau) * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* Focus clavier franchement visible en contraste élevé. */
+.contrast :is(.sidebar, .lecteur, .sb-menu, .shell-barre) :focus-visible {
+  outline: 2px solid var(--color-emerald-500);
+  outline-offset: 2px;
+}
+
+/* ─── Contenu ───
+   Les pages portent encore la hauteur calculée pour l'ancien habillage
+   (`calc(100vh - 250px)`) : la zone de contenu leur donne la sienne. */
+.shell-page > [style*="100vh - 250px"] { height: 100% !important; }
+
+/* ─── Mouvement réduit : l'habillage cesse de s'animer ─── */
+@media (prefers-reduced-motion: reduce) {
+  .lecteur { transition: none; }
+  .mini-eq i { animation: none; transform: scaleY(0.6); }
+  .lc-reflet { animation: none; }
+  :is(.sidebar, .lecteur, .sb-menu, .shell-barre, .shell-panneau),
+  :is(.sidebar, .lecteur, .sb-menu, .shell-barre, .shell-panneau) * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

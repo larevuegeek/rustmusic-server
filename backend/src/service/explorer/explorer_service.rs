@@ -9,8 +9,10 @@ use std::path::Path;
 use serde::Serialize;
 
 /// Nature d'une entrée de l'explorateur — le frontend choisit l'icône.
+/// Les natures de lecteur (fixe, amovible, réseau, CD) ne viennent que de Windows.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub enum EntryKind {
     Dir,
     Fixed,

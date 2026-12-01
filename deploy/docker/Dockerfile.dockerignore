@@ -1,0 +1,6 @@
+**/target
+**/node_modules
+**/.git
+**/.svelte-kit
+frontend/build
+backend/logs

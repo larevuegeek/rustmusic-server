@@ -1,23 +1,23 @@
 [package]
 name = "rustmusic-server"
-version = "0.1.0"
-description = "Audiophile music sever & player with native DSD playback, multichannel SACD support, DLNA server, synced lyrics, and OS media controls."
+version = "0.5.0"
+description = "Self-hosted audiophile music server: library, bit-perfect playback on the server, lossless streaming with on-the-fly format negotiation, DSD and SACD ISO, DLNA server, UPnP/Sonos/AirPlay control, a Subsonic-compatible API and QR pairing for the RustMusic apps."
 authors = ["LaRevueGeeK <contact@rustmusic.dev>"]
 edition = "2024"
 license = "GPL-3.0-only"
 homepage = "https://rustmusic.dev"
 repository = "https://github.com/larevuegeek/rustmusic-server"
 readme = "../README.md"
-keywords = ["music-player", "dsd", "audiophile", "tauri", "hi-fi"]
-categories = ["multimedia::audio"]
+keywords = ["music-server", "audiophile", "dsd", "dlna", "subsonic"]
+categories = ["multimedia::audio", "web-programming::http-server"]
 
-
-[features]
-# Comparaison temporaire, désactivée dans le fonctionnement normal.
-compare-symphonia = ["dep:symphonia"]
 
 [dependencies]
-symphonia = { version = "0.6.1", optional = true, default-features = false, features = ["flac", "mpa", "wav", "aiff", "ogg", "isomp4", "all-meta", "aac", "alac", "pcm", "vorbis"] }
+# Moteur audio. Chemin local tant que la crate n'est pas publiée ; ensuite :
+karbon-audio = { version = "0.2.2", features = ["serde"] }
+# Framework : serveur HTTP, config, base, sécurité (JWT, Argon2, CSRF), mailer.
+# Chemin local pendant le développement ; ensuite :
+karbon = { package = "karbon-framework", version = "0.5.3", default-features = false, features = ["sqlite"] }
 axum = "0.8.9"
 tokio = { version = "1.53.2", features = ["full"] }
 tower = "0.5.3"
@@ -27,26 +27,54 @@ sqlx = { version = "0.9.0", features = [
     "macros",             # Pour query!() macro
     "chrono"
 ] }
-simplelog = { version = "^0.12.2", features = ["paris"] }
-env = "1.0.1"
+tracing = "0.1"
 anyhow = "1.0.104"
 dirs = "7.0.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.150"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.27.0", features = ["v4"] }
+# Double authentification TOTP (RFC 6238) : HMAC-SHA1 et QR code à scanner.
+hmac = "0.13.0"
+rand = "0.10.3"
+unidecode = "0.3"
+rayon = "1"
+tokio-stream = "0.1"
+tokio-util = { version = "0.7", features = ["io"] }
+# Repris de RustMusic 0.5 : miniatures, empreintes, API de métadonnées (Deezer, MusicBrainz).
+image = { version = "0.25.10", default-features = false, features = ["rayon", "jpeg", "png", "gif", "webp", "bmp", "tiff", "ico"] }
+fast_image_resize = { version = "6.2", default-features = false, features = ["image"] }
+md5 = "0.8.1"
+urlencoding = "2.1.3"
+num_cpus = "1.17.0"
+base64 = "0.23.1"
+regex = "1.13.2"
+reqwest = { version = "0.13.5", features = ["json", "stream"] }
+# Serveur DLNA (UPnP) : contrat asynchrone de la source, fichiers servis avec Range
+async-trait = "0.1.89"
+# Découverte SSDP des lecteurs réseau, annonce mDNS du serveur (multicast,
+# réutilisation du port ; `all` pour SO_REUSEPORT sur Unix)
+socket2 = { version = "0.6.1", features = ["all"] }
+# AirPlay 1 (RAOP) : chiffrement AES de la clé de session RSA
+aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
+tower-http = { version = "0.6", features = ["fs"] }
+# Surveillance des dossiers des bibliothèques (rescan automatique)
+notify = "8.2.2"
+# Interface web (build SvelteKit) embarquée dans le binaire
+rust-embed = { version = "8.13.0", features = ["mime-guess"] }
+sha1 = "0.11.0"
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 open = "5.4.4"
-argon2 = "0.6.0"
-sha2 = "0.11.0"
+
+# Interfaces réseau (getifaddrs) pour choisir l'adresse vue des lecteurs réseau.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = [
     "Win32_Storage_FileSystem",
     "Win32_System_WindowsProgramming",
     "Win32_NetworkManagement_WNet",
-    # Sortie audio WASAPI : formats, COM, événements et priorité MMCSS.
-    "Win32_Media_Audio",
-    "Win32_Security",
-    "Win32_System_Com",
-    "Win32_System_Threading",
 ] }
+# Interfaces réseau (DLNA, lecteurs réseau) : GetAdaptersAddresses
+windows = { version = "0.62", features = ["Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }

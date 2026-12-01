@@ -1,0 +1,29 @@
+// Paroles synchronisées (LRC), partagées par le panneau des paroles et le mini-lecteur.
+
+export type LrcLine = { time: number; text: string };
+
+/** « [01:23.45] texte » → { time: 83.45, text } ; une ligne à plusieurs horodatages compte plusieurs fois. */
+export function parseLrc(lrc: string | null | undefined): LrcLine[] {
+    return (lrc ?? "")
+        .split("\n")
+        .flatMap((line) => {
+            const stamps = [...line.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
+            const text = line.replace(/\[[^\]]*\]/g, "").trim();
+            return stamps.map((m) => ({ time: Number(m[1]) * 60 + Number(m[2].replace(":", ".")), text }));
+        })
+        .sort((a, b) => a.time - b.time);
+}
+
+/** La ligne chantée à `position` (secondes), -1 avant la première. */
+export function activeLine(lines: LrcLine[], position: number): number {
+    return lines.findLastIndex((l) => l.time <= position + 0.2);
+}
+
+/** Libellé de la source des paroles (clés de la 0.4). */
+export const LYRICS_SOURCES: Record<string, string> = {
+    embedded: "mini.src_embedded",
+    sidecar: "mini.src_sidecar",
+    lrclib: "mini.src_lrclib",
+    manual: "mini.src_manual",
+    server: "mini.src_server",
+};

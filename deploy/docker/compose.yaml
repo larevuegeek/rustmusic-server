@@ -1,0 +1,29 @@
+# Installation simple : l'interface sur le port 3000, rien d'autre sur le réseau.
+#
+#   docker compose -f deploy/docker/compose.yaml up -d
+#
+# DLNA, annonce aux applications (mDNS), lecteurs réseau et carte son du NAS :
+# compose.host.yaml. Guide par NAS : docs/NAS.md.
+services:
+  rustmusic:
+    image: ghcr.io/larevuegeek/rustmusic-server:latest
+    # Ou construite sur place, depuis ce dépôt :
+    # build:
+    #   context: ../..
+    #   dockerfile: deploy/docker/Dockerfile
+    container_name: rustmusic
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      TZ: Europe/Paris
+      # L'utilisateur du NAS qui possède la musique (`id` dans un terminal) :
+      PUID: "1000"
+      PGID: "1000"
+      # Derrière un reverse proxy HTTPS (voir docs/DEPLOIEMENT.md) :
+      # TRUSTED_PROXIES: 172.16.0.0/12
+    volumes:
+      # Base SQLite, pochettes, sauvegardes : un disque local, jamais un partage réseau.
+      - ./rustmusic-data:/data
+      # La musique, en lecture seule (l'écriture des tags et le renommage demandent :rw)
+      - /chemin/vers/musique:/music:ro

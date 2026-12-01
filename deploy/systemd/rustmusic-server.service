@@ -1,0 +1,30 @@
+# Service systemd de RustMusic Server.
+#   sudo useradd --system --create-home --home-dir /var/lib/rustmusic rustmusic
+#   sudo cp rustmusic-server /usr/local/bin/ && sudo cp rustmusic-server.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now rustmusic-server
+[Unit]
+Description=RustMusic Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rustmusic
+Group=rustmusic
+Environment=APP_ENV=production
+Environment=PORT=3000
+Environment=DB_NAME=/var/lib/rustmusic/rustmusic-server.db
+# Derrière un reverse proxy local :
+# Environment=TRUSTED_PROXIES=127.0.0.1
+ExecStart=/usr/local/bin/rustmusic-server
+Restart=on-failure
+RestartSec=5
+
+# Durcissement : le serveur n'écrit que dans son dossier de données
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/rustmusic
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

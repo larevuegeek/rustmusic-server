@@ -1,1 +1,11 @@
+pub mod account;
+pub mod admin;
+pub mod auth;
+pub mod client;
 pub mod install;
+pub mod library;
+pub mod online;
+pub mod output;
+pub mod playlist;
+pub mod stream;
+pub mod tags;

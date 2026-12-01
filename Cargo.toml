@@ -1,0 +1,5 @@
+# Espace de travail Cargo : `karbon dev` et `karbon build` compilent depuis la racine,
+# le serveur reste dans backend/. Cargo.lock et target/ vivent ici.
+[workspace]
+members = ["backend"]
+resolver = "3"

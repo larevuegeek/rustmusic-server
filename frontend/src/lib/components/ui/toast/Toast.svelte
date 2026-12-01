@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { toasts, type Toast } from "../../../stores/ui/toast.store"
+  import { toasts, type Toast } from "$lib/stores/ui/popin/toast/toast.store"
   import { onDestroy } from "svelte";
 
   let timers = new Map<number, ReturnType<typeof setTimeout>>();

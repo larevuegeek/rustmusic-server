@@ -1,0 +1,190 @@
+# Version publiée : binaires (interface web embarquée) et release GitHub.
+#
+#   git tag v0.5.0 && git push origin v0.5.0
+#     → release « v0.5.0 » : une archive par plateforme, SHA256SUMS.txt, et les notes
+#       de la section « ## [0.5.0] » de CHANGELOG.md (aussi affichées par le serveur
+#       dans « Quoi de neuf », via l'API des releases GitHub).
+#
+# Lancé à la main (workflow_dispatch) : mêmes binaires, release en brouillon pour la
+# version du Cargo.toml (à relire puis publier depuis GitHub).
+#
+# Plateformes : Linux x86_64 et ARM64 (runners natifs ; Ubuntu 22.04 pour une glibc
+# 2.35, lue par Debian 12, Raspberry Pi OS et la plupart des NAS), Windows x86_64,
+# macOS ARM64 et x86_64 (compilé depuis le runner ARM, il n'y a plus de runner Intel).
+# La sortie ALSA est chargée à l'exécution (dlopen) : aucune bibliothèque audio à
+# installer pour compiler.
+#
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version (Cargo.toml, et étiquette identique)
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' backend/Cargo.toml | head -n 1)
+          if [ -z "$version" ]; then
+            echo "::error::Version introuvable dans backend/Cargo.toml"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::L'étiquette $GITHUB_REF_NAME ne correspond pas à la version $version de backend/Cargo.toml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/build
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: [version, frontend]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-22.04-arm
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          - target: x86_64-apple-darwin
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    env:
+      NAME: rustmusic-server-${{ needs.version.outputs.version }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/build
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Build release (interface embarquée)
+        run: cargo build --release --locked -p rustmusic-server --target ${{ matrix.target }}
+
+      - name: Archive (Linux, macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p "dist/$NAME"
+          cp "target/${{ matrix.target }}/release/rustmusic-server" "dist/$NAME/"
+          cp LICENSE CHANGELOG.md deploy/release/README.txt "dist/$NAME/"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            cp deploy/systemd/rustmusic-server.service "dist/$NAME/"
+          fi
+          tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
+          echo "ASSET=dist/$NAME.tar.gz" >> "$GITHUB_ENV"
+
+      - name: Archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "dist/$env:NAME"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/rustmusic-server.exe" $dir
+          Copy-Item LICENSE, CHANGELOG.md, deploy/release/README.txt, deploy/windows/install-service.ps1 $dir
+          Compress-Archive -Path $dir -DestinationPath "dist/$env:NAME.zip"
+          "ASSET=dist/$env:NAME.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: rustmusic-server-*
+          merge-multiple: true
+
+      - name: Empreintes SHA-256
+        working-directory: dist
+        run: |
+          sha256sum rustmusic-server-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      # Notes : la section « ## [x.y.z] » de CHANGELOG.md, jusqu'à la suivante
+      - name: Notes de version (CHANGELOG.md)
+        run: |
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found && /^\[[^]]+\]: / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::Pas de section « ## [$VERSION] » dans CHANGELOG.md"
+            exit 1
+          fi
+          cat >> notes.md <<EOF
+
+          ---
+
+          **Docker:** \`docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rustmusic-server:$VERSION\` (amd64, arm64), see [docs/NAS.md](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/NAS.md).
+
+          **Binaries:** one archive per platform below (web UI embedded), checksums in \`SHA256SUMS.txt\` (\`sha256sum -c SHA256SUMS.txt --ignore-missing\`).
+          EOF
+
+      - name: Release GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: RustMusic Server ${{ env.VERSION }}
+          body_path: notes.md
+          draft: ${{ github.event_name == 'workflow_dispatch' }}
+          prerelease: ${{ contains(env.VERSION, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/rustmusic-server-*
+            dist/SHA256SUMS.txt

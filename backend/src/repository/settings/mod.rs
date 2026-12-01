@@ -1,2 +1,2 @@
-mod settings_repository;
+pub mod settings_repository;
 pub use settings_repository::SettingsRepository;

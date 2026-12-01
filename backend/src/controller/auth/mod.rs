@@ -1,4 +1,2 @@
-pub mod login;
-pub mod logout;
-pub mod reset_password;
-pub mod lost_password;
+mod auth_controller;
+pub use auth_controller::{AuthController, signed_in, user_id};

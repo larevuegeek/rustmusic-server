@@ -1,21 +1,15 @@
-use chrono::{Duration, Utc};
+use chrono::Utc;
+use karbon::http::AppState;
 use uuid::Uuid;
 
-use crate::repository::library::LibraryRepository;
+use crate::repository::library::library_repository::LibraryRepository;
 use crate::repository::profil::ProfilRepository;
 use crate::repository::role::RoleRepository;
-use crate::repository::session::SessionRepository;
 use crate::repository::settings::SettingsRepository;
 use crate::repository::user::UserRepository;
-use crate::security::token::token_generator::generate_session_token;
-use crate::security::token::token_hasher::sha256_hex;
-use crate::state::AppState;
 
 /// Id du profil créé par la migration, que l'installation rattache à l'admin.
 const DEFAULT_PROFIL_ID: i64 = 1;
-
-/// Durée de vie de la session ouverte par l'installation.
-const SESSION_DAYS: i64 = 30;
 
 /// Données validées et normalisées par le contrôleur, prêtes à écrire.
 pub struct NewInstall {
@@ -33,10 +27,11 @@ pub struct NewLibrary {
     pub paths: Vec<String>,
 }
 
-/// Ce que l'installation laisse derrière elle : le jeton de session en
-/// clair, à poser en cookie — sa seule existence hors de la base.
+/// Le compte administrateur créé, auquel le contrôleur ouvre une session
+/// (l'auto-login de fin d'installation).
 pub struct InstallOutcome {
-    pub session_token: String,
+    pub user_id: String,
+    pub username: String,
 }
 
 pub struct InstallService;
@@ -48,7 +43,7 @@ impl InstallService {
     }
 
     pub async fn run(state: &AppState, data: NewInstall) -> Result<InstallOutcome, sqlx::Error> {
-        let mut tx = state.pool.begin().await?;
+        let mut tx = state.db.pool().begin().await?;
 
         //Le compte admin
         let user_id = Uuid::new_v4().to_string();
@@ -88,26 +83,9 @@ impl InstallService {
         )
         .await?;
 
-        //L'auto-login : la session est créée dans la même transaction —
-        //si quoi que ce soit échoue, ni compte ni session
-        let session_token = generate_session_token();
-        let token_hash = sha256_hex(&session_token);
-        let expires_at = (Utc::now() + Duration::days(SESSION_DAYS))
-            .format("%Y-%m-%d %H:%M:%S")
-            .to_string();
-
-        SessionRepository::insert(
-            &mut *tx,
-            &user_id,
-            &token_hash,
-            "Assistant d'installation",
-            &expires_at,
-        )
-        .await?;
-
         tx.commit().await?;
 
-        Ok(InstallOutcome { session_token })
+        Ok(InstallOutcome { user_id, username: data.username })
     }
 }
 
@@ -122,17 +100,7 @@ fn dir_display_name(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use crate::security::token::token_hasher::sha256_hex;
     use super::*;
-
-    #[test]
-    fn session_token_is_long_and_hashed() {
-        let token = generate_session_token();
-
-        assert_eq!(token.len(), 64);
-        assert_eq!(sha256_hex(&token).len(), 64);
-        assert_ne!(sha256_hex(&token), token);
-    }
 
     #[test]
     #[cfg(windows)]

@@ -1,0 +1,151 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   BIBLIOTHÈQUE — styles globaux des vues refaites au design de la 0.4
+   (repris de son app.css). À importer depuis layout.css :
+   @import "./library.css";
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Typographie des maquettes : Figtree, chiffres et chemins en JetBrains Mono. */
+.biblio-maquette { font-family: 'Figtree Variable', 'Inter Variable', system-ui, sans-serif; }
+.biblio-maquette .font-mono { font-family: 'JetBrains Mono Variable', ui-monospace, monospace; }
+
+/* Page de détail : lueur teintée par la pochette (--ah teinte, --as intensité 0–1). */
+.album-lueur {
+  background:
+    radial-gradient(60% 90% at 18% 20%, oklch(0.9 calc(0.02 + 0.07 * var(--as)) var(--ah) / 0.85), transparent 70%),
+    radial-gradient(40% 70% at 60% 0%, oklch(0.9 calc(0.06 * var(--as)) calc(var(--ah) - 60) / 0.5), transparent 70%);
+  mask-image: linear-gradient(#000 40%, transparent);
+}
+.dark .album-lueur {
+  background:
+    radial-gradient(60% 90% at 18% 20%, oklch(0.4 calc(0.02 + 0.1 * var(--as)) var(--ah) / 0.45), transparent 70%),
+    radial-gradient(40% 70% at 60% 0%, oklch(0.4 calc(0.08 * var(--as)) calc(var(--ah) - 60) / 0.25), transparent 70%);
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Lignes et cartes : ne peindre que ce qui est à l'écran
+   ───────────────────────────────────────────────────────────────────────────
+   Les listes chargent par lots au défilement : après quelques écrans, des
+   milliers de lignes vivent dans le document. `content-visibility: auto` saute
+   leur mise en page tant qu'elles sont loin du cadre ; `contain-intrinsic-size:
+   auto <h>` donne la hauteur présumée d'une ligne jamais affichée (le mot-clé
+   `auto` fait retenir la vraie dès le premier affichage).
+   À poser sur la racine d'une ligne ou d'une carte, jamais sur le parent d'un
+   menu flottant : le confinement le rognerait. */
+.row-track {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 58px;
+}
+.row-track-detail {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 92px;
+}
+.row-track-compact {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
+}
+.row-album-track {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
+.card-album {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
+}
+.card-artist {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 232px;
+}
+
+/* Boîte de saisie (loupe + champ sans fond) : au focus, c'est la boîte entière
+   qui s'allume, bordure teintée et halo d'accent ; jamais un rectangle autour du
+   seul champ. */
+.rg-field {
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.rg-field:focus-within {
+  border-color: color-mix(in oklab, var(--rg-g) 75%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--rg-g) 16%, transparent);
+}
+.rg-field :is(input, textarea):focus-visible,
+.rg-field:is(input, textarea, select):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+:root.contrast .rg-field:focus-within {
+  outline: 2px solid var(--color-emerald-500);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Défilement sans barre visible (rangées d'onglets, puces). */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   CASES À COCHER  —  class="checkbox-app"
+   ═══════════════════════════════════════════════════════════════════════
+   `accent-color` ne repeint que l'état coché : une case vide reste dessinée par
+   le système (carré blanc bombé sur fond sombre). On reprend le dessin complet ;
+   la coche est un SVG en fond, les pseudo-éléments d'un champ n'étant pas rendus
+   partout. */
+.checkbox-app {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border-radius: 4.5px;
+  border: 1.5px solid var(--color-neutral-300);
+  background-color: #fff;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 13px 13px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.dark .checkbox-app {
+  border-color: rgba(255, 255, 255, 0.24);
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.checkbox-app:hover:not(:disabled) {
+  border-color: var(--color-emerald-500);
+}
+.checkbox-app:focus {
+  box-shadow: none;
+}
+.checkbox-app:checked,
+.checkbox-app:indeterminate {
+  border-color: var(--color-emerald-500);
+  background-color: var(--color-emerald-500);
+}
+.checkbox-app:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.4l3 3 6-6.8'/%3E%3C/svg%3E");
+}
+/* L'état intermédiaire dit « une partie seulement » : un trait, pas une coche. */
+.checkbox-app:indeterminate {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4.2 8h7.6'/%3E%3C/svg%3E");
+}
+.checkbox-app:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+:root.contrast .checkbox-app {
+  border-color: oklch(0.5 0 0);
+}
+:root.contrast.dark .checkbox-app {
+  border-color: oklch(0.78 0 0);
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Squelettes des listes (albums, artistes) : un reflet qui traverse la vignette. */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}

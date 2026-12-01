@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/larevuegeek/rustmusic-server/security/advisories/new
+    about: Report security problems privately, never in a public issue (see SECURITY.md).
+  - name: Audio decoding problem (karbon-audio)
+    url: https://github.com/larevuegeek/karbon-audio/issues
+    about: A file that decodes wrong or a codec that is not supported belongs to the audio engine.
+  - name: Documentation and website
+    url: https://rustmusic.dev
+    about: Guides, NAS installation and remote access.

@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
 	plugins: [
@@ -12,17 +12,29 @@ export default defineConfig({
 				runes: ({ filename }) => filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			// adapter-auto only supports some environments, see https://svelte.dev/docs/kit/adapter-auto for a list.
-			// If your environment is not supported, or you settled on a specific environment, switch out the adapter.
-			// See https://svelte.dev/docs/kit/adapters for more information about adapters.
-			adapter: adapter()
+			// Application monopage (ssr = false) : le build statique est embarqué
+			// dans le binaire du serveur, qui renvoie index.html hors de /api.
+			adapter: adapter({ fallback: 'index.html' })
 		})
 	],
 
+	// Tests unitaires (npm test) : logique pure de src/, sans navigateur.
+	test: {
+		include: ['src/**/*.test.ts'],
+		environment: 'node'
+	},
+
 	server: {
 		proxy: {
-			// En dev, les appels /api/* partent vers le backend Axum
-			'/api': 'http://localhost:3000'
+			// En dev, les appels /api/* partent vers le backend (Karbon).
+			// changeOrigin: false garde le Host du navigateur (localhost:5173) :
+			// la protection CSRF de Karbon compare l'Origin à ce Host, et la
+			// forme courte ('/api': 'http://…') le réécrirait en localhost:3000,
+			// ce qui ferait refuser tous les POST comme « cross-site ».
+			'/api': {
+				target: 'http://localhost:3000',
+				changeOrigin: false
+			}
 		}
 	}
 });

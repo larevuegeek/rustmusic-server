@@ -1,11 +1,12 @@
-
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct Library {
     pub id: i64,
-    pub profil_id: i64,
+    #[serde(rename = "profil_id")]
+    #[sqlx(rename = "profil_id")]
+    pub profile_id: i64,
     pub name: String,
     pub description: Option<String>,
     pub cover: Option<String>,
@@ -22,7 +23,9 @@ pub struct Library {
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct LibraryCreate {
-    pub profil_id: i64,
+    #[serde(rename = "profil_id")]
+    #[sqlx(rename = "profil_id")]
+    pub profile_id: i64,
     pub name: String,
     pub description: Option<String>
 }
