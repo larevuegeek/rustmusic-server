@@ -78,13 +78,16 @@ jobs:
             os: ubuntu-22.04-arm
           - target: x86_64-pc-windows-msvc
             os: windows-latest
+          # Les deux Mac sur une seule machine (Intel compilé depuis Apple Silicon) : les
+          # runners macOS manquent parfois, un job qui n'en obtient pas bloque toute la release.
           - target: aarch64-apple-darwin
-            os: macos-latest
-          - target: x86_64-apple-darwin
+            extra: x86_64-apple-darwin
             os: macos-latest
     runs-on: ${{ matrix.os }}
     env:
+      VERSION: ${{ needs.version.outputs.version }}
       NAME: rustmusic-server-${{ needs.version.outputs.version }}-${{ matrix.target }}
+      TARGETS: ${{ matrix.target }} ${{ matrix.extra }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -93,25 +96,32 @@ jobs:
           path: frontend/build
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.extra && format('{0},{1}', matrix.target, matrix.extra) || matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
 
       - name: Build release (interface embarquée)
-        run: cargo build --release --locked -p rustmusic-server --target ${{ matrix.target }}
+        shell: bash
+        run: |
+          for target in $TARGETS; do
+            cargo build --release --locked -p rustmusic-server --target "$target"
+          done
 
       - name: Archive (Linux, macOS)
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          mkdir -p "dist/$NAME"
-          cp "target/${{ matrix.target }}/release/rustmusic-server" "dist/$NAME/"
-          cp LICENSE CHANGELOG.md deploy/release/README.txt "dist/$NAME/"
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            cp deploy/systemd/rustmusic-server.service "dist/$NAME/"
-          fi
-          tar -C dist -czf "dist/$NAME.tar.gz" "$NAME"
+          for target in $TARGETS; do
+            name="rustmusic-server-$VERSION-$target"
+            mkdir -p "dist/$name"
+            cp "target/$target/release/rustmusic-server" "dist/$name/"
+            cp LICENSE CHANGELOG.md deploy/release/README.txt "dist/$name/"
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              cp deploy/systemd/rustmusic-server.service "dist/$name/"
+            fi
+            tar -C dist -czf "dist/$name.tar.gz" "$name"
+          done
           echo "ASSET=dist/$NAME.tar.gz" >> "$GITHUB_ENV"
 
       - name: Archive (Windows)
@@ -129,6 +139,14 @@ jobs:
         with:
           name: ${{ env.NAME }}
           path: ${{ env.ASSET }}
+          if-no-files-found: error
+
+      - name: Archive du second Mac (Intel)
+        if: matrix.extra
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustmusic-server-${{ env.VERSION }}-${{ matrix.extra }}
+          path: dist/rustmusic-server-${{ env.VERSION }}-${{ matrix.extra }}.tar.gz
           if-no-files-found: error
 
   release:

@@ -133,3 +133,56 @@ impl TrackLikedRepository {
     }
 
 }
+
+#[cfg(test)]
+mod tests {
+    use sqlx::SqlitePool;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    async fn base() -> SqlitePool {
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
+        for sql in [
+            "INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'A'), (2, 'B')",
+            "INSERT OR IGNORE INTO library (id, profil_id, name) VALUES (1, 1, 'L1'), (2, 2, 'L2')",
+            // Le même fichier dans la bibliothèque de chaque profil.
+            "INSERT INTO library_files (id, library_id, path, filename) VALUES ('f1', 1, '/m/a.flac', 'a.flac'), ('f2', 2, '/m/a.flac', 'a.flac')",
+            "INSERT INTO library_tracks (id, library_id, file_id, title, title_normalized) VALUES ('t1', 1, 'f1', 'a', 'a'), ('t2', 2, 'f2', 'a', 'a')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        pool
+    }
+
+    async fn favorite(pool: &SqlitePool, id: &str) -> bool {
+        sqlx::query_scalar("SELECT favorite FROM library_tracks WHERE id = ?").bind(id).fetch_one(pool).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_heart_marks_the_track_of_that_profile_only() {
+        let pool = base().await;
+        sqlx::query("INSERT INTO track_liked (profil_id, path) VALUES (1, '/m/a.flac')").execute(&pool).await.unwrap();
+        assert!(favorite(&pool, "t1").await);
+        assert!(!favorite(&pool, "t2").await, "l'autre profil n'a rien aimé");
+
+        sqlx::query("DELETE FROM track_liked WHERE profil_id = 1").execute(&pool).await.unwrap();
+        assert!(!favorite(&pool, "t1").await);
+    }
+
+    #[tokio::test]
+    async fn the_heart_follows_rescans_and_moves() {
+        let pool = base().await;
+        sqlx::query("INSERT INTO track_liked (profil_id, path) VALUES (1, '/m/a.flac')").execute(&pool).await.unwrap();
+
+        // Piste recréée par un rescan : toujours aimée.
+        sqlx::query("DELETE FROM library_tracks WHERE id = 't1'").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO library_tracks (id, library_id, file_id, title, title_normalized) VALUES ('t3', 1, 'f1', 'a', 'a')").execute(&pool).await.unwrap();
+        assert!(favorite(&pool, "t3").await);
+
+        // Fichier déplacé, coup de cœur déplacé avec lui (dans cet ordre ou l'autre).
+        sqlx::query("UPDATE library_files SET path = '/m/b.flac' WHERE id = 'f1'").execute(&pool).await.unwrap();
+        assert!(!favorite(&pool, "t3").await);
+        sqlx::query("UPDATE track_liked SET path = '/m/b.flac' WHERE profil_id = 1").execute(&pool).await.unwrap();
+        assert!(favorite(&pool, "t3").await);
+    }
+}

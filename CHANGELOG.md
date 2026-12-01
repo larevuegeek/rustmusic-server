@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Favourites (hearts) now show everywhere: in song lists of the Subsonic API (`starred`,
+  so Symfonium, DSub and others see them), in the "Favourite" field of smart playlists and
+  in the `favorite` field of the app API. Existing favourites are picked up on upgrade.
+
+### Changed
+
+- Release: both macOS archives (Apple Silicon and Intel) are built on one runner, so a
+  missing macOS runner no longer blocks the whole release.
+
 ## [0.5.0] - 2026-12-01
 
 First public release. RustMusic Server brings the features of the RustMusic 0.5 desktop
