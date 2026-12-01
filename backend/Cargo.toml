@@ -59,7 +59,7 @@ socket2 = { version = "0.6.1", features = ["all"] }
 aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 tower-http = { version = "0.7", features = ["fs"] }
 # Surveillance des dossiers des bibliothèques (rescan automatique)
-notify = "8.2.2"
+notify = "9.0.0"
 # Interface web (build SvelteKit) embarquée dans le binaire
 rust-embed = { version = "8.13.0", features = ["mime-guess"] }
 sha1 = "0.11.0"
