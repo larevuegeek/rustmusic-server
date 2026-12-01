@@ -23,6 +23,13 @@ updates:
     groups:
       npm-minor:
         update-types: ["minor", "patch"]
+    # Majeures qui ne passent pas seules : SvelteKit 3 se migre d'un bloc (kit,
+    # adapter-static, svelte, vite-plugin-svelte), TypeScript 7 attend svelte-check.
+    ignore:
+      - dependency-name: "@sveltejs/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
