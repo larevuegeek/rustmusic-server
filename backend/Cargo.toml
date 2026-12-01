@@ -57,7 +57,7 @@ async-trait = "0.1.89"
 socket2 = { version = "0.6.1", features = ["all"] }
 # AirPlay 1 (RAOP) : chiffrement AES de la clé de session RSA
 aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
-tower-http = { version = "0.6", features = ["fs"] }
+tower-http = { version = "0.7", features = ["fs"] }
 # Surveillance des dossiers des bibliothèques (rescan automatique)
 notify = "8.2.2"
 # Interface web (build SvelteKit) embarquée dans le binaire
