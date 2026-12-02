@@ -44,12 +44,13 @@ scripts:
   postinstall: deploy/linux/postinstall.sh
   preremove: deploy/linux/preremove.sh
 
-deb:
-  # Recommandé seulement : sans ALSA, la lecture sur la carte son du serveur est indisponible,
-  # le reste fonctionne.
-  fields:
-    Recommends: libasound2
-rpm:
-  group: Applications/Multimedia
-  recommends:
-    - alsa-lib
+# ALSA recommandé seulement : sans elle, la lecture sur la carte son du serveur est
+# indisponible, le reste fonctionne. Nom propre à chaque famille de distributions.
+# (Les sections deb:/rpm: n'acceptent pas ces champs : nfpm refuse toute clé inconnue.)
+overrides:
+  deb:
+    recommends:
+      - libasound2
+  rpm:
+    recommends:
+      - alsa-lib
