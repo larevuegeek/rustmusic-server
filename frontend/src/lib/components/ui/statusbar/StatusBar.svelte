@@ -7,6 +7,7 @@
 
     import { sendOrToast } from "$lib/api/notify";
     import { libraryStore } from "$lib/stores/library/library.store";
+    import { artistCheck } from "$lib/stores/library/artistCheck.store";
     import { motion } from "$lib/utils/motion";
 
     type Task = { id: string; label: string; icon: string; total: number; percent: number; detail: string | null; cancel: string | null };
@@ -32,6 +33,11 @@
         for (const [key, label, icon] of [["album-cover-progress", "server.task_covers", "lucide:image-down"], ["artist-image-progress", "server.task_portraits", "lucide:user-round"]] as const) {
             const p = tasks[key];
             if (p && p.current < p.total) list.push({ id: key, label: $t(label), icon, total: p.total, percent: pct(p.current, p.total), detail: p.name, cancel: null });
+        }
+
+        // Vérification des artistes multiples (une vérification d'un seul nom ne s'affiche pas)
+        if ($artistCheck.running && $artistCheck.total > 1) {
+            list.push({ id: "artist-check", label: $t("artist_split.check_now"), icon: "material-symbols:group-search-rounded", total: $artistCheck.total, percent: pct($artistCheck.done, $artistCheck.total), detail: $artistCheck.current || null, cancel: null });
         }
 
         const batch = tasks["batch-progress"];

@@ -32,6 +32,8 @@ pub struct NewLibrary {
 pub struct InstallOutcome {
     pub user_id: String,
     pub username: String,
+    /// La bibliothèque créée avec des dossiers : son premier scan part juste après.
+    pub library_id: Option<i64>,
 }
 
 pub struct InstallService;
@@ -64,6 +66,7 @@ impl InstallService {
         ProfilRepository::assign_default_to_user(&mut *tx, &user_id, &data.profil_name).await?;
 
         //La bibliothèque, si le step n'a pas été passé
+        let mut created_library = None;
         if let Some(library) = &data.library {
             let library_id =
                 LibraryRepository::insert(&mut *tx, DEFAULT_PROFIL_ID, &library.name).await?;
@@ -71,6 +74,9 @@ impl InstallService {
             for path in &library.paths {
                 let name = dir_display_name(path);
                 LibraryRepository::insert_dir(&mut *tx, library_id, path, &name).await?;
+            }
+            if !library.paths.is_empty() {
+                created_library = Some(library_id);
             }
         }
 
@@ -85,7 +91,7 @@ impl InstallService {
 
         tx.commit().await?;
 
-        Ok(InstallOutcome { user_id, username: data.username })
+        Ok(InstallOutcome { user_id, username: data.username, library_id: created_library })
     }
 }
 

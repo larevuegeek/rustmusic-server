@@ -1,5 +1,7 @@
 # Vérifications à chaque push et pull request : interface (types, tests, build)
-# et serveur (tests, build release) sur Windows, Linux et macOS.
+# et serveur (tests, build release) sur Windows et Linux. macOS une fois par semaine
+# et à la demande : ses machines manquent souvent chez GitHub (« job was not acquired »),
+# ce qui faisait échouer la CI sans rapport avec le code. La release le construit aussi.
 #
 name: CI
 
@@ -7,6 +9,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"
 
 permissions:
   contents: read
@@ -38,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON((github.event_name == 'push' || github.event_name == 'pull_request') && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

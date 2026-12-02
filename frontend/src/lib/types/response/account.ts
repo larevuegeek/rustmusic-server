@@ -15,6 +15,8 @@ export type ProfilData = {
     id: number;
     name: string;
     avatar: string | null;
+    /** Icône d'avatar (config/profilIcons) ; null : l'initiale. L'image passe devant. */
+    icon: string | null;
     color: string;
     role: string;
     is_active: boolean;

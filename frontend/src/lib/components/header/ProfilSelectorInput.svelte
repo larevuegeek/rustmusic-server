@@ -1,4 +1,5 @@
 <script lang="ts">
+    import ProfilIcon from "$lib/components/profil/ProfilIcon.svelte";
     // Pilule du profil de la barre du haut (repris de la 0.4) : avatar, nom, et son menu —
     // changer de profil, statistiques, réglages, raccourcis, thème, langue, déconnexion.
     import Icon from "@iconify/svelte";
@@ -95,6 +96,8 @@
         <span class="relative grid place-items-center w-7.5 h-7.5 rounded-full overflow-hidden text-[11px] font-bold text-white" style="background: {profilColor};">
             {#if avatar}
                 <img src={avatar} alt={$t("profil.avatar_alt")} class="w-full h-full object-cover" draggable="false" />
+            {:else if profil?.icon}
+                <ProfilIcon id={profil.icon} class="w-[58%] h-[58%]" trait={2} />
             {:else}
                 {profil?.name?.charAt(0)?.toUpperCase() ?? "?"}
             {/if}
@@ -116,6 +119,8 @@
                         <div class="w-8 h-8 rounded-full shrink-0 overflow-hidden flex items-center justify-center text-[11px] font-bold text-white" style="background: {profilColor};">
                             {#if avatar}
                                 <img src={avatar} alt="" class="w-full h-full object-cover" draggable="false" />
+                            {:else if profil?.icon}
+                                <ProfilIcon id={profil.icon} class="w-[58%] h-[58%]" trait={2} />
                             {:else}
                                 {profil?.name?.charAt(0)?.toUpperCase() ?? "?"}
                             {/if}

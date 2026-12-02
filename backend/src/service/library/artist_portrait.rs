@@ -124,7 +124,7 @@ pub async fn fetch_all_artist_images(
         if token.is_cancelled() {
             break;
         }
-        crate::app::events::emit("artist-image-progress", serde_json::json!({ "current": i + 1, "total": total, "name": artist.name }));
+        crate::app::events::emit("artist-image-progress", serde_json::json!({ "current": i, "total": total, "name": artist.name }));
 
         let url = format!("https://api.deezer.com/search/artist?q={}&limit=1", urlencoding::encode(&artist.name));
         match search_first(&client, &url, PORTRAIT_FIELDS).await {
@@ -168,7 +168,7 @@ pub async fn fetch_all_artist_images(
         if token.is_cancelled() {
             break;
         }
-        crate::app::events::emit("artist-image-progress", serde_json::json!({ "current": artists.len() + j + 1, "total": total, "name": name }));
+        crate::app::events::emit("artist-image-progress", serde_json::json!({ "current": artists.len() + j, "total": total, "name": name }));
         match deezer_portrait(&client, name).await {
             Ok(None) => {
                 if let Err(e) = composer::save_photo(pool, name, "").await {
@@ -196,6 +196,9 @@ pub async fn fetch_all_artist_images(
         token.sleep(500).await;
     }
 
+    // `current` compte les artistes déjà traités : la tâche reste visible pendant le dernier,
+    // et cette dernière progression (aussi après une annulation) la retire de la barre d'état.
+    crate::app::events::emit("artist-image-progress", serde_json::json!({ "current": total, "total": total, "name": "" }));
     crate::app::events::emit("artist-image-complete", serde_json::json!({
         "found": found, "total": total, "errors": errors, "cancelled": token.is_cancelled(),
     }));

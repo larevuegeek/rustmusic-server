@@ -18,13 +18,18 @@
 
     let {
         onadd,
-        token,
+        token = "",
+        endpoint = "/api/install/browse",
+        labelledby = "install_folders_label",
         error = undefined,
     }: {
         // Appelé quand l'utilisateur ajoute le dossier ouvert
         onadd: (path: string) => void;
         // Code d'installation, exigé par /api/install/browse
-        token: string;
+        token?: string;
+        // /api/admin/browse hors installation (administrateurs, session)
+        endpoint?: string;
+        labelledby?: string;
         error?: string;
     } = $props();
 
@@ -40,8 +45,8 @@
         browseError = null;
 
         try {
-            const url = path ? `/api/install/browse?path=${encodeURIComponent(path)}` : "/api/install/browse";
-            const res = await apiFetch(url, { headers: { "X-Install-Token": token } });
+            const url = path ? `${endpoint}?path=${encodeURIComponent(path)}` : endpoint;
+            const res = await apiFetch(url, { headers: token ? { "X-Install-Token": token } : {} });
             const result: HttpResponse<BrowseData> | null = res.ok ? await res.json() : null;
 
             if (!result?.valid || !result.data) {
@@ -70,7 +75,7 @@
 
 <div
     role="group"
-    aria-labelledby="install_folders_label"
+    aria-labelledby={labelledby}
     class="flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl border
            bg-neutral-50 dark:bg-[#060707]
            {error ? 'border-red-500/50' : 'border-neutral-200 dark:border-white/10'}"

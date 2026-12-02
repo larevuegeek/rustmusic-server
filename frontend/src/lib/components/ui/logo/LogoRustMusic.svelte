@@ -22,12 +22,13 @@
   <rect x="142" y="4" width="38" height="16" rx="4" fill="url(#rmGrad)" opacity="0.85"/>
   <text x="161" y="15.5" text-anchor="middle"
         font-family="Inter Variable, Inter, system-ui, sans-serif"
-        font-size="9" font-weight="700" fill="white" letter-spacing="0.5">BETA</text>
+        font-size="9" font-weight="700" style="fill: var(--acc-on, white)" letter-spacing="0.5">BETA</text>
 
   <defs>
     <linearGradient id="rmGrad" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#34d369"/>
-      <stop offset="100%" stop-color="#22c55e"/>
+      <!-- La couleur d'accent choisie (Apparence) ; le vert de la marque sinon -->
+      <stop offset="0%" style="stop-color: var(--acc-400, #34d369)"/>
+      <stop offset="100%" style="stop-color: var(--acc-500, #22c55e)"/>
     </linearGradient>
   </defs>
 </svg>

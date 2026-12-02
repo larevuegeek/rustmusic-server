@@ -14,7 +14,7 @@ impl LibraryStatsRepository {
         sqlx::query_as::<_, (i64, f64, i64, f64, i64)>(
             r#"SELECT
                 COUNT(*) AS total_tracks,
-                COALESCE(SUM(COALESCE(lt.duration, 0)), 0) AS total_duration,
+                CAST(COALESCE(SUM(COALESCE(lt.duration, 0)), 0) AS REAL) AS total_duration,
                 (SELECT COALESCE(SUM(size), 0) FROM (
                     SELECT DISTINCT
                         CASE WHEN instr(f.path, '#sacd:') > 0 AND lower(substr(f.path, 1, instr(f.path, '#sacd:') - 1)) LIKE '%.iso'
@@ -24,7 +24,7 @@ impl LibraryStatsRepository {
                     INNER JOIN library_files f ON f.id = t.file_id
                     WHERE t.library_id = ?1
                 )) AS total_size,
-                COALESCE(AVG(NULLIF(lt.bitrate, 0)), 0) AS avg_bitrate,
+                CAST(COALESCE(AVG(NULLIF(lt.bitrate, 0)), 0) AS REAL) AS avg_bitrate,
                 COALESCE(SUM(lt.play_count), 0) AS total_play_count
             FROM library_tracks lt
             INNER JOIN library_files lf ON lf.id = lt.file_id

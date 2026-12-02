@@ -284,6 +284,17 @@ impl InstallController {
 
         let outcome = InstallService::run(&state, data).await?;
 
+        //Le premier scan de la bibliothèque part tout de suite : l'interface s'ouvre sur sa
+        //progression, pas sur une bibliothèque vide
+        if let Some(library_id) = outcome.library_id {
+            let pool = state.db.pool().clone();
+            tokio::spawn(async move {
+                if let Err(e) = crate::service::library::library_scan::rescan_library(&pool, library_id).await {
+                    tracing::warn!("Premier scan de la bibliothèque {library_id} : {e}");
+                }
+            });
+        }
+
         //L'annonce mDNS prend le nom choisi dans l'assistant
         crate::core::server_discovery::rename(server_name);
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import ProfilIcon from "$lib/components/profil/ProfilIcon.svelte";
     // Pied de la barre latérale (repris de la 0.4) : le profil qui écoute, avatar en relief
     // sur un halo de sa couleur, et l'état de la bibliothèque (dernier scan, dossiers,
     // rescan). Une languette le réduit à une ligne.
@@ -111,6 +112,8 @@
     <span class="sb-avatar {taille} rounded-full shrink-0 overflow-hidden flex items-center justify-center font-extrabold" style="--profil: {couleur}; color: {texteAvatar};">
         {#if avatar}
             <img src={avatar} alt="" class="w-full h-full object-cover" draggable="false" />
+        {:else if profil?.icon}
+            <ProfilIcon id={profil.icon} class="w-[58%] h-[58%]" trait={2} />
         {:else}
             {profil?.name?.charAt(0)?.toUpperCase() ?? "?"}
         {/if}

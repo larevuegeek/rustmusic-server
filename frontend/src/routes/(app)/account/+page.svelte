@@ -62,7 +62,8 @@
     {#if accueilVide}
       <HomeWelcome onajouter={addMusic} peutAjouter={isAdmin} {libraryId} />
     {:else}
-      <HomeResume onajouter={addMusic} peutAjouter={isAdmin} {libraryId} ancreRecents={montrerRecents} />
+      <HomeResume onajouter={addMusic} peutAjouter={isAdmin} {libraryId} ancreRecents={montrerRecents}
+                  totalTitres={data.stats?.total_tracks ?? data.library?.total_tracks ?? 0} />
     {/if}
 
     {#if libraryId && !accueilVide}

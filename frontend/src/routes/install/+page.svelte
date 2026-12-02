@@ -151,6 +151,15 @@
                 $installStore.form.admin.email = result.data.email;
             }
 
+            // Étape suivante préremplie (modifiable) : le profil prend le nom du compte,
+            // la bibliothèque un nom simple. Ce qui a déjà été saisi est gardé.
+            if (!$installStore.form.profil.name.trim()) {
+                $installStore.form.profil.name = $installStore.form.admin.username;
+            }
+            if (!$installStore.form.library.name.trim()) {
+                $installStore.form.library.name = $t("msg.ma_musique");
+            }
+
             nextStep();
         } catch {
             serverError = $t("msg.impossible_de_contacter_le_serveur");
@@ -219,6 +228,15 @@
     // ─── Finalisation (step 3) ───
     let installing = $state(false);
     let installDone = $state(false);
+    // La bibliothèque créée à l'installation (son premier scan est parti) : l'écran de fin le dit
+    let installedLibrary = $state<string | null>(null);
+
+    // Fin de l'assistant : l'interface d'abord, la remise à zéro ensuite (sinon l'étape 1
+    // réapparaît le temps de la navigation)
+    async function openApp() {
+        await goto("/account");
+        installStore.clear();
+    }
 
     // Récapitulatif affiché avant le grand saut
     const recap = $derived([
@@ -293,13 +311,12 @@
                 return;
             }
 
-            //La session est posée en cookie par le serveur : on est connecté
+            //La session est posée en cookie par le serveur : on est connecté. L'écran de
+            //félicitations reste affiché jusqu'au clic sur « Ouvrir RustMusic »
+            installedLibrary = $installStore.form.library.paths.length > 0
+                ? $installStore.form.library.name || $t("msg.la_bibliotheque")
+                : null;
             installDone = true;
-
-            setTimeout(() => {
-                installStore.clear();
-                goto("/account");
-            }, 1800);
         } catch {
             serverError = $t("msg.impossible_de_contacter_le_serveur");
         } finally {
@@ -679,12 +696,28 @@
                                 <Icon icon="lucide:check" width={28} />
                             </span>
                             <h1 id="install-title" class="text-[clamp(30px,3vw,42px)] leading-[1.06] font-bold tracking-[-0.045em] text-green-500 dark:text-green-400 [text-shadow:0_0_44px_rgb(0_201_80/0.55)]">
-                                {$t("ui.serveur_installe")}
+                                {$t("install_done.title")}
                             </h1>
                             <p class="max-w-155 text-[15px] leading-relaxed text-neutral-500 dark:text-[#B3BBB6]">
-                                {$t("ui.votre_compte_est_cree_et_vous_etes_conne")}
+                                {$t("install_done.desc")}
                             </p>
-                            <Icon icon="lucide:loader-circle" width={22} class="animate-spin text-green-500" />
+                            <ul class="flex flex-col gap-3 max-w-155">
+                                <li class="flex items-start gap-3 text-[14px] leading-relaxed text-neutral-600 dark:text-[#D8DEDA]">
+                                    <span aria-hidden="true" class="size-8 shrink-0 rounded-xl flex items-center justify-center bg-green-500/15 border border-green-500/30 text-green-600 dark:text-green-400">
+                                        <Icon icon={installedLibrary ? "lucide:refresh-cw" : "lucide:library"} width={16} />
+                                    </span>
+                                    <span class="pt-1">{installedLibrary ? $t("install_done.scan", { name: installedLibrary }) : $t("install_done.no_library")}</span>
+                                </li>
+                                <li class="flex items-start gap-3 text-[14px] leading-relaxed text-neutral-600 dark:text-[#D8DEDA]">
+                                    <span aria-hidden="true" class="size-8 shrink-0 rounded-xl flex items-center justify-center bg-green-500/15 border border-green-500/30 text-green-600 dark:text-green-400">
+                                        <Icon icon="lucide:smartphone" width={16} />
+                                    </span>
+                                    <span class="pt-1">{$t("install_done.devices")}</span>
+                                </li>
+                            </ul>
+                            <div class="pt-2">
+                                <InstallButton label={$t("install_done.open")} icon="lucide:arrow-right" emphasis onclick={openApp} />
+                            </div>
                         </div>
 
                     {:else}

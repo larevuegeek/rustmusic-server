@@ -35,7 +35,7 @@
                {emphasis
                  ? 'shadow-[0_16px_40px_rgb(0_201_80/0.45),0_0_0_6px_rgb(0_201_80/0.15),inset_0_1px_0_rgba(255,255,255,0.45)]'
                  : 'shadow-[0_16px_40px_rgb(0_201_80/0.45),inset_0_1px_0_rgba(255,255,255,0.45)]'}
-               hover:brightness-110 disabled:opacity-80 disabled:cursor-wait transition"
+               hover:brightness-110 {loading ? 'disabled:opacity-80 disabled:cursor-wait' : 'disabled:opacity-45 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:brightness-100'} transition"
     >
         {label}
         <span aria-hidden="true" class="size-9.5 rounded-full flex items-center justify-center bg-[#04140A] text-green-400">

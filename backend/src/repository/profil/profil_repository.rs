@@ -13,7 +13,7 @@ impl ProfilRepository {
 
         let profils: Vec<ProfilData> = sqlx::query_as(
             r#"
-            SELECT id, name, avatar, color, role, is_active
+            SELECT id, name, avatar, icon, color, role, is_active
             FROM profil
             WHERE user_id = ?
               AND is_active = 1
@@ -63,7 +63,7 @@ impl ProfilRepository {
 
         sqlx::query_as(
             r#"
-            SELECT id, name, avatar, color, role, is_active
+            SELECT id, name, avatar, icon, color, role, is_active
             FROM profil
             WHERE id = ? AND user_id = ? AND is_active = 1
             "#,
@@ -80,12 +80,14 @@ impl ProfilRepository {
         user_id: &str,
         name: &str,
         color: &str,
+        icon: Option<&str>,
     ) -> Result<i64, sqlx::Error> {
 
-        let result = sqlx::query("INSERT INTO profil (user_id, name, color, role) VALUES (?, ?, ?, 'user')")
+        let result = sqlx::query("INSERT INTO profil (user_id, name, color, icon, role) VALUES (?, ?, ?, ?, 'user')")
             .bind(user_id)
             .bind(name)
             .bind(color)
+            .bind(icon)
             .execute(&mut *conn)
             .await?;
 
@@ -100,24 +102,26 @@ impl ProfilRepository {
         Ok(id)
     }
 
-    /// Nom et couleur d'un profil du compte.
+    /// Nom, couleur et icône d'un profil du compte.
     pub async fn update(
         state: &AppState,
         id: i64,
         user_id: &str,
         name: &str,
         color: &str,
+        icon: Option<&str>,
     ) -> Result<(), sqlx::Error> {
 
         sqlx::query(
             r#"
             UPDATE profil
-            SET name = ?, color = ?, updated_at = CURRENT_TIMESTAMP
+            SET name = ?, color = ?, icon = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ? AND user_id = ?
             "#,
         )
         .bind(name)
         .bind(color)
+        .bind(icon)
         .bind(id)
         .bind(user_id)
         .execute(state.db.pool())

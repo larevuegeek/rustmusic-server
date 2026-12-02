@@ -1,4 +1,5 @@
 <script lang="ts">
+    import ProfilIcon from "$lib/components/profil/ProfilIcon.svelte";
     import { t } from "$lib/i18n/i18n";
     import Icon from "@iconify/svelte";
     import { invalidateAll } from "$app/navigation";
@@ -133,7 +134,7 @@
                         <img src="/api/account/profils/{profil.id}/avatar?v={profil.avatar}" alt="" class="w-full h-full object-cover" />
                     {:else}
                         <span class="w-full h-full flex items-center justify-center text-white font-semibold" style="background: {profil.color};">
-                            {profil.name.charAt(0).toUpperCase()}
+                            {#if profil.icon}<ProfilIcon id={profil.icon} class="w-[55%] h-[55%]" trait={2} />{:else}{profil.name.charAt(0).toUpperCase()}{/if}
                         </span>
                     {/if}
                     <span class="absolute inset-0 hidden group-hover:flex items-center justify-center bg-black/45 text-white">

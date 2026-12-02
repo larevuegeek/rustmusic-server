@@ -32,6 +32,7 @@
   );
   const pochettesEnCours = $derived(!!tasks?.["album-cover-progress"] && tasks["album-cover-progress"].current < tasks["album-cover-progress"].total);
   const portraitsEnCours = $derived(!!tasks?.["artist-image-progress"] && tasks["artist-image-progress"].current < tasks["artist-image-progress"].total);
+  const pct = (p?: { current: number; total: number }) => (p && p.total > 0 ? Math.min(100, Math.round((p.current * 100) / p.total)) : undefined);
   // Vérification des artistes multiples : son avancement en direct (artistCheck suit les tâches du serveur).
   const verification = $derived($artistCheck.running && $artistCheck.total > 1 ? { done: $artistCheck.done, total: $artistCheck.total } : undefined);
 
@@ -148,12 +149,15 @@
   <MenuAction icon="material-symbols:sync-rounded" title={$t("library_head.rescan")} description={$t("library_head.rescan_desc")} tourne={scanEnCours} onclick={rescan} />
   <MenuAction icon="material-symbols:folder-open-outline-rounded" title={$t("library_head.folders")} description={descDossiers} fin="fleche" onclick={() => go(`/library/${id}/manage`)} />
   <MenuAction icon="material-symbols:image-search-rounded" title={$t("library_head.covers")} description={descPochettes}
-              fin={sansPochette ?? undefined} alerte={!!sansPochette} tourne={pochettesEnCours} onclick={refreshCovers} />
+              fin={sansPochette ?? undefined} alerte={!!sansPochette} tourne={pochettesEnCours}
+              progression={pct(tasks?.["album-cover-progress"])} onclick={refreshCovers} />
   {#if isAdmin}
-    <MenuAction icon="material-symbols:person-outline-rounded" title={$t("library_head.artist_images")} description={$t("library_head.artist_images_desc")} tourne={portraitsEnCours} onclick={portraits} />
+    <MenuAction icon="material-symbols:person-outline-rounded" title={$t("library_head.artist_images")} description={$t("library_head.artist_images_desc")} tourne={portraitsEnCours}
+                progression={pct(tasks?.["artist-image-progress"])} onclick={portraits} />
     <MenuAction icon="material-symbols:group-search-rounded" title={$t("artist_split.check_now")}
                 description={verification ? $t("artist_split.progress", { done: verification.done, total: verification.total }) : $t("artist_split.menu_desc")}
-                tourne={!!verification && verification.done < verification.total} onclick={checkArtists} />
+                tourne={!!verification && verification.done < verification.total}
+                progression={verification ? pct({ current: verification.done, total: verification.total }) : undefined} onclick={checkArtists} />
     <MenuAction icon="material-symbols:swap-vert-rounded" title={$t("library_head.import_export")} description={$t("library_head.import_export_desc")} fin="fleche"
                 onclick={() => go("/account/settings/backups")} />
   {/if}

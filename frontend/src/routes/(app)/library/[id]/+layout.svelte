@@ -7,6 +7,7 @@
 
     import LibraryHeader from "$lib/components/library/common/LibraryHeader.svelte";
     import ImportWelcome from "$lib/components/library/common/ImportWelcome.svelte";
+    import LibraryImporting from "$lib/components/library/common/LibraryImporting.svelte";
     import LibraryAlbumSkeleton from "$lib/components/library/common/skeleton/LibraryAlbumSkeleton.svelte";
     import LibraryArtistSkeleton from "$lib/components/library/common/skeleton/LibraryArtistSkeleton.svelte";
     import SelectionBar from "$lib/components/ui/selection/SelectionBar.svelte";
@@ -31,6 +32,14 @@
     // Les listes ont leur barre d'outils : une bibliothèque vide y cède la place à l'import.
     const avecSaBarre = $derived(/^\/library\/\d+\/(albums|tracks|artists|genres|years|mixes|folders)\/?$/.test(pathname));
     const vide = $derived(avecSaBarre && !$libraryStore.tasks?.running && library.total_tracks === 0);
+    // Premier import en cours : son avancement plutôt qu'une liste vide. L'en-tête reste.
+    // Seulement si la tâche en cours est bien celle de cette bibliothèque.
+    const importEnCours = $derived.by(() => {
+        const tasks = $libraryStore.tasks;
+        if (!avecSaBarre || !tasks?.running || library.total_tracks !== 0) return false;
+        return [tasks["import-start"], tasks["import-listing"], tasks["import-progress"], tasks["rescan-start"], tasks["rescan-progress"]]
+            .some((e) => e?.library_id === library.id);
+    });
 
     // Vers la liste des albums ou des artistes, pendant que ses données arrivent : le
     // squelette de la 0.4 (elle l'affichait pendant le chargement de son contenu). Un
@@ -80,7 +89,9 @@
         <!-- Prend toute la place restante ; chaque page gère son défilement. -->
         <div class="flex-1 min-h-0 overflow-hidden">
             <!-- Par route, pas par adresse : passer d'un album au suivant garde la page (et son contenu pendant le chargement). -->
-            {#if attente}
+            {#if importEnCours}
+                <LibraryImporting name={library.name} libraryId={library.id} />
+            {:else if attente}
                 <div class="h-full overflow-hidden pt-16" in:fade={{ duration: 120 }}>
                     {#if attente === "albums"}<LibraryAlbumSkeleton />{:else}<LibraryArtistSkeleton />{/if}
                 </div>

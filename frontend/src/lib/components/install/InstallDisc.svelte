@@ -1,4 +1,7 @@
 <script lang="ts">
+    // `miroir` : le disque déborde à droite (bandeau de l'accueil) au lieu de la gauche.
+    let { miroir = false, class: classe = "min-h-95" }: { miroir?: boolean; class?: string } = $props();
+
     // Sillons, reflets irisés et bord du disque
     const vinyl = [
         "radial-gradient(circle at center, transparent 0 96%, rgba(255,255,255,0.18) 96.4% 97%, rgba(0,0,0,0.3) 97.4% 100%)",
@@ -9,7 +12,7 @@
 </script>
 
 <!-- Visuel de l'écran de bienvenue : un disque qui miroite et ses cercles -->
-<div aria-hidden="true" class="relative h-full overflow-hidden min-h-95 pointer-events-none select-none">
+<div aria-hidden="true" class="relative h-full overflow-hidden pointer-events-none select-none {classe} {miroir ? '-scale-x-100' : ''}">
     <div class="absolute left-15 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full size-130 bg-[radial-gradient(circle,rgb(0_201_80/0.3)_0%,transparent_66%)]"></div>
     <div class="absolute left-12.5 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border size-165 border-green-500/30"></div>
     <div class="absolute left-12.5 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border size-195 border-green-500/15"></div>

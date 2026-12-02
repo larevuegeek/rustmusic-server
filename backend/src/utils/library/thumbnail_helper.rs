@@ -127,9 +127,11 @@ pub fn create_thumbnail_dirs(
     std::fs::create_dir_all(&covers_dir)
         .map_err(|e| e.to_string())?;
 
-    //2. Création des 3 dossiers de chemin Full/1x/2x :
-    std::fs::create_dir_all(covers_dir.join("full"))
-        .map_err(|e| e.to_string())?;
+    // 2. Les trois tailles : full, 1x et 2x (les miniatures s'écrivent en tâche de fond)
+    for sub in ["full", "1x", "2x"] {
+        std::fs::create_dir_all(covers_dir.join(sub))
+            .map_err(|e| e.to_string())?;
+    }
 
     Ok(())
 }
@@ -158,6 +160,10 @@ pub fn generate_thumbnail(
         .map_err(|e| format!("Erreur resize: {}", e))?;
 
     let result = image::RgbaImage::from_raw(dst_width, dst_height, dst_image.buffer().to_vec()).unwrap();
+    // Le dossier de la taille peut manquer (cache vidé à la main, installation ancienne)
+    if let Some(parent) = output_path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("Création de {}: {e}", parent.display()))?;
+    }
     DynamicImage::ImageRgba8(result).save(output_path)
         .map_err(|e| format!("Erreur save resize: {}", e))?;
     

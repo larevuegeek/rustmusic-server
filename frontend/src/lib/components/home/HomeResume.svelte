@@ -12,10 +12,13 @@
   import { displayTitle } from "$lib/utils/text";
   import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
   import BlurredCover from "$lib/components/ui/image/BlurredCover.svelte";
+  import InstallDisc from "$lib/components/install/InstallDisc.svelte";
   import type { TrackListRow } from "$lib/types/response/library";
 
-  let { onajouter, peutAjouter = true, libraryId = null, ancreRecents = false }: {
+  let { onajouter, peutAjouter = true, libraryId = null, ancreRecents = false, totalTitres = 0 }: {
     onajouter: () => void;
+    /** Titres de la bibliothèque, pour le bandeau du premier lancement. */
+    totalTitres?: number;
     /** Ajouter des dossiers est réservé aux administrateurs du serveur. */
     peutAjouter?: boolean;
     libraryId?: number | null;
@@ -166,6 +169,19 @@
     try {
       const pos = reprise ? (cible.last_position ?? 0) : 0;
       await playInAlbum(cible.path, { start: pos > 5 ? pos : 0 });
+    } finally {
+      occupe = false;
+    }
+  }
+
+  /** Premier lancement : une file tirée au hasard dans toute la bibliothèque. */
+  async function playRandom() {
+    const id = libraryId;
+    if (!id || occupe) return;
+    occupe = true;
+    try {
+      const { result } = await sendJson<TrackListRow[]>(`/api/libraries/${id}/mix?kind=hasard&limit=100`);
+      if (result?.data?.length) player.playList(result.data, 0, id);
     } finally {
       occupe = false;
     }
@@ -354,19 +370,35 @@
 </div>
 
 {:else}
-<!-- Premier lancement : rien d'écouté encore -->
+<!-- Bibliothèque prête, rien d'écouté encore : on invite à lancer la lecture -->
 <section class="hero-reprise relative overflow-hidden rounded-[20px] p-8 md:p-10 text-[#1a1c1a] dark:text-white flex flex-col gap-4">
   <div class="hero-vert absolute inset-0 pointer-events-none" aria-hidden="true"></div>
-  <p class="relative text-[13px] font-semibold uppercase tracking-[0.08em] text-black/55 dark:text-white/75">{$t("home.welcome_title")}</p>
-  <h2 class="relative text-[34px] font-extrabold tracking-[-0.025em] leading-tight max-w-xl">{$t("home.welcome_desc")}</h2>
-  {#if peutAjouter}
-  <div class="relative">
-    <button type="button" onclick={onajouter}
-            class="h-[52px] px-[26px] rounded-full bg-[#1a1c1a] hover:bg-black text-white dark:bg-accent-500 dark:hover:bg-accent-400 dark:text-(--rg-on-g)
-                   font-bold text-[17px] flex items-center gap-2.5 cursor-pointer transition-colors shrink-0">
-      <Icon icon="lucide:plus" width={18} /> {$t("home.add_music")}
-    </button>
+  <!-- Le disque de l'installation, qui déborde à droite -->
+  <div class="absolute inset-y-0 right-0 w-[400px] max-md:hidden">
+    <InstallDisc miroir class="" />
   </div>
-  {/if}
+
+  <p class="relative text-[13px] font-semibold uppercase tracking-[0.08em] text-black/55 dark:text-white/75">{$t("home.ready_kicker")}</p>
+  <h2 class="relative text-[34px] md:text-[40px] font-extrabold tracking-[-0.025em] leading-tight max-w-xl">
+    {totalTitres > 0 ? $t("home.ready_title", { n: totalTitres.toLocaleString($lang) }) : $t("home.ready_kicker")}
+  </h2>
+  <p class="relative text-[16px] leading-relaxed text-[#3d403c] dark:text-white/80 max-w-lg">{$t("home.ready_desc")}</p>
+
+  <div class="relative flex flex-wrap items-center gap-3 mt-2">
+    <button type="button" onclick={playRandom} disabled={occupe || !libraryId}
+            class="h-[52px] px-[26px] rounded-full bg-[#1a1c1a] hover:bg-black text-white dark:bg-accent-500 dark:hover:bg-accent-400 dark:text-(--rg-on-g)
+                   font-bold text-[17px] flex items-center gap-2.5 cursor-pointer transition-colors shrink-0
+                   disabled:opacity-60 disabled:cursor-wait">
+      <Icon icon="lucide:shuffle" width={19} /> {$t("home.shuffle_all")}
+    </button>
+    {#if peutAjouter}
+      <button type="button" onclick={onajouter}
+              class="h-[52px] px-[22px] rounded-full flex items-center gap-2 font-semibold text-base cursor-pointer transition-colors
+                     bg-white/70 hover:bg-white border border-black/8 text-[#1a1c1a]
+                     dark:bg-white/10 dark:hover:bg-white/16 dark:border-transparent dark:text-white">
+        <Icon icon="lucide:plus" width={18} /> {$t("home.add_music")}
+      </button>
+    {/if}
+  </div>
 </section>
 {/if}

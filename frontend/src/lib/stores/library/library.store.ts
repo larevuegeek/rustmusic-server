@@ -19,6 +19,9 @@ const initialState: LibraryState = {
 const libraryWriter = writable<LibraryState>(initialState);
 
 let timer: ReturnType<typeof setTimeout> | null = null;
+// Une tâche vient d'être lancée : le serveur met un instant à publier sa première
+// progression, on l'attend en suivant de près (sinon elle n'apparaît qu'au relevé suivant, 10 s).
+let rapideJusqua = 0;
 
 /** Interroge le serveur : vite pendant une tâche, rarement sinon. */
 async function poll() {
@@ -43,7 +46,7 @@ async function poll() {
         || [tasks?.["album-cover-progress"], tasks?.["artist-image-progress"]].some((p) => p && p.current < p.total)
         || (!!tasks?.["batch-progress"] && tasks?.["batch-done"]?.job_id !== tasks?.["batch-progress"]?.job_id)
         || (!!check && check.done < check.total);
-    timer = setTimeout(poll, busy ? 1000 : 10000);
+    timer = setTimeout(poll, busy || Date.now() < rapideJusqua ? 1000 : 10000);
 }
 
 export const libraryStore = {
@@ -63,6 +66,7 @@ export const libraryStore = {
     /** Relit les tâches tout de suite, sans supposer qu'un import commence (vérification lancée…). */
     poke() {
         if (timer === null) return;
+        rapideJusqua = Date.now() + 8000;
         clearTimeout(timer);
         poll();
     },
@@ -70,6 +74,7 @@ export const libraryStore = {
     /** Une tâche vient d'être lancée : on suit tout de suite. */
     refresh() {
         if (timer !== null) clearTimeout(timer);
+        rapideJusqua = Date.now() + 8000;
         libraryWriter.update((state) => ({ ...state, isImporting: true }));
         poll();
     },

@@ -20,6 +20,8 @@ pub struct ProfilData {
     pub id: i64,
     pub name: String,
     pub avatar: Option<String>,
+    /// Icône d'avatar ; `None` : l'initiale. L'image (`avatar`) passe devant.
+    pub icon: Option<String>,
     pub color: String,
     pub role: String,
     pub is_active: bool,

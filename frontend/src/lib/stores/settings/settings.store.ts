@@ -46,7 +46,7 @@ const DEFAULTS = {
     show_recent_in_home: "true",
     show_liked_in_home: "true",
     /** 'sidebar' | 'top' | 'both' — où proposer les sections d'une bibliothèque. */
-    library_tabs_position: "both",
+    library_tabs_position: "sidebar",
     /** Sections retenues, en JSON. */
     library_tabs: '["tracks","artists","albums","genres","folders"]',
     /** 'vertical' | 'horizontal' — bulle du volume du mini-lecteur. */

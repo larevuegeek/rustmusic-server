@@ -3,17 +3,17 @@
     import Icon from "@iconify/svelte";
     import { goto, invalidateAll } from "$app/navigation";
 
-    import Input from "$lib/components/ui/input/Input.svelte";
-    import Button from "$lib/components/ui/button/Button.svelte";
+    import InstallField from "$lib/components/install/InstallField.svelte";
+    import InstallFolderExplorer from "$lib/components/install/InstallFolderExplorer.svelte";
+    import InstallButton from "$lib/components/install/InstallButton.svelte";
     import Notice from "$lib/components/ui/alert/Notice.svelte";
-    import FolderExplorer from "$lib/components/install/FolderExplorer.svelte";
     import { sendJson } from "$lib/api/json";
     import { libraryStore } from "$lib/stores/library/library.store";
     import { popinStore } from "$lib/stores/ui/popin/popin.store";
     import type { Library } from "$lib/types/response/library";
 
-    // Nouvelle bibliothèque : un nom et des dossiers du serveur, importés
-    // aussitôt en tâche de fond.
+    // Nouvelle bibliothèque, au modèle de l'assistant d'installation : un nom et des
+    // dossiers du serveur, importés aussitôt en tâche de fond.
     let name = $state("");
     let paths = $state<string[]>([]);
     let errors = $state<Record<string, string>>({});
@@ -29,6 +29,7 @@
     async function save(event: SubmitEvent) {
         event.preventDefault();
         errors = {};
+        notice = null;
         saving = true;
 
         const { result, error } = await sendJson<Library>("/api/libraries", "POST", { name, paths });
@@ -52,35 +53,60 @@
 </script>
 
 <form class="flex flex-col gap-5" onsubmit={save} novalidate>
-    <Input label={$t("forms.name")} name="library_name" icon="lucide:library" placeholder={$t("ui.ex_ma_musique_hi_res_vinyles")} required bind:value={name} error={errors.name} />
+    <!-- L'autocomplétion du navigateur (noms déjà tapés) n'a rien à faire ici -->
+    <InstallField
+        label={$t("popins.library_name")}
+        name="library_name"
+        icon="lucide:library"
+        placeholder={$t("ui.ex_ma_musique_hi_res_vinyles")}
+        autocomplete="off"
+        required
+        bind:value={name}
+        error={errors.name}
+    />
 
     <div class="flex flex-col gap-2">
-        <span class="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">{$t("ui.dossiers_musicaux")}</span>
+        <span id="library_folders_label" class="text-xs font-medium text-neutral-600 dark:text-[#D5DBD7]">
+            {$t("ui.dossiers_musicaux")} <span aria-hidden="true" class="text-green-500">*</span>
+        </span>
 
+        <div class="h-72 flex flex-col">
+            <InstallFolderExplorer endpoint="/api/admin/browse" labelledby="library_folders_label" onadd={add} error={errors.paths} />
+        </div>
+
+        {#if errors.paths}
+            <p class="flex items-center gap-1.5 text-xs text-red-500 dark:text-red-400">
+                <Icon icon="lucide:circle-alert" width={13} class="shrink-0" />
+                {errors.paths}
+            </p>
+        {/if}
+
+        <!-- Dossiers retenus -->
         {#if paths.length > 0}
-            <ul class="flex flex-col gap-1">
+            <ul class="flex flex-wrap gap-2 max-h-24 overflow-y-auto scrollbar-app">
                 {#each paths as path (path)}
-                    <li class="flex items-center gap-2 px-3 py-2 rounded-lg bg-neutral-100 dark:bg-white/5 text-xs">
-                        <Icon icon="lucide:folder" width={14} class="text-emerald-500 shrink-0" />
-                        <span class="flex-1 truncate">{path}</span>
-                        <button type="button" class="text-neutral-400 hover:text-red-500 cursor-pointer" aria-label={$t("mini.remove")} onclick={() => (paths = paths.filter((p) => p !== path))}>
+                    <li class="flex items-center gap-2 h-9 min-w-0 max-w-full pl-3 pr-1 rounded-xl text-[13px] font-medium border border-green-500/25 bg-green-500/8 text-neutral-800 dark:text-neutral-100">
+                        <Icon icon="lucide:folder-check" width={15} class="shrink-0 text-green-600 dark:text-green-400" />
+                        <span class="min-w-0 truncate" title={path}>{path}</span>
+                        <button
+                            type="button"
+                            aria-label={$t("ui.retirer_ce_dossier")}
+                            onclick={() => (paths = paths.filter((p) => p !== path))}
+                            class="size-7 shrink-0 rounded-lg flex items-center justify-center cursor-pointer transition-colors
+                                   text-neutral-400 hover:text-red-500 hover:bg-red-500/10 dark:text-white/40 dark:hover:text-red-400"
+                        >
                             <Icon icon="lucide:x" width={14} />
                         </button>
                     </li>
                 {/each}
             </ul>
         {/if}
-
-        <div class="h-64 rounded-xl border border-neutral-200 dark:border-neutral-700 overflow-hidden">
-            <FolderExplorer endpoint="/api/admin/browse" onadd={add} />
-        </div>
-        {#if errors.paths}<p class="text-xs text-red-500">{errors.paths}</p>{/if}
     </div>
 
     <Notice error={notice} />
 
-    <div class="flex justify-end gap-2">
-        <Button label={$t("batch.cancel")} variant="ghost" onclick={() => popinStore.close()} />
-        <Button type="submit" label={$t("ui.creer_et_importer")} icon="lucide:check" loading={saving} disabled={paths.length === 0} />
+    <div class="flex flex-wrap items-center justify-end gap-3 pt-1">
+        <InstallButton variant="ghost" label={$t("batch.cancel")} onclick={() => popinStore.close()} />
+        <InstallButton type="submit" label={$t("ui.creer_et_importer")} icon="lucide:check" loading={saving} disabled={paths.length === 0 || !name.trim()} />
     </div>
 </form>

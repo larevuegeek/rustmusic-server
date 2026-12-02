@@ -184,7 +184,7 @@ pub async fn fetch_all_album_covers(
         if token.is_cancelled() {
             break;
         }
-        crate::app::events::emit("album-cover-progress", serde_json::json!({ "current": i + 1, "total": total, "name": album.title }));
+        crate::app::events::emit("album-cover-progress", serde_json::json!({ "current": i, "total": total, "name": album.title }));
 
         let artist_name: Option<String> = ArtistRepository::find_name_by_id(pool, &album.artist_id).await.ok().flatten();
         let query = match artist_name {
@@ -222,6 +222,8 @@ pub async fn fetch_all_album_covers(
         token.sleep(500).await;
     }
 
+    // `current` compte les albums déjà traités ; la dernière progression retire la tâche.
+    crate::app::events::emit("album-cover-progress", serde_json::json!({ "current": total, "total": total, "name": "" }));
     crate::app::events::emit("album-cover-complete", serde_json::json!({
         "found": found, "total": total, "errors": errors, "cancelled": token.is_cancelled(),
     }));

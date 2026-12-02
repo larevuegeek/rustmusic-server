@@ -42,7 +42,7 @@ impl UserAdminService {
         let role_id = RoleRepository::find_or_create(&mut tx, &data.role, role_label(&data.role)).await?;
         UserRepository::assign_role(&mut tx, &id, &role_id).await?;
 
-        ProfilRepository::insert(&mut tx, &id, &data.username, "#22c55e").await?;
+        ProfilRepository::insert(&mut tx, &id, &data.username, "#22c55e", None).await?;
 
         tx.commit().await?;
 

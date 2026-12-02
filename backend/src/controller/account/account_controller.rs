@@ -27,7 +27,7 @@ use crate::request::account::profil::ProfilRequest;
 use crate::response::account::{MeResponse, ProfilData};
 use crate::utils::http::http_response::{FieldErrors, HttpResponse};
 use crate::utils::storage::data_path;
-use crate::validator::{color, string, user};
+use crate::validator::{color, profil, string, user};
 
 /// Dossier des avatars, dans le dossier de données.
 const AVATARS: &str = "avatars";
@@ -105,12 +105,14 @@ impl AccountController {
         let user_id = user_id(&auth)?;
         let name = payload.name.trim();
 
-        if let Some(errors) = validate_profil(name, &payload.color) {
+        let icon = profil_icon(&payload);
+
+        if let Some(errors) = validate_profil(name, &payload.color, icon) {
             return Ok(Json(HttpResponse::invalid(errors)));
         }
 
         let mut conn = state.db.pool().acquire().await?;
-        let id = ProfilRepository::insert(&mut conn, user_id, name, &payload.color).await?;
+        let id = ProfilRepository::insert(&mut conn, user_id, name, &payload.color, icon).await?;
 
         Ok(Json(HttpResponse::ok(id)))
     }
@@ -128,11 +130,13 @@ impl AccountController {
 
         let name = payload.name.trim();
 
-        if let Some(errors) = validate_profil(name, &payload.color) {
+        let icon = profil_icon(&payload);
+
+        if let Some(errors) = validate_profil(name, &payload.color, icon) {
             return Ok(Json(HttpResponse::invalid(errors)));
         }
 
-        ProfilRepository::update(&state, id, user_id, name, &payload.color).await?;
+        ProfilRepository::update(&state, id, user_id, name, &payload.color, icon).await?;
 
         Ok(Json(HttpResponse::ok(true)))
     }
@@ -237,7 +241,12 @@ async fn owned_profil(state: &AppState, id: i64, user_id: &str) -> AppResult<Pro
 }
 
 /// Erreurs de validation d'un profil, `None` s'il est valide.
-fn validate_profil(name: &str, color_value: &str) -> Option<FieldErrors> {
+/// L'icône demandée ; vide : aucune (l'initiale du nom).
+fn profil_icon(payload: &ProfilRequest) -> Option<&str> {
+    payload.icon.as_deref().map(str::trim).filter(|i| !i.is_empty())
+}
+
+fn validate_profil(name: &str, color_value: &str, icon: Option<&str>) -> Option<FieldErrors> {
     let mut errors = FieldErrors::new();
 
     if !string::validate_length(name, 2, 64) || !string::validate_no_control_chars(name) {
@@ -246,6 +255,10 @@ fn validate_profil(name: &str, color_value: &str) -> Option<FieldErrors> {
 
     if !color::validate_hex_color(color_value) {
         errors.add("color", "color_missing", "Choisissez une couleur.");
+    }
+
+    if icon.is_some_and(|i| !profil::validate_profil_icon(i)) {
+        errors.add("icon", "profile_icon_unknown", "Cette icône n'existe pas.");
     }
 
     (!errors.is_empty()).then_some(errors)

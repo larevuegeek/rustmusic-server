@@ -6,7 +6,7 @@ import { ONGLETS_BIBLIOTHEQUE, type LibraryTab, type LibraryTabKey } from "$lib/
 
 export type PlacementOnglets = "sidebar" | "top" | "both";
 
-export const PLACEMENT_PAR_DEFAUT: PlacementOnglets = "both";
+export const PLACEMENT_PAR_DEFAUT: PlacementOnglets = "sidebar";
 
 /** Les sections qu'on peut retenir : celles de la 0.4, pas les écrans de travail du serveur. */
 export const ONGLETS_CHOISISSABLES = ONGLETS_BIBLIOTHEQUE.filter((o) => !["stats", "manage", "tags"].includes(o.key));

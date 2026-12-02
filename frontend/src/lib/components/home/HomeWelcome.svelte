@@ -5,6 +5,7 @@
   import { t } from "$lib/i18n/i18n";
   import DiscWatermark from "$lib/components/ui/deco/DiscWatermark.svelte";
   import { player } from "$lib/stores/player/player.store";
+  import { libraryStore } from "$lib/stores/library/library.store";
 
   let { onajouter, peutAjouter, libraryId }: {
     /** Ajouter de la musique : créer la bibliothèque, ou y ajouter un dossier. */
@@ -31,6 +32,20 @@
     { icone: "material-symbols:headphones-outline-rounded", titre: "home_welcome.step3_title", desc: "home_welcome.step3_desc" },
   ];
 
+  // Analyse en cours (premier scan après l'installation, import d'un dossier) : le bandeau
+  // la suit au lieu de proposer d'importer. L'accueil se recharge à la fin de chaque scan.
+  const analyse = $derived.by(() => {
+    const tasks = $libraryStore.tasks;
+    if (!tasks?.running) return null;
+    const name = tasks["rescan-start"]?.library_name || $t("msg.la_bibliotheque");
+    const r = tasks["rescan-progress"];
+    if (r) return { name, current: r.current, total: r.total, percent: r.total > 0 ? Math.min(100, Math.round((r.current * 100) / r.total)) : 0 };
+    const i = tasks["import-progress"];
+    if (i) return { name, current: i.current, total: i.total, percent: Math.round(i.percent) };
+    if (tasks["rescan-start"] || tasks["import-start"] || tasks["import-listing"]) return { name, current: 0, total: 0, percent: 0 };
+    return null;
+  });
+
   // Les tuiles mènent à l'import, comme la 0.4 : la section est vide tant qu'il n'a pas eu lieu.
   // Sans droit d'importer, elles ouvrent la section elle-même, si la bibliothèque existe.
   function openSection(key: string) {
@@ -56,6 +71,22 @@
 
   <DiscWatermark class="absolute -right-20 -bottom-28 w-[440px] h-[440px] max-md:hidden" />
 
+  {#if analyse}
+  <div class="relative flex flex-col gap-4 max-w-2xl" aria-live="polite">
+    <p class="text-[13px] font-semibold uppercase tracking-[0.08em] text-(--rg-gtx)">{$t("home_welcome.scan_kicker")}</p>
+    <h2 class="text-[36px] md:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.05]">{$t("home_welcome.scan_title")}</h2>
+    <p class="text-[16px] leading-relaxed text-(--rg-tx2) max-w-xl">{$t("home_welcome.scan_desc", { name: analyse.name })}</p>
+    <div class="flex flex-col gap-2 mt-3 max-w-xl">
+      <div class="h-2.5 rounded-full overflow-hidden bg-(--rg-s2)" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={analyse.percent}>
+        <div class="h-full rounded-full bg-(--rg-g) transition-[width] duration-500" style:width="{Math.max(analyse.percent, 3)}%"></div>
+      </div>
+      <p class="flex justify-between gap-4 text-[13px] text-(--rg-mu)">
+        <span>{analyse.total > 0 ? $t("home_welcome.scan_count", { current: analyse.current, total: analyse.total }) : $t("home_welcome.scan_listing")}</span>
+        <b class="font-semibold text-(--rg-tx2)">{analyse.percent} %</b>
+      </p>
+    </div>
+  </div>
+  {:else}
   <div class="relative flex flex-col gap-4 max-w-2xl">
     <p class="text-[13px] font-semibold uppercase tracking-[0.08em] text-(--rg-gtx)">{$t("home_welcome.kicker")}</p>
     <h2 class="text-[36px] md:text-[44px] font-extrabold tracking-[-0.03em] leading-[1.05]">{$t("home_welcome.title")}</h2>
@@ -90,6 +121,7 @@
         </button>
     </div>
   </div>
+  {/if}
 </section>
 
 <!-- ─── Les trois étapes ─── -->
