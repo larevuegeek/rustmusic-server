@@ -1,6 +1,6 @@
 [package]
 name = "rustmusic-server"
-version = "0.5.0"
+version = "0.5.1"
 description = "Self-hosted audiophile music server: library, bit-perfect playback on the server, lossless streaming with on-the-fly format negotiation, DSD and SACD ISO, DLNA server, UPnP/Sonos/AirPlay control, a Subsonic-compatible API and QR pairing for the RustMusic apps."
 authors = ["LaRevueGeeK <contact@rustmusic.dev>"]
 edition = "2024"

@@ -7,16 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-02
+
+### Added
+
+- Packages for every platform: `.deb` (Debian, Ubuntu, Raspberry Pi OS), `.rpm` (Fedora,
+  RHEL, openSUSE) and Arch packages that install a systemd service, an `.AppImage` for any
+  Linux, `.dmg` images for Apple Silicon and Intel Macs, and a Windows installer.
+- Profile avatars can be an icon (headphones, vinyl, microphone…) as well as an initial or
+  an image, with new "Who's listening?" and profile pages.
+- First library import: a progress screen replaces the empty list, and the home page
+  follows the first scan.
+
+### Changed
+
+- Install wizard: a "your server is ready" screen stays until you open the app, the first
+  library scan starts on its own, and the profile and library names are pre-filled.
+- Home page: once the library is ready, a "play at random" banner instead of "add music".
+- Background tasks (covers, artist pictures, artist check) show a spinner and their progress
+  in the library menu and in the status bar. The library sections default to the left bar.
+- The logo follows the accent colour.
+
 ### Fixed
 
 - Favourites (hearts) now show everywhere: in song lists of the Subsonic API (`starred`,
   so Symfonium, DSub and others see them), in the "Favourite" field of smart playlists and
   in the `favorite` field of the app API. Existing favourites are picked up on upgrade.
+- Library statistics no longer fail (error 500) on an empty library.
+- Artist picture thumbnails are written again (their folders were never created).
+- Install wizard: no more flash back to step 1 at the end.
 
-### Changed
+### Release
 
-- Release: both macOS archives (Apple Silicon and Intel) are built on one runner, so a
-  missing macOS runner no longer blocks the whole release.
+- Both macOS builds (Apple Silicon and Intel) run on one runner, so a missing macOS runner
+  no longer blocks the whole release. Pull requests and pushes are checked on Linux and
+  Windows; macOS runs weekly and on demand.
 
 ## [0.5.0] - 2026-12-01
 
@@ -143,5 +168,6 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/larevuegeek/rustmusic-server/releases/tag/v0.5.0
