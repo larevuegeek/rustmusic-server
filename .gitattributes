@@ -2,3 +2,5 @@
 # (un CRLF casserait la ligne #! et le conteneur ne démarrerait pas).
 *.sh text eol=lf
 deploy/docker/Dockerfile text eol=lf
+# Paquets Linux (scripts d'installation, AppRun, service systemd) : LF aussi.
+deploy/linux/** text eol=lf

@@ -1,0 +1,30 @@
+# Service systemd installé par les paquets .deb, .rpm et Arch (binaire dans /usr/bin).
+# Réglages : /etc/rustmusic-server/rustmusic-server.env, puis
+#   sudo systemctl restart rustmusic-server
+# Code d'installation du premier démarrage : sudo cat /var/lib/rustmusic/install.token
+[Unit]
+Description=RustMusic Server
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+User=rustmusic
+Group=rustmusic
+SupplementaryGroups=audio
+Environment=APP_ENV=production
+Environment=PORT=3000
+Environment=DB_NAME=/var/lib/rustmusic/rustmusic-server.db
+EnvironmentFile=-/etc/rustmusic-server/rustmusic-server.env
+ExecStart=/usr/bin/rustmusic-server
+Restart=on-failure
+RestartSec=5
+
+# Durcissement : le serveur n'écrit que dans son dossier de données
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/rustmusic
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

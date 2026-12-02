@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RustMusic Server
+Comment=Self-hosted audiophile music server
+Exec=rustmusic-server
+Icon=rustmusic-server
+Terminal=true
+Categories=AudioVideo;Audio;Network;

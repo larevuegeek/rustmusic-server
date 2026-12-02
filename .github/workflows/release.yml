@@ -1,9 +1,13 @@
-# Version publiée : binaires (interface web embarquée) et release GitHub.
+# Version publiée : binaires (interface web embarquée), paquets et release GitHub.
 #
 #   git tag v0.5.0 && git push origin v0.5.0
-#     → release « v0.5.0 » : une archive par plateforme, SHA256SUMS.txt, et les notes
-#       de la section « ## [0.5.0] » de CHANGELOG.md (aussi affichées par le serveur
-#       dans « Quoi de neuf », via l'API des releases GitHub).
+#     → release « v0.5.0 » : SHA256SUMS.txt, les notes de la section « ## [0.5.0] » de
+#       CHANGELOG.md (aussi affichées par le serveur dans « Quoi de neuf », via l'API des
+#       releases GitHub), et pour chaque plateforme :
+#         Linux x86_64 et ARM64 : .tar.gz, .deb, .rpm, Arch (.pkg.tar.zst), .AppImage
+#         macOS Apple Silicon et Intel : .tar.gz, .dmg
+#         Windows x64 : .zip, installateur (setup.exe, Inno Setup)
+#       L'image Docker (amd64, arm64) est construite à part : docker.yml.
 #
 # Lancé à la main (workflow_dispatch) : mêmes binaires, release en brouillon pour la
 # version du Cargo.toml (à relire puis publier depuis GitHub).
@@ -122,7 +126,6 @@ jobs:
             fi
             tar -C dist -czf "dist/$name.tar.gz" "$name"
           done
-          echo "ASSET=dist/$NAME.tar.gz" >> "$GITHUB_ENV"
 
       - name: Archive (Windows)
         if: runner.os == 'Windows'
@@ -133,20 +136,90 @@ jobs:
           Copy-Item "target/${{ matrix.target }}/release/rustmusic-server.exe" $dir
           Copy-Item LICENSE, CHANGELOG.md, deploy/release/README.txt, deploy/windows/install-service.ps1 $dir
           Compress-Archive -Path $dir -DestinationPath "dist/$env:NAME.zip"
-          "ASSET=dist/$env:NAME.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # .deb (Debian, Ubuntu, Raspberry Pi OS), .rpm (Fedora, RHEL, openSUSE) et Arch, par nfpm :
+      # binaire dans /usr/bin, service systemd activé, compte « rustmusic », données dans
+      # /var/lib/rustmusic (deploy/linux).
+      - name: Paquets Linux (.deb, .rpm, Arch)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          case "${{ matrix.target }}" in
+            x86_64-*) arch=amd64; rpmarch=x86_64 ;;
+            aarch64-*) arch=arm64; rpmarch=aarch64 ;;
+          esac
+          curl -fsSL -o nfpm.deb "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_${arch}.deb"
+          sudo dpkg -i nfpm.deb
+          chmod 0755 deploy/linux/*.sh
+          mkdir -p pkg && cp "target/${{ matrix.target }}/release/rustmusic-server" pkg/
+          export ARCH="$arch"
+          nfpm package -f deploy/linux/nfpm.yaml -p deb -t "dist/rustmusic-server-$VERSION-$arch.deb"
+          nfpm package -f deploy/linux/nfpm.yaml -p rpm -t "dist/rustmusic-server-$VERSION-$rpmarch.rpm"
+          nfpm package -f deploy/linux/nfpm.yaml -p archlinux -t "dist/rustmusic-server-$VERSION-$rpmarch.pkg.tar.zst"
+
+      # AppImage : un seul fichier, lancé depuis une console (le serveur n'a pas de fenêtre).
+      - name: AppImage (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          # Pas de FUSE sur les runners : appimagetool s'extrait et s'exécute
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          case "${{ matrix.target }}" in
+            x86_64-*) export ARCH=x86_64 ;;
+            aarch64-*) export ARCH=aarch64 ;;
+          esac
+          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage"
+          chmod +x appimagetool
+          app=AppDir
+          mkdir -p "$app/usr/bin" "$app/usr/share/icons/hicolor/256x256/apps"
+          cp "target/${{ matrix.target }}/release/rustmusic-server" "$app/usr/bin/"
+          cp deploy/linux/appimage/AppRun deploy/linux/appimage/rustmusic-server.desktop "$app/"
+          chmod +x "$app/AppRun"
+          cp frontend/static/icons/icon-256.png "$app/rustmusic-server.png"
+          cp frontend/static/icons/icon-256.png "$app/usr/share/icons/hicolor/256x256/apps/rustmusic-server.png"
+          ./appimagetool --no-appstream "$app" "dist/rustmusic-server-$VERSION-$ARCH.AppImage"
+
+      # .dmg : le binaire et sa notice, pour Apple Silicon et pour Intel (binaires non signés :
+      # voir README.txt pour la quarantaine de Gatekeeper).
+      - name: Images disque (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          for target in $TARGETS; do
+            case "$target" in
+              aarch64-*) label=apple-silicon ;;
+              x86_64-*) label=intel ;;
+            esac
+            hdiutil create -volname "RustMusic Server $VERSION" -fs HFS+ -format UDZO -ov \
+              -srcfolder "dist/rustmusic-server-$VERSION-$target" "dist/rustmusic-server-$VERSION-macos-$label.dmg"
+          done
+
+      - name: Installateur (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp `
+            "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\dist\$env:NAME" "/DRepoDir=$PWD" `
+            "/O$PWD\dist" "/Frustmusic-server-$env:VERSION-windows-x64-setup" deploy\windows\rustmusic-server.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Tout ce que la plateforme a produit (les deux Mac sur le même runner)
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.NAME }}
-          path: ${{ env.ASSET }}
-          if-no-files-found: error
-
-      - name: Archive du second Mac (Intel)
-        if: matrix.extra
-        uses: actions/upload-artifact@v7
-        with:
-          name: rustmusic-server-${{ env.VERSION }}-${{ matrix.extra }}
-          path: dist/rustmusic-server-${{ env.VERSION }}-${{ matrix.extra }}.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.deb
+            dist/*.rpm
+            dist/*.pkg.tar.zst
+            dist/*.AppImage
+            dist/*.dmg
+            dist/*.exe
           if-no-files-found: error
 
   release:
@@ -189,6 +262,8 @@ jobs:
           ---
 
           **Docker:** \`docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rustmusic-server:$VERSION\` (amd64, arm64), see [docs/NAS.md](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/NAS.md).
+
+          **Packages:** \`.deb\` (Debian, Ubuntu, Raspberry Pi OS), \`.rpm\` (Fedora, RHEL, openSUSE), \`.pkg.tar.zst\` (Arch) install a systemd service (installation code: \`sudo cat /var/lib/rustmusic/install.token\`); \`.AppImage\` for any Linux; \`.dmg\` for macOS (Apple Silicon or Intel); \`setup.exe\` for Windows.
 
           **Binaries:** one archive per platform below (web UI embedded), checksums in \`SHA256SUMS.txt\` (\`sha256sum -c SHA256SUMS.txt --ignore-missing\`).
           EOF
