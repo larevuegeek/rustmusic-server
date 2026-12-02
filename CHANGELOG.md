@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-02
+
+### Changed
+
+- Audio engine karbon-audio 0.2.3: in exclusive mode on Windows, USB DACs whose driver
+  rejects the standard format description (speaker layout) are now opened with the
+  description they accept, instead of falling back to shared mode or, for DSD, refusing DoP.
+- Server player panel: hovering the format badge shows the container actually sent to the
+  sound card (S24_3LE, S32_LE…) and what the driver imposed.
+
 ## [0.5.1] - 2026-12-02
 
 ### Added
@@ -168,6 +178,7 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/larevuegeek/rustmusic-server/releases/tag/v0.5.0

@@ -17,7 +17,20 @@ export type LocalOutputSettings = {
     preload_mb: number;
 };
 
-export type HardwareFormat = { sample_rate: number; channels: number; valid_bits: number; exclusive: boolean; bit_perfect: boolean; dop: boolean };
+/** Conteneur d'un échantillon envoyé à la carte son (karbon-audio `HardwareSample`). */
+export type HardwareSample = "S16Le" | "S24Packed" | "S24In32Low" | "S32Le" | "F32Le";
+
+export type HardwareFormat = {
+    sample_rate: number;
+    channels: number;
+    sample: HardwareSample;
+    valid_bits: number;
+    exclusive: boolean;
+    bit_perfect: boolean;
+    dop: boolean;
+    /** Ce que le système fait derrière le lecteur, ou pourquoi il s'est replié. */
+    note: string | null;
+};
 
 export type LocalStatus = {
     state: "Idle" | "Playing" | "Paused";

@@ -11,7 +11,7 @@
     import { minutesSeconds } from "$lib/utils/audioChain";
     import { motion } from "$lib/utils/motion";
     import type { TrackListRow } from "$lib/types/response/library";
-    import type { LocalSnapshot } from "$lib/types/response/output";
+    import type { HardwareFormat, HardwareSample, LocalSnapshot } from "$lib/types/response/output";
 
     // Télécommande de la lecture sur le serveur : sa carte son (état en direct, SSE) ou l'appareil
     // du réseau. Posée sur le bord haut du dock, dans le style de ses menus (0.4).
@@ -27,6 +27,18 @@
     const status = $derived(snapshot.status);
     const current = $derived(status?.path ? rows.get(status.path) ?? null : null);
     const hw = $derived(status?.hardware ?? null);
+    // Format réellement ouvert sur la carte son (conteneur, et ce que le pilote a imposé), en infobulle.
+    const CONTENEURS: Record<HardwareSample, string> = {
+        S16Le: "S16_LE",
+        S24Packed: "S24_3LE",
+        S24In32Low: "S24_LE",
+        S32Le: "S32_LE",
+        F32Le: "FLOAT_LE",
+    };
+    function conteneur(format: HardwareFormat): string {
+        const nom = `${CONTENEURS[format.sample] ?? format.sample} · ${format.channels} ch`;
+        return format.note ? `${nom} — ${format.note}` : nom;
+    }
     const percent = $derived(status?.duration_seconds ? (status.position_seconds * 100) / status.duration_seconds : 0);
 
     // Les fiches des fichiers de la file, pour titres et pochettes
@@ -108,7 +120,7 @@
                     <p class="text-xs text-(--lc-acc) truncate">{current?.artist ?? ""}</p>
                     {#if hw}
                         <p class="mt-1 flex flex-wrap gap-1 font-mono text-[10px]">
-                            <span class="px-1.5 py-0.5 rounded-[5px] bg-(--lc-fmt-bg) text-(--lc-fmt-tx)">{hw.valid_bits} bit · {(hw.sample_rate / 1000).toLocaleString()} kHz</span>
+                            <span class="px-1.5 py-0.5 rounded-[5px] bg-(--lc-fmt-bg) text-(--lc-fmt-tx)" title={conteneur(hw)}>{hw.valid_bits} bit · {(hw.sample_rate / 1000).toLocaleString()} kHz</span>
                             {#if hw.dop}<span class="px-1.5 py-0.5 rounded-[5px] bg-violet-500/14 text-violet-700 dark:text-violet-300">DoP</span>{/if}
                             <span class="px-1.5 py-0.5 rounded-[5px] bg-(--lc-survol) text-(--lc-tx2)">{hw.exclusive ? $t("pipeline.badge_exclusive") : $t("pipeline.badge_shared")}</span>
                             {#if hw.bit_perfect}<span class="px-1.5 py-0.5 rounded-[5px] bg-emerald-500/14 text-emerald-700 dark:text-emerald-300">{$t("pipeline.badge_bit_perfect")}</span>{/if}
