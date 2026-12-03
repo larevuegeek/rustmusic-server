@@ -72,6 +72,9 @@
         </div>
 
         {#if !bloque}
+            <!-- Formulaire à part, sans saisie automatique : sinon le navigateur y met l'identifiant
+                 (champ texte vu avant un mot de passe) et le filtre cache tous les réglages. -->
+            <form role="search" class="shrink-0" autocomplete="off" onsubmit={(e) => e.preventDefault()}>
             <label
                 class="rg-field shrink-0 h-10 flex items-center gap-2.5 px-3 rounded-[10px] cursor-text
                        bg-(--rg-champ) border border-(--rg-bd) hover:border-(--rg-bd2)"
@@ -79,6 +82,10 @@
                 <Icon icon="material-symbols:search-rounded" width="19" class="shrink-0 text-(--rg-mu)" />
                 <input
                     type="search"
+                    name="settings-search"
+                    autocomplete="off"
+                    data-1p-ignore
+                    data-lpignore="true"
                     bind:value={$rechercheReglages}
                     placeholder={$t("settings.search_placeholder")}
                     aria-label={$t("settings.search_placeholder")}
@@ -96,6 +103,7 @@
                     </button>
                 {/if}
             </label>
+            </form>
 
             <nav class="shrink-0 flex flex-col max-md:flex-row gap-0.5 max-md:gap-1 max-md:overflow-x-auto max-md:-mx-4 max-md:px-4 scrollbar-none">
                 {#each sections as s (s.id)}
@@ -155,6 +163,14 @@
                         {$t("settings.search_empty").replace("{query}", $rechercheReglages.trim())}
                     </p>
                     <p class="text-[13px] text-(--rg-mu)">{$t("settings.search_empty_hint")}</p>
+                    <button
+                        type="button"
+                        class="mt-2 h-9 px-4 rounded-[10px] cursor-pointer text-[13px] font-semibold transition-colors
+                               bg-(--rg-champ) border border-(--rg-bd) hover:border-(--rg-bd2) text-(--rg-tx)"
+                        onclick={() => rechercheReglages.set("")}
+                    >
+                        {$t("settings.search_clear")}
+                    </button>
                 </div>
             </div>
         {/key}
