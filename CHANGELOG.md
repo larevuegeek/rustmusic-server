@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-03
+
+### Fixed
+
+- Settings: the browser no longer fills the settings search field with the saved login,
+  which hid every setting (the "Online listening" page looked empty). When a search finds
+  nothing, a button now clears it.
+
 ## [0.5.2] - 2026-12-02
 
 ### Changed
@@ -178,7 +186,8 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/larevuegeek/rustmusic-server/releases/tag/v0.5.0
