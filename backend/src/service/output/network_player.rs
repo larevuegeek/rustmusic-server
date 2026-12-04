@@ -9,7 +9,7 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::core::network_player::airplay::device::{self as airplay_device, AirplayDevice};
-use crate::core::network_player::airplay::sender as airplay;
+use crate::service::output::airplay_output as airplay;
 use crate::core::network_player::discovery::{self, Renderer};
 use crate::core::network_player::session;
 use crate::repository::settings::settings_repository::SettingsRepository;

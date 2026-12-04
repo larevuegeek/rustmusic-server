@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-04
+
+### Added
+
+- Radios on the server sound card: with the "Server sound card" output chosen, a station
+  plays there. The server fetches the stream (public addresses only), shows the station
+  and the title it announces (ICY, or the tags of an Ogg stream as they are heard), and
+  keeps the profile history as in the browser.
+- Output settings: what the chosen output accepts without conversion (exclusive rates and
+  bit depths, DSD over DoP, system mixer format), probed without playing anything.
+- Replay Gain "Smart" mode: album gain when a whole album is played, track gain otherwise.
+- Server player panel: the processing chain of the track heard (DSD to PCM, downmix,
+  resampling, Replay Gain) in the format badge tooltip, with a DSD→PCM or DSP badge.
+
+### Changed
+
+- AirPlay now goes through karbon-audio's AirPlay output and player: tracks follow each
+  other without a gap, pause, seek and volume act at once, the position includes the
+  device latency, and DSD or multichannel files are converted. The server's own AirPlay
+  sender (RTSP, ALAC, encryption) is removed. Radios now play on AirPlay devices too: the
+  server reads the stream and sends it, and the device shows the station and the title.
+- Audio engine karbon-audio 0.3.4: playback resumes on its own after the output is lost
+  (DAC unplugged), on the same output if it returns, otherwise the default one; mono on a
+  stereo card and stereo on an 8-channel HDMI output stay bit-perfect; more tolerant WAV
+  files and IMA/Microsoft ADPCM; MP3 duration estimated without a Xing header; transient
+  read errors resume at the exact sample.
+- First-run sound card settings (resampler quality, buffers, preload) now match the
+  machine: lighter on a small NAS or a virtual machine.
+
 ## [0.5.3] - 2026-12-03
 
 ### Fixed
@@ -186,7 +215,8 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.4...HEAD
+[0.5.4]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.0...v0.5.1

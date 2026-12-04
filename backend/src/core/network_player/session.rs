@@ -389,7 +389,7 @@ fn supports(sinks: &[String], mime: &str) -> bool {
 }
 
 /// Titre, artiste, album, format et pochette intégrée, lus dans le fichier.
-pub(super) fn read_meta(path: &Path) -> (TrackMeta, Option<(Vec<u8>, String)>) {
+pub(crate) fn read_meta(path: &Path) -> (TrackMeta, Option<(Vec<u8>, String)>) {
     let fallback = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
     let Ok(file) = crate::core::audio_analyser::audio_analyser::AudioAnalyser::analyse_audio_file(&path.to_path_buf()) else {
         return (TrackMeta { title: fallback, ..Default::default() }, None);

@@ -7,7 +7,7 @@
     import { minutesSeconds } from "$lib/utils/audioChain";
 
     // Lecture sur l'appareil réseau choisi (UPnP/DLNA ou AirPlay) : état toutes les secondes.
-    type Player = { device: { name: string; kind: string } | null; volume: number | null; radio: string | null; queue: string[]; index: number; playing: boolean; paused: boolean; position: number; duration: number };
+    type Player = { device: { name: string; kind: string } | null; volume: number | null; radio: string | null; radio_title?: string | null; queue: string[]; index: number; playing: boolean; paused: boolean; position: number; duration: number };
 
     let player = $state<Player | null>(null);
     // Volume de l'appareil ; pendant qu'on déplace le curseur, sa valeur prime sur l'état
@@ -54,6 +54,7 @@
             <Icon icon={player.device.kind === "airplay" ? "material-symbols-light:airplay-rounded" : "material-symbols-light:cast-rounded"} width="16" /> {player.device.name}
         </p>
         <p class="text-sm font-bold truncate">{player.radio ?? (player.queue[player.index] ? name(player.queue[player.index]) : $t("msg.rien_en_lecture"))}</p>
+        {#if player.radio && player.radio_title}<p class="text-xs text-(--lc-acc) truncate">{player.radio_title}</p>{/if}
         <div class="flex items-center gap-2 font-mono text-[10.5px] tabular-nums text-(--lc-mu)">
             <span class="min-w-8 text-right">{minutesSeconds(player.position)}</span>
             <div class="group/progress flex-1 h-4 flex items-center cursor-pointer" role="slider" tabindex="-1" aria-label={$t("ui.position")}

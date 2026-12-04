@@ -11,7 +11,7 @@
     import { minutesSeconds } from "$lib/utils/audioChain";
     import { motion } from "$lib/utils/motion";
     import type { TrackListRow } from "$lib/types/response/library";
-    import type { HardwareFormat, HardwareSample, LocalSnapshot } from "$lib/types/response/output";
+    import type { AudioSpec, HardwareFormat, HardwareSample, LocalSnapshot, PlaybackChain } from "$lib/types/response/output";
 
     // Télécommande de la lecture sur le serveur : sa carte son (état en direct, SSE) ou l'appareil
     // du réseau. Posée sur le bord haut du dock, dans le style de ses menus (0.4).
@@ -27,6 +27,8 @@
     const status = $derived(snapshot.status);
     const current = $derived(status?.path ? rows.get(status.path) ?? null : null);
     const hw = $derived(status?.hardware ?? null);
+    // Radio en cours : la station, le morceau qu'elle annonce, pas de position dans un direct.
+    const radio = $derived(snapshot.radio ?? null);
     // Format réellement ouvert sur la carte son (conteneur, et ce que le pilote a imposé), en infobulle.
     const CONTENEURS: Record<HardwareSample, string> = {
         S16Le: "S16_LE",
@@ -39,6 +41,24 @@
         const nom = `${CONTENEURS[format.sample] ?? format.sample} · ${format.channels} ch`;
         return format.note ? `${nom} — ${format.note}` : nom;
     }
+    // Ce que le lecteur fait du fichier avant la carte son (karbon-audio `PlaybackChain`).
+    const khz = (hz: number) => `${(hz / 1000).toLocaleString()} kHz`;
+    function format(spec: AudioSpec): string {
+        if (spec.format === "Dsd") return `DSD${Math.round(spec.sample_rate / 44_100)}`;
+        const bits = spec.format === "Float" ? "32 bit float" : `${spec.format.Int.bits} bit`;
+        return `${bits} · ${khz(spec.sample_rate)}`;
+    }
+    function etapes(chain: PlaybackChain): string[] {
+        const liste = [`${chain.codec ?? ""} ${format(chain.decoded)}`.trim()];
+        if (chain.dsd_to_pcm) liste.push($t("pipeline.chain_dsd_pcm", { rate: khz(chain.dsd_to_pcm) }));
+        if (chain.downmixed) liste.push($t("pipeline.chain_downmix"));
+        if (chain.expanded_to) liste.push($t("pipeline.chain_expanded", { n: chain.expanded_to }));
+        if (chain.resampled_from) liste.push($t("pipeline.chain_resampled", { rate: khz(chain.resampled_from) }));
+        if (chain.replay_gain_db !== null) liste.push($t("pipeline.chain_replay_gain", { db: `${chain.replay_gain_db > 0 ? "+" : ""}${chain.replay_gain_db.toFixed(1)}` }));
+        return liste;
+    }
+    const chain = $derived(status?.chain ?? null);
+    const chaine = $derived(chain ? etapes(chain).join(" → ") : "");
     const percent = $derived(status?.duration_seconds ? (status.position_seconds * 100) / status.duration_seconds : 0);
 
     // Les fiches des fichiers de la file, pour titres et pochettes
@@ -114,13 +134,29 @@
     {:else}
         <div class="p-4 flex flex-col gap-3">
             <div class="flex items-center gap-3">
-                <span class="lecteur-pochette w-14 h-14 shrink-0 rounded-lg overflow-hidden"><CoverImg path={current?.thumbnail_path} class="w-full h-full" /></span>
+                <span class="lecteur-pochette w-14 h-14 shrink-0 rounded-lg overflow-hidden">
+                    {#if radio}
+                        <span class="w-full h-full flex items-center justify-center bg-(--lc-survol) text-(--lc-mu)">
+                            {#if radio.logo}<img src="/api/radios/logo?url={encodeURIComponent(radio.logo)}" alt="" class="w-full h-full object-cover" />
+                            {:else}<Icon icon="material-symbols-light:radio-outline" width="28" />{/if}
+                        </span>
+                    {:else}
+                        <CoverImg path={current?.thumbnail_path} class="w-full h-full" />
+                    {/if}
+                </span>
                 <div class="min-w-0 flex-1">
-                    <p class="text-sm font-bold truncate">{current?.title ?? (status?.path ? name(status.path) : $t("msg.rien_en_lecture"))}</p>
-                    <p class="text-xs text-(--lc-acc) truncate">{current?.artist ?? ""}</p>
+                    {#if radio}
+                        <p class="text-sm font-bold truncate">{radio.station}</p>
+                        <p class="text-xs text-(--lc-acc) truncate">{radio.title ?? ""}</p>
+                    {:else}
+                        <p class="text-sm font-bold truncate">{current?.title ?? (status?.path ? name(status.path) : $t("msg.rien_en_lecture"))}</p>
+                        <p class="text-xs text-(--lc-acc) truncate">{current?.artist ?? ""}</p>
+                    {/if}
                     {#if hw}
                         <p class="mt-1 flex flex-wrap gap-1 font-mono text-[10px]">
-                            <span class="px-1.5 py-0.5 rounded-[5px] bg-(--lc-fmt-bg) text-(--lc-fmt-tx)" title={conteneur(hw)}>{hw.valid_bits} bit · {(hw.sample_rate / 1000).toLocaleString()} kHz</span>
+                            <span class="px-1.5 py-0.5 rounded-[5px] bg-(--lc-fmt-bg) text-(--lc-fmt-tx)" title={chaine ? `${chaine}\n${conteneur(hw)}` : conteneur(hw)}>{hw.valid_bits} bit · {(hw.sample_rate / 1000).toLocaleString()} kHz</span>
+                            {#if chain?.dsd_to_pcm}<span class="px-1.5 py-0.5 rounded-[5px] bg-sky-500/14 text-sky-700 dark:text-sky-300" title={chaine}>{$t("pipeline.badge_dsd_pcm")}</span>
+                            {:else if chain?.resampled_from}<span class="px-1.5 py-0.5 rounded-[5px] bg-sky-500/14 text-sky-700 dark:text-sky-300" title={chaine}>{$t("pipeline.badge_resampled")}</span>{/if}
                             {#if hw.dop}<span class="px-1.5 py-0.5 rounded-[5px] bg-violet-500/14 text-violet-700 dark:text-violet-300">DoP</span>{/if}
                             <span class="px-1.5 py-0.5 rounded-[5px] bg-(--lc-survol) text-(--lc-tx2)">{hw.exclusive ? $t("pipeline.badge_exclusive") : $t("pipeline.badge_shared")}</span>
                             {#if hw.bit_perfect}<span class="px-1.5 py-0.5 rounded-[5px] bg-emerald-500/14 text-emerald-700 dark:text-emerald-300">{$t("pipeline.badge_bit_perfect")}</span>{/if}
@@ -130,6 +166,7 @@
                 </div>
             </div>
 
+            {#if !radio}
             <div class="flex items-center gap-2 font-mono text-[10.5px] tabular-nums text-(--lc-mu)">
                 <span class="min-w-8 text-right">{minutesSeconds(status?.position_seconds)}</span>
                 <div class="group/progress flex-1 h-4 flex items-center cursor-pointer" role="slider" tabindex="-1" aria-label={$t("ui.position")}
@@ -140,6 +177,7 @@
                 </div>
                 <span class="min-w-8">{minutesSeconds(status?.duration_seconds)}</span>
             </div>
+            {/if}
 
             <div class="flex items-center justify-center gap-1.5">
                 <button type="button" aria-label={$t("player.stop")} title={$t("player.stop")} class={ib} onclick={() => command("/stop")}><Icon icon="material-symbols-light:stop-outline-rounded" width="22" /></button>
@@ -162,7 +200,7 @@
                 <button type="button" class="normal-case tracking-normal text-[11px] font-semibold hover:text-(--lc-tx) cursor-pointer" onclick={() => command("/queue", "DELETE")}>{$t("mini.clear_next")}</button>
             </div>
             <ul class="flex-1 overflow-y-auto scrollbar-app px-1.5 pb-2 text-[13px]">
-                {#each snapshot.queue.items as item (item.id)}
+                {#each snapshot.queue.items.filter((i) => !i.path.startsWith("rustmusic-radio:")) as item (item.id)}
                     {@const actif = item.id === snapshot.queue.current}
                     <li class="group flex items-center gap-2 px-2.5 py-1.5 rounded-[10px] {actif ? 'bg-(--lc-acc)/12 text-(--lc-acc) font-semibold' : 'hover:bg-(--lc-survol)'}">
                         <button type="button" class="flex-1 truncate text-left cursor-pointer" onclick={() => command(`/queue/${item.id}`)}>{name(item.path)}</button>

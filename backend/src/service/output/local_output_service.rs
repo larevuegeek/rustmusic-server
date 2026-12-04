@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use karbon_audio::dsp::EqualizerSettings;
 use karbon_audio::output::{OutputDevice, OutputOptions, list_output_devices};
-use karbon_audio::player::{AudioPlayer, PlayerOptions, ReplayGainSettings};
+use karbon_audio::player::{AudioPlayer, PlayerOptions, QualityProfile, ReplayGainSettings};
 use karbon_audio::resampler::ResamplerQuality;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -39,19 +39,28 @@ pub struct LocalOutputSettings {
 }
 
 impl Default for LocalOutputSettings {
+    /// Rééchantillonnage et tampons de départ adaptés à la machine (NAS modeste, machine
+    /// virtuelle : profil plus léger) ; ensuite, ce que l'administrateur a enregistré.
     fn default() -> Self {
+        let profile = PlayerOptions::for_profile(machine_profile());
         Self {
             device_id: None,
             exclusive: true,
-            buffer_ms: 0,
-            resampler_quality: ResamplerQuality::default(),
+            buffer_ms: profile.output.buffer_ms,
+            resampler_quality: profile.resampler_quality,
             replay_gain: ReplayGainSettings::default(),
             equalizer: None,
             volume: 1.0,
-            buffer_seconds: 10.0,
-            preload_mb: 512,
+            buffer_seconds: profile.buffer_seconds,
+            preload_mb: u32::try_from(profile.preload_bytes >> 20).unwrap_or(512),
         }
     }
+}
+
+/// Profil de la machine, détecté une fois (processeur, virtualisation sous Linux).
+fn machine_profile() -> QualityProfile {
+    static PROFILE: OnceLock<QualityProfile> = OnceLock::new();
+    *PROFILE.get_or_init(QualityProfile::detect)
 }
 
 impl LocalOutputSettings {
@@ -123,7 +132,12 @@ impl LocalOutputService {
             return Ok(player);
         }
         let options = Self::settings(pool).await.player_options();
-        let player = tokio::task::spawn_blocking(move || AudioPlayer::with_options(options))
+        // Les radios passent par le serveur : le lecteur lui demande leur flux.
+        let sources = super::local_radio::sources();
+        let player = tokio::task::spawn_blocking(move || match sources {
+            Some(sources) => AudioPlayer::with_sources(options, sources),
+            None => AudioPlayer::with_options(options),
+        })
             .await
             .map_err(|e| e.to_string())?
             .map_err(|e| format!("Sortie audio indisponible : {e}"))?;
@@ -136,3 +150,7 @@ impl LocalOutputService {
         player_slot().lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
+
+#[cfg(test)]
+#[path = "local_output_live_tests.rs"]
+mod live_tests;

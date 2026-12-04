@@ -64,3 +64,9 @@ pub struct AmpRequest {
 pub struct NetworkVolumeRequest {
     pub volume: u8,
 }
+
+/// Sortie dont on veut les capacités (`None` : celle par défaut du système).
+#[derive(Debug, Deserialize)]
+pub struct CapabilitiesQuery {
+    pub device: Option<String>,
+}

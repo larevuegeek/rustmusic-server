@@ -1,26 +1,33 @@
 //! La carte son du serveur, pilotée depuis l'interface (administrateurs : les
 //! enceintes du serveur sont partagées). GET /api/local/events donne l'état en
-//! direct (Server-Sent Events, deux fois par seconde).
+//! direct (Server-Sent Events, deux fois par seconde). Elle lit aussi les radios
+//! (POST /api/local/radio), dont le flux passe par le serveur.
 
 use std::convert::Infallible;
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use karbon::error::{AppError, AppResult};
 use karbon::http::AppState;
 use karbon::security::AuthGuard;
 use karbon_audio::dsp::{EqPreset, EqualizerSettings, parse_equalizer_apo};
+use karbon_audio::output::device_capabilities;
 use karbon_audio::player::{AudioPlayer, QueueItemId};
 use serde_json::{Value, json};
 use tokio_stream::wrappers::ReceiverStream;
 
 use crate::controller::auth::user_id;
 use crate::repository::library::library_access_repository::LibraryAccessRepository;
-use crate::request::output::output::{ApoImportRequest, LocalEnqueueRequest, LocalPlayRequest, SeekRequest, VolumeRequest};
+use crate::request::output::output::{ApoImportRequest, CapabilitiesQuery, LocalEnqueueRequest, LocalPlayRequest, SeekRequest, VolumeRequest};
+use crate::request::online::online::RadioPlayRequest;
+use crate::security::guard::{ActiveProfil, ensure_radio};
+use crate::service::output::local_radio::{self, LocalRadio};
 use crate::service::output::{LocalOutputService, LocalOutputSettings};
+use crate::service::radio::radio_service;
+use crate::utils::http::public_url::is_public_url;
 use crate::utils::http::http_response::HttpResponse;
 use crate::utils::http::command_reply::Reply;
 
@@ -31,8 +38,12 @@ fn failed(e: impl std::fmt::Display) -> AppError {
 /// L'état du lecteur et sa file, tels que l'interface les affiche.
 fn snapshot(player: Option<&AudioPlayer>) -> Value {
     match player {
-        Some(player) => json!({ "status": player.status(), "queue": player.queue() }),
-        None => json!({ "status": null, "queue": null }),
+        Some(player) => {
+            let status = player.status();
+            let radio = local_radio::station_heard(&status);
+            json!({ "status": status, "queue": player.queue(), "radio": radio })
+        }
+        None => json!({ "status": null, "queue": null, "radio": null }),
     }
 }
 
@@ -63,6 +74,17 @@ impl LocalPlayerController {
     async fn devices(_auth: AuthGuard) -> Reply {
         let devices = tokio::task::spawn_blocking(LocalOutputService::devices).await.map_err(failed)?.map_err(failed)?;
         Ok(Json(HttpResponse::ok(json!(devices))))
+    }
+
+    /// Ce que la sortie accepte sans conversion (fréquences, résolutions, DoP, mélangeur),
+    /// sondé sans rien jouer. Une sortie déjà prise en exclusif peut ne rien annoncer.
+    #[karbon::get("/capabilities")]
+    async fn capabilities(_auth: AuthGuard, Query(query): Query<CapabilitiesQuery>) -> Reply {
+        let capabilities = tokio::task::spawn_blocking(move || device_capabilities(query.device.as_deref()))
+            .await
+            .map_err(failed)?
+            .map_err(failed)?;
+        Ok(Json(HttpResponse::ok(json!(capabilities))))
     }
 
     #[karbon::get("/settings")]
@@ -118,6 +140,31 @@ impl LocalPlayerController {
         let files = paths(&state, &auth, &payload.track_ids).await?;
         let player = LocalOutputService::player(state.db.pool()).await.map_err(failed)?;
         player.play_all(files, payload.start).map_err(failed)?;
+        reply(Some(&player))
+    }
+
+    /// Une station sur la carte son : notée dans l'historique du profil comme dans le
+    /// navigateur, son flux demandé par le serveur (adresses publiques seulement).
+    #[karbon::post("/radio")]
+    async fn radio(State(state): State<AppState>, _auth: AuthGuard, profil: ActiveProfil, Json(payload): Json<RadioPlayRequest>) -> Reply {
+        if let Some(id) = payload.radio_id {
+            ensure_radio(&state, &profil, id).await?;
+        }
+        let station = payload.station;
+        if !is_public_url(&station.stream_url).await {
+            return Err(AppError::NotFound("Flux de la station injoignable.".into()).into());
+        }
+        let pool = state.db.pool();
+        radio_service::radio_play(pool, profil.id, station.clone(), payload.radio_id).await.map_err(failed)?;
+        local_radio::set_station(Some(LocalRadio {
+            station: station.name,
+            stream_url: station.stream_url.clone(),
+            logo: station.favicon,
+            title: None,
+            profile_id: profil.id,
+        }));
+        let player = LocalOutputService::player(pool).await.map_err(failed)?;
+        player.play(local_radio::radio_path(&station.stream_url)).map_err(failed)?;
         reply(Some(&player))
     }
 

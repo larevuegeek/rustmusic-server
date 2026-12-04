@@ -1,7 +1,4 @@
-pub mod alac;
-pub mod crypto;
+// Recherche des appareils AirPlay (Bonjour) ; le son part par la sortie AirPlay de
+// karbon-audio (service::output::airplay_output).
 pub mod device;
 pub mod mdns;
-pub mod rtsp;
-pub mod sender;
-pub mod track_state;

@@ -1,6 +1,9 @@
 // Lancer un épisode de podcast ou une radio dans le lecteur (mode « média »).
 
 import { sendJson } from "$lib/api/json";
+import { toastFailure } from "$lib/api/notify";
+import { outputStore } from "$lib/stores/audio/output.store";
+import { serverPanel } from "$lib/stores/ui/panels.store";
 import { player } from "$lib/stores/player/player.store";
 import { activeProfil } from "$lib/stores/profil/profil.store";
 import { get } from "svelte/store";
@@ -56,8 +59,26 @@ function forBrowser(station: RadioStation): RadioStation {
 /** Une station : notée côté serveur, puis lue par son relais. */
 export async function playRadio(chosen: RadioStation, radioId: number | null = null, logoPath: string | null = null) {
     const station = forBrowser(chosen);
+    // Sortie « carte son du serveur » : le serveur lit lui-même le flux.
+    if (get(outputStore).target === "local") {
+        const outcome = await sendJson("/api/local/radio", "POST", { station, radio_id: radioId });
+        if (!toastFailure(outcome)) return false;
+        if (get(player).playing) player.toggle();
+        serverPanel.set("local");
+        return true;
+    }
     const { result, error } = await sendJson("/api/radios/play", "POST", { station, radio_id: radioId });
     if (error || !result?.valid) return false;
+    // Sortie « appareil du réseau » : le lecteur UPnP lit le flux, ou le serveur l'envoie en AirPlay.
+    if (get(outputStore).target === "network") {
+        const outcome = await sendJson("/api/network/radio", "POST", {
+            stream_url: station.stream_url, name: station.name, codec: station.codec ?? null, favicon: station.favicon ?? null,
+        });
+        if (!toastFailure(outcome)) return false;
+        if (get(player).playing) player.toggle();
+        serverPanel.set("network");
+        return true;
+    }
     const quality = [station.codec, station.bitrate ? `${station.bitrate} kb/s` : null].filter(Boolean).join(" · ");
     player.playMedia({
         kind: "radio",

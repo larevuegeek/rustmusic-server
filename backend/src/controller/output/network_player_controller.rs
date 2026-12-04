@@ -16,6 +16,7 @@ use crate::core::amp_remote::model::Command;
 use crate::repository::library::library_access_repository::LibraryAccessRepository;
 use crate::repository::settings::settings_repository::SettingsRepository;
 use crate::request::output::output::{LocalEnqueueRequest, LocalPlayRequest, NetworkRadioRequest, SeekRequest, NetworkSettingsRequest, DeviceRequest, AmpRequest, NetworkVolumeRequest};
+use crate::security::guard::ActiveProfil;
 use crate::service::radio::radio_service;
 use crate::utils::http::public_url::is_public_url;
 use crate::service::output::NetworkOutputService;
@@ -95,15 +96,16 @@ impl NetworkPlayerController {
         status().await
     }
 
-    /// Une radio jouée par le lecteur réseau lui-même (UPnP, Sonos).
+    /// Une radio sur l'appareil réseau : lue par le lecteur UPnP (Sonos) lui-même, ou par
+    /// le serveur qui l'envoie à l'appareil AirPlay.
     #[karbon::post("/radio")]
-    async fn radio(_auth: AuthGuard, Json(payload): Json<NetworkRadioRequest>) -> Reply {
+    async fn radio(_auth: AuthGuard, profil: ActiveProfil, Json(payload): Json<NetworkRadioRequest>) -> Reply {
         radio_service::ensure_enabled().map_err(|_| CommandError::not_found("radios_disabled", "Les radios sont désactivées."))?;
         if !is_public_url(&payload.stream_url).await {
             return Err(CommandError::invalid("stream_url_invalid", "Flux de la station invalide.").into());
         }
         let logo = payload.favicon.as_deref().filter(|url| url.starts_with("https://") || url.starts_with("http://"));
-        NetworkOutputService::play_radio(&payload.stream_url, payload.name.trim(), payload.codec.as_deref(), logo)
+        NetworkOutputService::play_radio(&payload.stream_url, payload.name.trim(), payload.codec.as_deref(), logo, profil.id)
             .await
             .map_err(failed)?;
         status().await

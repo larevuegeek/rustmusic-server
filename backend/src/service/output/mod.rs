@@ -1,6 +1,7 @@
-mod airplay_render;
+mod airplay_output;
 pub mod amp_remote;
 mod local_output_service;
+pub mod local_radio;
 mod network_output_service;
 pub mod network_player;
 

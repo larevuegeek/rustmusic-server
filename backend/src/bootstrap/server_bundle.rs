@@ -64,6 +64,8 @@ impl Bundle for ServerBundle {
             //flux de podcasts ; les écoutes en attente partent en tâche de fond
             crate::service::podcast::podcast_service::init(state.db.pool()).await;
             crate::service::radio::radio_service::init(state.db.pool()).await;
+            //Radios lues par le serveur lui-même (carte son, AirPlay)
+            crate::service::output::local_radio::init(state.db.pool());
             let pool = state.db.pool().clone();
             tokio::spawn(async move { crate::service::scrobble::scrobble_accounts::init(&pool).await });
 

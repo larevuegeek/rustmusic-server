@@ -7,7 +7,7 @@
     import { t } from "$lib/i18n/i18n";
     import { sendJson } from "$lib/api/json";
     import { toasts } from "$lib/stores/ui/popin/toast/toast.store";
-    import type { EqualizerSettings, LocalOutputSettings } from "$lib/types/response/output";
+    import type { DeviceCapabilities, EqualizerSettings, LocalOutputSettings, ReplayGainMode } from "$lib/types/response/output";
     import OptionGroup from "$lib/components/ui/input/OptionGroup.svelte";
     import OptionItem from "$lib/components/ui/input/OptionItem.svelte";
     import OptionBlock from "$lib/components/ui/input/OptionBlock.svelte";
@@ -53,6 +53,22 @@
         }
     }
 
+    // ─── Capacités de la sortie choisie : sondées sans rien jouer, à chaque changement de sortie ───
+    const sortie = $derived(settings?.device_id ?? null);
+    let capacites = $state<DeviceCapabilities | null | undefined>(undefined);
+    $effect(() => {
+        const device = sortie;
+        let annule = false;
+        capacites = undefined;
+        const query = device === null ? "" : `?device=${encodeURIComponent(device)}`;
+        void sendJson<DeviceCapabilities>(`/api/local/capabilities${query}`, "GET").then(({ result }) => {
+            if (!annule) capacites = result?.data ?? null;
+        });
+        return () => (annule = true);
+    });
+    const khz = (hz: number) => (hz / 1000).toLocaleString();
+    const capacitesVides = $derived(!capacites || (!capacites.exclusive_rates.length && !capacites.mix_rate));
+
     function choisirPreset(name: string | null) {
         preset = name;
         void save({ equalizer: name === null ? null : structuredClone(data.presets.find((p) => p.name === name)?.settings ?? null) });
@@ -93,6 +109,7 @@
         { value: "Off", label: $t("settings.replay_gain_off"), icon: "material-symbols:do-not-disturb-on-outline-rounded" },
         { value: "Track", label: $t("settings.replay_gain_track"), icon: "material-symbols:music-note-rounded" },
         { value: "Album", label: $t("settings.replay_gain_album"), icon: "material-symbols:album-outline-rounded" },
+        { value: "Smart", label: $t("settings.replay_gain_smart"), icon: "material-symbols:auto-awesome-outline-rounded" },
     ]);
     const rgMode = $derived((settings?.replay_gain.mode ?? "Off").toLowerCase());
 </script>
@@ -128,6 +145,33 @@
                 <RadioCheck checked={choisi} />
             </OptionItem>
         {/each}
+        <OptionBlock keywords="capacités fréquences résolution DoP DSD mixeur {$t('settings.output_caps_title')}" class="flex flex-col gap-2 px-5 py-4 text-[13px]">
+            <p class="text-[15px] font-semibold text-(--rg-tx)">{$t("settings.output_caps_title")}</p>
+            {#if capacites === undefined}
+                <p class="text-(--rg-mu)">{$t("settings.output_caps_loading")}</p>
+            {:else if capacitesVides || !capacites}
+                <p class="text-(--rg-mu)">{$t("settings.output_caps_none")}</p>
+            {:else}
+                <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+                    {#if capacites.exclusive_rates.length}
+                        <dt class="text-(--rg-mu)">{$t("settings.output_caps_exclusive")}</dt>
+                        <dd class="font-mono text-xs text-(--rg-tx)">
+                            {capacites.exclusive_rates.map(khz).join(" · ")} kHz — {capacites.exclusive_bits.join(" · ")} bit{capacites.exclusive_float ? ` · ${$t("settings.output_caps_float")}` : ""}
+                        </dd>
+                    {/if}
+                    {#if capacites.dop_rates.length}
+                        <dt class="text-(--rg-mu)">{$t("settings.output_caps_dop")}</dt>
+                        <dd class="font-mono text-xs text-(--rg-tx)">{capacites.dop_rates.map((r) => `DSD${Math.round(r / 44_100)}`).join(" · ")}</dd>
+                    {/if}
+                    {#if capacites.mix_rate}
+                        <dt class="text-(--rg-mu)">{$t("settings.output_caps_mix")}</dt>
+                        <dd class="font-mono text-xs text-(--rg-tx)">
+                            {khz(capacites.mix_rate)} kHz{capacites.mix_bits ? ` · ${capacites.mix_bits} bit` : ""}{capacites.mix_channels ? ` · ${capacites.mix_channels} ch` : ""}
+                        </dd>
+                    {/if}
+                </dl>
+            {/if}
+        </OptionBlock>
     </OptionGroup>
 
     <!-- ─── Mode de sortie ─── -->
@@ -183,7 +227,7 @@
         <OptionBlock keywords="{$t('settings.replay_gain')} {modesReplayGain.map((m) => m.label).join(' ')} volume">
             <div class="px-4 pt-4">
                 <SegmentedPanel value={settings.replay_gain.mode} options={modesReplayGain} label={$t("settings.replay_gain")} disabled={saving}
-                                onchange={(v) => settings && save({ replay_gain: { ...settings.replay_gain, mode: v as "Off" | "Track" | "Album" } })} />
+                                onchange={(v) => settings && save({ replay_gain: { ...settings.replay_gain, mode: v as ReplayGainMode } })} />
             </div>
             {@render note(
                 $t(`settings.replay_gain_${rgMode}_summary`).replace("{profile}", ""),

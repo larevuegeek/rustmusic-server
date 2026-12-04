@@ -54,10 +54,12 @@
     onplay();
   }
 
-  // Lecteur réseau choisi (UPnP, Sonos) : il peut jouer la station lui-même.
-  const lecteurReseau = $derived($outputStore.target === "network" && $outputStore.selected?.kind === "upnp" ? $outputStore.selected : null);
+  // Appareil réseau choisi : le lecteur UPnP (Sonos) lit la station, le serveur l'envoie en AirPlay.
+  const lecteurReseau = $derived($outputStore.target === "network" ? $outputStore.selected : null);
   async function playOnDevice() {
     onclose();
+    // Notée comme écoutée d'abord : historique, et titres annoncés retenus (AirPlay).
+    await sendJson("/api/radios/play", "POST", { station, radio_id: favorite?.id ?? null });
     const { error } = await sendJson("/api/network/radio", "POST", {
       stream_url: station.stream_url, name: station.name, codec: station.codec ?? null, favicon: station.favicon ?? null,
     });
