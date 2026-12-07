@@ -13,6 +13,8 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+# La version affichée par l'interface est lue dans backend/Cargo.toml.
+COPY backend/Cargo.toml ../backend/Cargo.toml
 RUN npm run build
 
 # ─── Serveur (l'interface est embarquée dans le binaire) ───

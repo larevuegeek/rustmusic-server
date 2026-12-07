@@ -1,13 +1,13 @@
 import { writable } from "svelte/store";
 
-import { APP_VERSION, slidesFor } from "$lib/config/whatsNew";
+import { WHATS_NEW_VERSION, slidesFor } from "$lib/config/whatsNew";
 import { readLocal, writeLocal } from "$lib/utils/storage";
 
 // Nouveautés de la version (repris de la 0.4), retenues par navigateur.
-// Valeur = version concernée : une nouvelle version remet tout à zéro.
+// Valeur = version concernée : une version qui apporte ses diapos remet tout à zéro.
 const VIEWED_KEY = "rm-whatsnew-viewed";
 const HIDDEN_KEY = "rm-whatsnew-hidden";
-const version = APP_VERSION;
+const version = WHATS_NEW_VERSION;
 
 type WhatsNewState = {
     /** Diapos de cette version déjà ouvertes : plus de pastille sur le mégaphone. */

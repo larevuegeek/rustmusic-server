@@ -25,6 +25,8 @@ export default defineConfig({
 	},
 
 	server: {
+		// La version de l'interface est lue dans le Cargo.toml du serveur (config/whatsNew.ts).
+		fs: { allow: ['.', '../backend/Cargo.toml'] },
 		proxy: {
 			// En dev, les appels /api/* partent vers le backend (Karbon).
 			// changeOrigin: false garde le Host du navigateur (localhost:5173) :

@@ -11,8 +11,10 @@ import { settingsStore } from "$lib/stores/settings/settings.store";
 import { sidebarOrganize } from "$lib/stores/ui/panels.store";
 import type { Library } from "$lib/types/response/library";
 
-/** Version de l'interface web, celle du serveur (backend/Cargo.toml) : à monter à chaque version publiée. */
-export const APP_VERSION = "0.5.0";
+import cargoToml from "../../../../backend/Cargo.toml?raw";
+
+/** Version de l'interface web, celle du serveur : lue dans backend/Cargo.toml au build. */
+export const APP_VERSION = /^version\s*=\s*"([^"]+)"/m.exec(cargoToml)?.[1] ?? "0.0.0";
 
 export type WhatsNewSlide = {
     id: string;
@@ -136,6 +138,23 @@ const RELEASES: Record<string, WhatsNewSlide[]> = {
 
 /** Les grandes nouveautés de la première version publique, rappelées après celles de chaque version. */
 const RECALLED = "0.5.0";
+
+const versionParts = (v: string) => v.split(".").map((n) => parseInt(n, 10) || 0);
+const compareVersions = (a: string, b: string) => {
+    const [x, y] = [versionParts(a), versionParts(b)];
+    for (let i = 0; i < Math.max(x.length, y.length); i++) {
+        const d = (x[i] ?? 0) - (y[i] ?? 0);
+        if (d) return d;
+    }
+    return 0;
+};
+
+/** Version dont on présente les nouveautés : la plus récente qui a des diapos, jusqu'à celle du serveur. */
+export const WHATS_NEW_VERSION =
+    Object.keys(RELEASES)
+        .filter((v) => compareVersions(v, APP_VERSION) <= 0)
+        .sort(compareVersions)
+        .at(-1) ?? RECALLED;
 
 export const slidesFor = (version: string): WhatsNewSlide[] => {
     const own = RELEASES[version] ?? [];

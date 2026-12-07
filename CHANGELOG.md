@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The settings footer, About and the installation screen showed version 0.5.0 until a check
+  for updates: the web interface now takes its version from the server's at build time.
+
 ## [0.5.5] - 2026-12-07
 
 ### Added
