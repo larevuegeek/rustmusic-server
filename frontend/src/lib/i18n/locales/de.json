@@ -25,6 +25,14 @@
     "rename_title": "Bibliothek umbenennen"
   },
   "home": {
+    "customize": "Anpassen",
+    "customize_done": "Fertig",
+    "customize_hint": "Blöcke der Startseite ausblenden, einblenden oder verschieben",
+    "widget_hidden": "Ausgeblendet",
+    "widget_up": "Nach oben",
+    "widget_down": "Nach unten",
+    "widget_hide": "Ausblenden",
+    "widget_show": "Einblenden",
     "forgotten_help": "Titel, die Sie lange nicht gehört haben",
     "resume_album_named": "Album fortsetzen: {name}",
     "subtitle_empty": "Ihre Bibliothek ist leer: Fügen Sie Musik hinzu, um loszulegen.",
@@ -124,7 +132,8 @@
     "path_copied": "Pfad kopiert",
     "close_track": "Titel schließen",
     "size_mb": "{n} MB",
-    "year_albums": "Alben aus {y}"
+    "year_albums": "Alben aus {y}",
+    "genre_albums": "Alben des Genres {g}"
   },
   "sleep": {
     "title": "Sleep-Timer",
@@ -183,7 +192,8 @@
     "no_album_genre": "Kein Album in diesem Genre.",
     "year_none": "Kein Album aus {y}",
     "years": "Jahre",
-    "mixes": "Mixe"
+    "mixes": "Mixe",
+    "quality": "Qualität"
   },
   "playlist_page": {
     "collection": "Sammlung",
@@ -284,6 +294,12 @@
     "name_placeholder": "Namen eingeben…"
   },
   "settings": {
+    "buttons_group": "Angezeigte Schaltflächen",
+    "buttons_group_hint": "Blenden Sie Schaltflächen aus, die Sie nicht nutzen",
+    "buttons_topbar": "Obere Leiste",
+    "buttons_collapsed": "Eingeklappte Seitenleiste",
+    "buttons_player": "Player",
+    "button_history": "Zurück / Vor",
     "title": "Einstellungen",
     "general": "Allgemein",
     "language": "Sprache der Oberfläche",
@@ -1156,7 +1172,7 @@
     "play": "Abspielen",
     "pin": "An Seitenleiste anheften",
     "unpin": "Von Seitenleiste lösen",
-    "pinned": "An die Seitenleiste angeheftet",
+    "pinned": "Angeheftet",
     "unpinned": "Von der Seitenleiste gelöst",
     "pin_playing_album": "Laufendes Album anheften",
     "pin_playing_artist": "Laufenden Künstler anheften",
@@ -1176,14 +1192,21 @@
     "footer_expand": "Ausklappen",
     "pins_empty_title": "Favoriten anheften",
     "pins_empty_desc": "Rechtsklick auf ein Album oder einen Künstler → Anheften. Sie warten hier auf Sie.",
-    "pinned": "Angeheftet",
     "organize_hint": "Bereiche und Playlists am Griff ziehen.",
     "organize_done": "Fertig",
     "organize_no_playlist": "Keine angeheftete Playlist.",
     "move": "Verschieben",
     "move_up": "Nach oben",
     "move_down": "Nach unten",
-    "organize_menu": "Seitenleiste anordnen"
+    "organize_menu": "Seitenleiste anordnen",
+    "edit_tiles": "Kacheln bearbeiten",
+    "edit_tiles_hint": "Kachel ziehen, um sie zu verschieben, „−“ zum Ausblenden.",
+    "edit_tiles_home": "Die Startseite bleibt vorne.",
+    "edit_tile_move": "{name}: Pfeiltasten zum Verschieben, Entf zum Ausblenden",
+    "edit_tile_hide": "{name} ausblenden",
+    "edit_tile_show": "{name} einblenden",
+    "edit_tiles_hidden": "Ausgeblendet",
+    "edit_tiles_done": "Fertig"
   },
   "library_importing": {
     "kicker": "Import läuft",
@@ -1296,7 +1319,11 @@
     "mixes_one": "Mix",
     "mixes_n": "Mixe",
     "own_mixes_one": "eigener Mix",
-    "own_mixes_n": "eigene Mixe"
+    "own_mixes_n": "eigene Mixe",
+    "levels_one": "Stufe",
+    "levels_n": "Stufen",
+    "no_quality_one": "Album ohne Angabe",
+    "no_quality_n": "Alben ohne Angabe"
   },
   "albums_view": {
     "play_named": "Abspielen {name}",
@@ -1325,7 +1352,8 @@
     "no_match": "Kein Album passt.",
     "clear_filters": "Filter zurücksetzen",
     "unknown_artist": "Unbekannter Künstler",
-    "untagged": "Ohne Genre"
+    "untagged": "Ohne Genre",
+    "quality_clear": "Qualitätsfilter entfernen"
   },
   "tracks_view": {
     "search": "Titel, Künstler, Album…",
@@ -1411,7 +1439,8 @@
   },
   "composers_view": {
     "mode_label": "Anzeigen",
-    "mode_artists": "Künstler",
+    "mode_artists": "Alle Künstler",
+    "mode_album_artists": "Albumkünstler",
     "mode_composers": "Komponisten",
     "filter": "{n} Komponisten filtern …",
     "kicker": "Komponist",
@@ -1805,15 +1834,35 @@
     "track_queued": "Der Titel wurde zur Warteschlange hinzugefügt"
   },
   "lyrics": {
+    "autosave": "Liedtexte automatisch speichern",
+    "autosave_desc": "Auf LRCLIB gefundene Liedtexte werden neben die Audiodatei geschrieben, wenn sie keine hat. Eine vorhandene Datei wird nie ersetzt.",
     "close": "Songtext schließen",
     "empty": "Kein Songtext verfügbar",
     "empty_desc": "Für diesen Titel wurde kein Songtext gefunden.",
+    "format_both": ".lrc und .lyricsfile.yaml",
+    "format_lrc": ".lrc (Zeile für Zeile)",
+    "format_lyricsfile": ".lyricsfile.yaml (Wort für Wort, sonst .lrc)",
     "no_track": "Keine Wiedergabe",
     "offline": "Keine Verbindung",
+    "save": "Liedtext speichern",
+    "save_failed": "Liedtext nicht gespeichert",
+    "save_format": "Speicherformat",
+    "save_format_desc": ".lrc liest jeder Player; die Lyricsfile behält die Wort-für-Wort-Synchronisierung.",
+    "save_hint": "Liedtext neben der Audiodatei speichern",
+    "saved": "Liedtext gespeichert",
+    "saved_already": "Bereits gespeichert",
+    "saved_already_desc": "Neben diesem Titel liegt schon eine Liedtextdatei: Sie wurde nicht ersetzt.",
     "search_again": "Erneut suchen",
     "searching": "Songtext wird gesucht",
     "searching_desc": "Das kann einen Moment dauern…",
-    "synced": "Synchronisiert"
+    "settings_group": "Liedtexte",
+    "settings_group_hint": "Online auf LRCLIB gefundene Liedtexte",
+    "show_lines": "Zeile für Zeile anzeigen",
+    "show_words": "Wort für Wort anzeigen",
+    "synced": "Synchronisiert",
+    "word_sync": "Liedtext Wort für Wort",
+    "word_sync_desc": "Wenn der Liedtext es erlaubt, leuchtet das gesungene Wort in der Akzentfarbe auf.",
+    "word_synced": "Wort für Wort"
   },
   "queue_panel": {
     "clear": "Warteschlange leeren",
@@ -2558,5 +2607,30 @@
     "password_note": "Das Passwort wird nicht gespeichert: RustMusic behält nur einen Fingerabdruck, mit dem es sich anmelden kann, ohne das Passwort wiederherstellen zu können.",
     "connect": "Verbinden",
     "name": "Servername"
+  },
+  "quality_view": {
+    "tier_dsd": "DSD",
+    "tier_hires": "Hi-Res",
+    "tier_cd": "CD-Qualität",
+    "tier_high": "Hohe Qualität",
+    "tier_standard": "Standard",
+    "tier_unknown": "Unbekannt",
+    "rule_dsd": "DSF- und DFF-Dateien",
+    "rule_hires": "Verlustfrei, über 16 Bit oder über 48 kHz",
+    "rule_cd": "Verlustfrei, 16 Bit",
+    "rule_high": "Verlustbehaftet, ab 224 kbit/s",
+    "rule_standard": "Verlustbehaftet, unter 224 kbit/s",
+    "rule_unknown": "Format oder Bitrate unbekannt",
+    "kicker_tier": "Stufe",
+    "kicker_rate": "Abtastrate",
+    "kicker_resolution": "Auflösung",
+    "kicker_format": "Format",
+    "mixed_one": "1 gemischtes Album",
+    "mixed_n": "{n} gemischte Alben",
+    "mix": "Mix {name}",
+    "no_format": "Kein Format",
+    "jump": "Eine Stufe anzeigen",
+    "empty": "Keine Alben zum Einordnen",
+    "empty_desc": "Fügen Sie Musik hinzu: Jedes Album wird nach der Qualität seiner Dateien eingeordnet."
   }
 }

@@ -7,6 +7,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-07
+
+### Added
+
+- "Quality" tab (hidden by default, after "Years"), as in RustMusic: albums sorted by level
+  (DSD, Hi-Res, CD, High quality, Standard) with the same rules as the client (an album
+  takes the level of its weakest track, "mixed" when its tracks differ), then grouped by
+  resolution (24/96, 16/44.1…), lossless format or lossy bitrate. Grid or list view, level
+  chips, a 100-track mix per level or group on hover, and a click opens Albums filtered on
+  that level (removable filter). New endpoint `POST /api/libraries/{id}/mix/albums`.
+- Edit mode for the sidebar tiles ("Edit tiles" in the "…" menus), like a phone home
+  screen: the tiles wobble, move by dragging (mouse or finger), hide with "−" and come back
+  from the tray with "+". With the keyboard, the arrow keys move a tile and Delete hides
+  it. The chosen order is also used by the tab row at the top. Home stays first.
+- Lyrics from LRCLIB can be saved next to the audio file (#60): a "Save lyrics" button in
+  the lyrics panel, and an automatic save option (off by default) in Settings > General.
+  The format is a choice: `.lrc` (line by line, read by every player), `.lyricsfile.yaml`
+  (word by word, `.lrc` when LRCLIB has no word timings) or both. An existing file is never
+  replaced.
+- Word-by-word lyrics (Lyricsfile, the LRCLIB format): the word being sung lights up in the
+  accent colour with a slight bounce, with a button to switch back to line by line. Read
+  from LRCLIB and from a `Title.lyricsfile.yaml` next to the track (written by LRCGET, for
+  instance), which also moves with the track like the `.lrc`.
+- Customizable home page, as in RustMusic 0.5.1: a "Customize" button lets each profile
+  hide, show again or move every block (resume, for you, your mixes, decades, playlists,
+  genres, recently added, recently played). Blocks added later take their default place
+  in a customized order.
+- Player: the genre follows the year ("2012 · Rock") and opens its page, like the year (#61).
+- Play button on hover on playlist cards (home and Playlists page) and on "Recently added"
+  albums, like the other cards (#61).
+- Appearance › Shown buttons: hide the buttons you don't use, zone by zone (home: Customize,
+  Add music; top bar: collapse the sidebar, Back / Forward, mini player; collapsed sidebar:
+  switch library, synced folders; player: Like, Queue, Lyrics, Add to playlist) (#61).
+- Player: an "Add to playlist" button, without going through the track menu (#61).
+- Artists: an "Album artists" view next to "All artists" and "Composers", a shorter list of
+  the artists who carry an album; the last choice is kept (#61).
+
+### Changed
+
+- Profile avatars are round on the profile screens too, like everywhere else: a round photo
+  no longer leaves corners (#61).
+- During an import or a rescan, the track count of the library in the sidebar and the
+  home page figures go up every few seconds instead of waiting for the end.
+
+### Fixed
+
+- Error messages in every language (#63): two server error codes had no translation and
+  showed in French, and a test now fails as soon as a code sent by the server lacks a
+  translation in one of the languages. A refusal without a code shows a translated title
+  followed by the server's detail, instead of French text alone. A failure on the server
+  says that the operation failed, instead of "the server is not responding".
+- A section unchecked in the library tabs no longer shows up in the tabs while you visit it
+  (a click on the year in the player opened Years and added its tab) (#61).
+- Collapsed sidebar: the dot on the rescan button only lights up during a scan (#61).
+
 ## [0.5.4] - 2026-12-04
 
 ### Added
@@ -215,7 +270,8 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.4...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.5...HEAD
+[0.5.5]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.1...v0.5.2

@@ -18,6 +18,7 @@
     import { couleurMorceau } from "$lib/stores/player/trackColor.store";
     import { enterMicroPlayer, exitMiniPlayer, microPlayerActive, reportCollapsedHeight, setMiniExpanded } from "$lib/stores/ui/miniPlayer.store";
     import type { Lyrics } from "$lib/types/response/tags";
+    import { autosaveLyrics } from "$lib/api/lyrics";
     import { CHAINE, dsdLabel, isDsd, minutesSeconds, pipelineMode } from "$lib/utils/audioChain";
     import { activeLine, LYRICS_SOURCES, parseLrc } from "$lib/utils/lrc";
     import { motion } from "$lib/utils/motion";
@@ -112,6 +113,7 @@
         if (parolesDe !== path) return;
         lyrics = result?.data ?? null;
         etat = lyrics && (lyrics.synced || lyrics.plain) ? "ready" : "empty";
+        void autosaveLyrics(path, lyrics?.source);
     }
 
     $effect(() => {

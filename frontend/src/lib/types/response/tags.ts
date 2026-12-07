@@ -80,12 +80,19 @@ export type JournalEntry = {
     undone_at: string | null;
 };
 
+export type LyricsWord = { text: string; start_ms: number; end_ms: number | null };
+
+/** Ligne d'un Lyricsfile ; `words` absent quand elle n'est synchronisée qu'à la ligne. */
+export type LyricsWordLine = { text: string; start_ms: number; end_ms: number | null; words?: LyricsWord[] };
+
 export type Lyrics = {
     track_id: string;
     plain: string | null;
     synced: string | null;
     source: string;
     fetched_at: number;
+    /** Paroles mot à mot (Lyricsfile), quand il y en a. */
+    word_lines?: LyricsWordLine[];
 };
 
 export type MetadataSource = "deezer" | "musicbrainz";

@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { errorText, t } from "$lib/i18n/i18n";
+import { errorText, lang, t } from "$lib/i18n/i18n";
 // Appels JSON de l'API, enveloppe { valid, data, errors } comprise.
 //
 // Renvoie soit la réponse du serveur (`result`, valide ou non : les erreurs
@@ -8,7 +8,7 @@ import { errorText, t } from "$lib/i18n/i18n";
 //
 // Les erreurs codées du serveur (`code` d'un refus, `codes` d'un formulaire)
 // s'affichent dans la langue choisie ; un code inconnu laisse le message
-// français du serveur.
+// français du serveur, précédé d'un intitulé traduit hors du français.
 
 import { apiFetch } from "$lib/api/http";
 import type { HttpResponse } from "$lib/types/common/http-response";
@@ -18,25 +18,32 @@ export type JsonOutcome<T> =
     | { result: null; error: string };
 
 // Statuts dont le corps Karbon `{ error, message }` porte un message à montrer.
-// Un 500 garde un message générique : le texte local, plus parlant, le remplace.
+// Un 500 garde un message générique : le détail technique reste dans le journal du serveur.
 const EXPLAINED_STATUSES = [400, 404, 409, 503];
 
-/** Le message d'un corps d'erreur JSON (traduit d'après son `code`), `null` s'il manque ou n'est pas lisible. */
-async function serverMessage(res: Response): Promise<string | null> {
+type ErrorBody = { code?: unknown; message?: unknown };
+
+/** Le corps JSON d'une erreur, `null` s'il est vide ou n'est pas du JSON. */
+async function errorBody(res: Response): Promise<ErrorBody | null> {
     try {
         const body: unknown = await res.json();
-        if (body !== null && typeof body === "object") {
-            const translated = "code" in body ? errorText((body as { code: unknown }).code) : null;
-            if (translated) return translated;
-            if ("message" in body) {
-                const message = (body as { message: unknown }).message;
-                if (typeof message === "string" && message.trim() !== "") return message;
-            }
-        }
+        return body !== null && typeof body === "object" ? (body as ErrorBody) : null;
     } catch {
-        // corps vide ou non JSON
+        return null;
     }
-    return null;
+}
+
+/**
+ * Le message d'un refus : traduit d'après son `code` ; sans code connu, le message
+ * français du serveur, tel quel en français, et précédé d'un intitulé traduit dans
+ * les autres langues (le détail aide à signaler le problème). `null` s'il n'y a rien à lire.
+ */
+function refusalMessage(status: number, body: ErrorBody | null): string | null {
+    const translated = errorText(body?.code);
+    if (translated) return translated;
+    const message = typeof body?.message === "string" ? body.message.trim() : "";
+    if (!message) return null;
+    return get(lang) === "fr" ? message : `${errorText(`generic_${status}`)} (${message})`;
 }
 
 /** Les erreurs de champs dont le code est connu, remplacées par leur traduction. */
@@ -77,8 +84,11 @@ export async function sendJson<T>(
         if (!res.ok) {
             // Refus expliqué par le serveur (requête invalide, introuvable, conflit,
             // service indisponible) : son message, traduit s'il est codé, s'affiche.
-            const explained = EXPLAINED_STATUSES.includes(res.status) ? await serverMessage(res) : null;
-            return { result: null, error: explained ?? get(t)("msg.le_serveur_ne_repond_pas_reessayez_dans") };
+            // Une panne du serveur (500 avec son corps JSON) : il a répondu, l'opération a échoué.
+            const body = await errorBody(res);
+            const explained = EXPLAINED_STATUSES.includes(res.status) ? refusalMessage(res.status, body) : null;
+            const failed = res.status === 500 && body ? errorText("generic_500") : null;
+            return { result: null, error: explained ?? failed ?? get(t)("msg.le_serveur_ne_repond_pas_reessayez_dans") };
         }
 
         return { result: localizeErrors((await res.json()) as HttpResponse<T>), error: null };

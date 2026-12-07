@@ -6,6 +6,7 @@
   import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
   import type { AlbumListRow } from "$lib/types/response/library";
   import { fitColumns, gridColumns } from "$lib/utils/grid";
+  import { handleAlbumEnqueue } from "$lib/actions/library/PlayAction";
 
   let { libraryId, albums }: { libraryId: number; albums: AlbumListRow[] } = $props();
 
@@ -33,6 +34,7 @@
 
   <div bind:clientWidth={largeur} class="grid gap-[18px]" style:grid-template-columns={gridColumns(colonnes)}>
     {#each affiches as album (album.id)}
+      <div class="group relative min-w-0">
       <!-- `w-full` : WebKit (Safari) n'étire pas un bouton dans sa colonne, un titre long débordait. -->
       <button type="button" onclick={() => goto(`/library/${libraryId}/albums/${album.id}`)}
               class="group w-full min-w-0 overflow-hidden flex flex-col gap-2 text-left cursor-pointer">
@@ -52,6 +54,17 @@
           {[album.artist, dateToYear(album.year)].filter(Boolean).join(" · ")}
         </span>
       </button>
+      <!-- ▶ au survol, posé sur la pochette (carré de la largeur de la carte), comme les autres cartes (#61). -->
+      <div class="absolute inset-x-0 top-0 aspect-square pointer-events-none">
+        <button type="button" onclick={() => handleAlbumEnqueue(libraryId, album.id)}
+                title={$t("albums_view.play")} aria-label={`${$t("albums_view.play")} ${album.title}`}
+                class="pointer-events-auto absolute right-2.5 bottom-2.5 w-11 h-11 rounded-full bg-accent-500 text-(--rg-on-g) cursor-pointer flex items-center justify-center
+                     shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-all duration-200 hover:scale-105
+                     opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0">
+          <Icon icon="mynaui:play-solid" width={20} />
+        </button>
+      </div>
+      </div>
     {/each}
   </div>
 </section>

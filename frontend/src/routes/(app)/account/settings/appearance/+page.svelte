@@ -17,8 +17,9 @@
   import ThemePreview from "$lib/components/settings/ThemePreview.svelte";
   import SidebarPreview from "$lib/components/settings/SidebarPreview.svelte";
   import LibraryLayoutPreview from "$lib/components/settings/LibraryLayoutPreview.svelte";
-  import { ONGLETS_CHOISISSABLES, ORDRE_ONGLETS, readPlacement, readTabs, type PlacementOnglets } from "$lib/config/libraryLayout";
+  import { ONGLETS_CHOISISSABLES, readPlacement, readTabs, toggleTab as basculerOnglet, type PlacementOnglets } from "$lib/config/libraryLayout";
   import type { LibraryTabKey } from "$lib/config/libraryTabs";
+  import { BUTTON_ZONES, hiddenButtons, toggleButton } from "$lib/config/shownButtons";
 
   // `!== 'false'` : sans réglage en base, le défaut est « visible ».
   const visible = (cle: SettingKey) => $settingsStore[cle] !== "false";
@@ -62,6 +63,9 @@
     },
   ]);
 
+  // ─── Boutons affichés (#61) ───
+  const boutonsMasques = $derived(hiddenButtons($settingsStore.hidden_buttons));
+
   // ─── Sections de la bibliothèque ───
   const placement = $derived(readPlacement($settingsStore.library_tabs_position));
   const ongletsRetenus = $derived(readTabs($settingsStore.library_tabs));
@@ -71,14 +75,10 @@
     { valeur: "both", labelKey: "settings.library_nav_both" },
   ];
 
-  /** Conserve l'ordre d'origine : la voir sauter en dernier désorienterait. */
+  /** Recochée, une section revient à sa place ; la dernière ne se décoche pas. */
   function toggleTab(cle: LibraryTabKey) {
-    const suivant = ongletsRetenus.includes(cle)
-      ? ongletsRetenus.filter((c) => c !== cle)
-      : ORDRE_ONGLETS.filter((c) => c === cle || ongletsRetenus.includes(c));
-    // Le bouton est déjà désactivé, mais un réglage importé peut arriver vide.
-    if (suivant.length === 0) return;
-    settingsStore.set("library_tabs", JSON.stringify(suivant));
+    const suivant = basculerOnglet(ongletsRetenus, cle);
+    if (suivant) settingsStore.set("library_tabs", JSON.stringify(suivant));
   }
 
   // ─── Effets : « auto » allège quand le navigateur demande moins d'animations ───
@@ -188,6 +188,25 @@
   >
     <ToggleSwitch checked={favoris} label={$t("settings.favorites")} onclick={() => settingsStore.toggle("show_favorites")} />
   </OptionItem>
+</OptionGroup>
+
+<!-- ─── Boutons affichés : une ligne par zone de l'écran, une pastille par bouton ─── -->
+<OptionGroup foldKey="settings.buttons_group" title={$t("settings.buttons_group")} hint={$t("settings.buttons_group_hint")}>
+  {#each BUTTON_ZONES as zone (zone.titre)}
+    <OptionItem title={$t(zone.titre)} keywords={zone.boutons.map((b) => $t(b.label)).join(" ")}>
+      {#snippet lead()}
+        <span class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center bg-(--rg-s2) text-(--rg-mu)">
+          <Icon icon={zone.icone} width="18" />
+        </span>
+      {/snippet}
+      <div class="flex flex-wrap justify-end gap-1.5">
+        {#each zone.boutons as b (b.cle)}
+          <TogglePill label={$t(b.label)} checked={!boutonsMasques.has(b.cle)}
+                      onclick={() => settingsStore.set("hidden_buttons", toggleButton($settingsStore.hidden_buttons, b.cle))} />
+        {/each}
+      </div>
+    </OptionItem>
+  {/each}
 </OptionGroup>
 
 <!-- ─── Navigation de la bibliothèque ─── -->

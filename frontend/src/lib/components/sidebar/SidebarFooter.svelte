@@ -4,6 +4,8 @@
     // sur un halo de sa couleur, et l'état de la bibliothèque (dernier scan, dossiers,
     // rescan). Une languette le réduit à une ligne.
     import Icon from "@iconify/svelte";
+    import { settingsStore } from "$lib/stores/settings/settings.store";
+    import { hiddenButtons } from "$lib/config/shownButtons";
     import { goto } from "$app/navigation";
     import { slide } from "svelte/transition";
 
@@ -147,11 +149,14 @@
 {#if replie}
     <div class="shrink-0 w-full flex flex-col items-center gap-1 pt-2.5 border-t border-(--sb-sep)">
         {#if library}
-            {@render dossiers(true)}
+            {#if !hiddenButtons($settingsStore.hidden_buttons).has("collapsed_folders")}{@render dossiers(true)}{/if}
+            <!-- La pastille ne s'allume que pendant un scan : au repos, elle ne disait rien (#61). -->
             <span class="relative">
                 {@render rescan(true)}
-                <span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full ring-2 ring-(--sb-bg) pointer-events-none
-                             {enScan ? 'bg-amber-400 animate-pulse motion-reduce:animate-none' : 'bg-(--sb-point)'}"></span>
+                {#if enScan}
+                    <span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full ring-2 ring-(--sb-bg) pointer-events-none
+                                 bg-amber-400 animate-pulse motion-reduce:animate-none"></span>
+                {/if}
             </span>
         {/if}
         <button type="button" class="mt-1 cursor-pointer rounded-full" onclick={openProfile} title={titreProfil}>

@@ -1,5 +1,5 @@
 import { writable } from "svelte/store";
-import { invalidateAll } from "$app/navigation";
+import { invalidate, invalidateAll } from "$app/navigation";
 
 import { sendJson } from "$lib/api/json";
 import type { LibraryTasks } from "$lib/types/response/library";
@@ -22,6 +22,9 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 // Une tâche vient d'être lancée : le serveur met un instant à publier sa première
 // progression, on l'attend en suivant de près (sinon elle n'apparaît qu'au relevé suivant, 10 s).
 let rapideJusqua = 0;
+// Pendant un import ou un scan, les compteurs (barre latérale, accueil) sont relus de temps en temps.
+const COMPTEURS_MS = 5000;
+let compteursLus = 0;
 
 /** Interroge le serveur : vite pendant une tâche, rarement sinon. */
 async function poll() {
@@ -37,6 +40,9 @@ async function poll() {
     // Une tâche vient de finir : les listes et compteurs changent
     if (finished) {
         await invalidateAll();
+    } else if (tasks?.running && Date.now() - compteursLus >= COMPTEURS_MS && document.visibilityState === "visible") {
+        compteursLus = Date.now();
+        await invalidate("app:libraries");
     }
 
     // Pochettes, portraits ou lot de tags en cours : suivis de près aussi

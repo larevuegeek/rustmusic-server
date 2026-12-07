@@ -27,6 +27,9 @@
     ...["256", "160", "96"].map((k) => ({ value: `aac_${k}`, label: $t("server.stream_quality_aac").replace("{k}", k) })),
   ]);
 
+  // Fichiers écrits à côté du morceau par « Enregistrer les paroles ».
+  const formatsParoles = $derived(["lrc", "lyricsfile", "both"].map((f) => ({ value: f, label: $t(`lyrics.format_${f}`) })));
+
   const groupes = $derived.by((): { titre: string; hint: string; items: Interrupteur[] }[] => [
     {
       titre: txt("group_startup"), hint: $t("server.settings_startup_hint"),
@@ -106,3 +109,21 @@
     {/if}
   </OptionGroup>
 {/each}
+
+<!-- Paroles de LRCLIB enregistrées à côté du morceau : .lrc, .lyricsfile.yaml, ou les deux. -->
+<OptionGroup foldKey="general-lyrics" title={$t("lyrics.settings_group")} hint={$t("lyrics.settings_group_hint")}>
+  <OptionItem title={$t("lyrics.autosave")} desc={$t("lyrics.autosave_desc")} keywords="paroles lyrics lrc lrclib enregistrer save" onclick={() => settingsStore.toggle("lyrics_autosave")}>
+    <ToggleSwitch checked={$settingsStore.lyrics_autosave === "true"} label={$t("lyrics.autosave")} onclick={() => settingsStore.toggle("lyrics_autosave")} />
+  </OptionItem>
+  <OptionItem title={$t("lyrics.save_format")} desc={$t("lyrics.save_format_desc")} keywords="paroles lyrics lrc lyricsfile yaml mot à mot word">
+    <SelectField
+      value={$settingsStore.lyrics_save_format}
+      options={formatsParoles}
+      label={$t("lyrics.save_format")}
+      onchange={(v) => settingsStore.set("lyrics_save_format", v)}
+    />
+  </OptionItem>
+  <OptionItem title={$t("lyrics.word_sync")} desc={$t("lyrics.word_sync_desc")} keywords="paroles lyrics karaoké mot à mot word sync" onclick={() => settingsStore.toggle("lyrics_word_sync")}>
+    <ToggleSwitch checked={$settingsStore.lyrics_word_sync === "true"} label={$t("lyrics.word_sync")} onclick={() => settingsStore.toggle("lyrics_word_sync")} />
+  </OptionItem>
+</OptionGroup>

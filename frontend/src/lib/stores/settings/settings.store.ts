@@ -32,6 +32,14 @@ const DEFAULTS = {
     show_whats_new_button: "true",
     show_theme_toggle: "true",
 
+    // ─── Paroles ───
+    /** 'true' | 'false' — paroles de LRCLIB enregistrées d'office à côté du morceau. */
+    lyrics_autosave: "false",
+    /** 'lrc' | 'lyricsfile' | 'both' — fichiers écrits par « Enregistrer les paroles ». */
+    lyrics_save_format: "lrc",
+    /** 'true' | 'false' — mot à mot quand le Lyricsfile le permet, sinon ligne à ligne. */
+    lyrics_word_sync: "true",
+
     // ─── Apparence ───
     /** '#rrggbb' ; vide = vert d'origine. */
     accent_color: "",
@@ -45,6 +53,11 @@ const DEFAULTS = {
     show_favorites: "true",
     show_recent_in_home: "true",
     show_liked_in_home: "true",
+    /** Blocs de l'accueil, en JSON : ordre choisi et blocs masqués (voir `homeWidgets`). */
+    home_order: "[]",
+    home_hidden: "[]",
+    /** Boutons facultatifs masqués, en JSON (voir `shownButtons`). */
+    hidden_buttons: "[]",
     /** 'sidebar' | 'top' | 'both' — où proposer les sections d'une bibliothèque. */
     library_tabs_position: "sidebar",
     /** Sections retenues, en JSON. */

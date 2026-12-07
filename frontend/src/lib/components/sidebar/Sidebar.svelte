@@ -23,7 +23,9 @@
     import { activeProfil } from "$lib/stores/profil/profil.store";
     import { radioStore } from "$lib/stores/radio/radio.store";
     import { settingsStore } from "$lib/stores/settings/settings.store";
-    import { ONGLETS_CHOISISSABLES, ORDRE_ONGLETS, readPlacement, readTabs, type PlacementOnglets } from "$lib/config/libraryLayout";
+    import { hiddenButtons } from "$lib/config/shownButtons";
+    import { ONGLETS_CHOISISSABLES, readPlacement, readTabs, toggleTab as basculerOnglet, type PlacementOnglets } from "$lib/config/libraryLayout";
+    import type { LibraryTabKey } from "$lib/config/libraryTabs";
     import { onlineFeatures } from "$lib/stores/online/online.store";
     import { sidebarOrganize } from "$lib/stores/ui/panels.store";
     import { popinStore } from "$lib/stores/ui/popin/popin.store";
@@ -46,6 +48,8 @@
 
     const pathname = $derived(page.url.pathname);
     const replie = $derived($shellSettings.sidebar_collapsed);
+    // Repliée, le sélecteur de bibliothèque peut se masquer (Apparence › Boutons affichés, #61)
+    const masquerBibliotheque = $derived(replie && hiddenButtons($settingsStore.hidden_buttons).has("collapsed_library"));
 
     // Le compte, ses bibliothèques et ses playlists (layout de l'application), le profil actif
     const me = $derived(page.data.me as MeData | undefined);
@@ -141,6 +145,12 @@
     });
     $effect(() => {
         if (replie) edition = false;
+    });
+
+    // Tuiles de navigation en édition (ordre, sections affichées), comme l'écran d'accueil d'un téléphone.
+    let editionTuiles = $state(false);
+    $effect(() => {
+        if (replie || readPlacement($settingsStore.library_tabs_position) === "top") editionTuiles = false;
     });
 
     /** Place la section `de` à l'endroit de `vers` ; les sections masquées gardent leur rang. */
@@ -270,10 +280,10 @@
         { valeur: "top", labelKey: "settings.library_tabs_top", icon: "material-symbols:top-panel-open-outline-rounded" },
         { valeur: "both", labelKey: "settings.library_tabs_both", icon: "material-symbols:space-dashboard-outline-rounded" },
     ];
-    /** Conserve l'ordre d'origine, et refuse de tout décocher. */
-    function toggleTab(cle: (typeof ORDRE_ONGLETS)[number]) {
-        const suivant = ongletsRetenus.includes(cle) ? ongletsRetenus.filter((c) => c !== cle) : ORDRE_ONGLETS.filter((c) => c === cle || ongletsRetenus.includes(c));
-        if (suivant.length > 0) settingsStore.set("library_tabs", JSON.stringify(suivant));
+    /** Garde l'ordre choisi, et refuse de tout décocher. */
+    function toggleTab(cle: LibraryTabKey) {
+        const suivant = basculerOnglet(ongletsRetenus, cle);
+        if (suivant) settingsStore.set("library_tabs", JSON.stringify(suivant));
     }
     const ongletsItems = $derived<MenuItem[]>([
         { heading: $t("settings.library_tabs") },
@@ -299,6 +309,12 @@
             };
         }),
     ]);
+    const modifierTuiles = $derived<MenuItem>({
+        icon: "material-symbols:apps-rounded",
+        label: $t("sidebar.edit_tiles"),
+        action: () => (editionTuiles = true),
+        disabled: replie || placementOnglets === "top",
+    });
     const reglagesAffichage: MenuItem = {
         icon: "material-symbols:tune-rounded",
         label: $t("playlist.display_settings"),
@@ -314,6 +330,7 @@
                   null,
                   afficher("show_open_buttons", `${$t("nav.import_file")} · ${$t("nav.import_folder")}`),
                   null,
+                  modifierTuiles,
                   ...ongletsItems,
                   null,
                   reglagesAffichage,
@@ -322,6 +339,8 @@
     );
 
     const openZoneItems = $derived<MenuItem[]>([
+        modifierTuiles,
+        null,
         ...ongletsItems,
         null,
         {
@@ -430,7 +449,7 @@
         <input bind:this={folderInput} type="file" webkitdirectory multiple class="hidden" onchange={openFiles} />
         <input bind:this={m3uInput} type="file" accept=".m3u,.m3u8" class="hidden" onchange={importM3u} />
 
-        <SidebarNav {libraryId} {replie} />
+        <SidebarNav {libraryId} {replie} bind:edition={editionTuiles} />
 
         {#if libraries.length === 0}
             {#if isAdmin}
@@ -464,7 +483,7 @@
             {/if}
         {:else}
             <div class="flex gap-2">
-                <LibrarySelector {libraries} {active} {isAdmin} {replie} />
+                {#if !masquerBibliotheque}<LibrarySelector {libraries} {active} {isAdmin} {replie} />{/if}
                 <!-- Ses réglages vivent dans le « … » de Fichier / Dossier ; masqués, il reprend le relais. -->
                 {#if !replie && !montrerBoutonsOuvrir}
                     <button

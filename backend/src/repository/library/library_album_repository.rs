@@ -148,6 +148,18 @@ impl LibraryAlbumRepository {
         .await
     }
 
+    /// Rang de qualité d'un morceau (`lc` : métadonnées du fichier, `lt` : morceau), le
+    /// même que celui du client : 6 DSD, 5 Hi-Res, 4 Qualité CD, 3 Haute qualité
+    /// (avec perte, 224 kbit/s ou plus : un MP3 V0 y reste), 2 Standard, NULL inconnu.
+    pub(crate) const TRACK_QUALITY_RANK: &'static str = "(CASE
+                WHEN lc.bits_per_sample = 1 OR UPPER(lc.audio_format) IN ('DSF', 'DFF') THEN 6
+                WHEN UPPER(lc.audio_format) IN ('FLAC', 'ALAC', 'WAV', 'AIFF')
+                     AND (lc.bits_per_sample > 16 OR COALESCE(lt.sample_rate, lc.sample_rate) > 48000) THEN 5
+                WHEN UPPER(lc.audio_format) IN ('FLAC', 'ALAC', 'WAV', 'AIFF') THEN 4
+                WHEN COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate, 0) >= 224 THEN 3
+                WHEN COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate, 0) > 0 THEN 2
+            END)";
+
     pub async fn find_all_albums_by_library_id<'e, E>(
         exec: E,
         library_id: i64,
@@ -186,6 +198,16 @@ impl LibraryAlbumRepository {
                 MAX(COALESCE(lt.sample_rate, lc.sample_rate))  AS max_sample_rate,
 
                 -- =========================
+                -- Qualité (onglet Qualité)
+                -- =========================
+                MIN({rank})                                    AS quality_min,
+                MAX({rank})                                    AS quality_max,
+                MIN(NULLIF(lc.bits_per_sample, 0))             AS min_bits,
+                MIN(NULLIF(COALESCE(lt.sample_rate, lc.sample_rate), 0)) AS min_sample_rate,
+                AVG(CASE WHEN {rank} IN (2, 3) THEN COALESCE(NULLIF(lc.bitrate, 0), lt.bitrate) END) AS lossy_bitrate,
+                GROUP_CONCAT(DISTINCT UPPER(lc.audio_format))  AS formats,
+
+                -- =========================
                 -- Timestamps
                 -- =========================
                 la.created_at,
@@ -195,10 +217,10 @@ impl LibraryAlbumRepository {
             LEFT JOIN artists a ON a.id = la.artist_id
             LEFT JOIN library_tracks lt ON lt.library_album_id = la.id
             LEFT JOIN library_cache lc ON lc.id = lt.cache_id
-            WHERE la.library_id = ? {}
+            WHERE la.library_id = ? {where_query}
             GROUP BY la.id
             ORDER BY la.title_normalized ASC
-            "#, where_query);
+            "#, rank = Self::TRACK_QUALITY_RANK);
 
         let albums: Vec<AlbumListRow> = sqlx::query_as::<_, AlbumListRow>(sqlx::AssertSqlSafe(query_sql))
         .bind(library_id)
@@ -671,5 +693,65 @@ mod tests {
             .await.expect("second artiste");
 
         assert_eq!(un.id, two.id, "un dossier, un album — c'est tout l'objet de la 0.2.5");
+    }
+
+    /// Un morceau de l'album `album` : (format, bits, fréquence, débit en kbit/s).
+    async fn insert_quality_track(pool: &SqlitePool, n: i64, album: &str, format: Option<&str>, bits: Option<i64>, rate: Option<i64>, bitrate: Option<i64>) {
+        let path = format!("Q:/m/{n}.x");
+        sqlx::query("INSERT INTO library_cache (id, path, audio_format, bits_per_sample, sample_rate, bitrate, duration) VALUES (?, ?, ?, ?, ?, ?, 200)")
+            .bind(n).bind(&path).bind(format).bind(bits).bind(rate).bind(bitrate)
+            .execute(pool).await.expect("cache");
+        sqlx::query("INSERT INTO library_files (id, library_id, cache_id, path, filename, extension, size, status) VALUES (?, 1, ?, ?, 'x', 'x', 1, 'ok')")
+            .bind(format!("qf{n}")).bind(n).bind(&path)
+            .execute(pool).await.expect("fichier");
+        sqlx::query("INSERT INTO library_tracks (id, library_id, file_id, cache_id, artist_id, library_album_id, title, title_normalized, duration) VALUES (?, 1, ?, ?, 'q', ?, 't', 't', 200)")
+            .bind(format!("qt{n}")).bind(format!("qf{n}")).bind(n).bind(album)
+            .execute(pool).await.expect("morceau");
+    }
+
+    /// Les cas du cahier des charges de l'onglet Qualité, partagés avec le client.
+    #[tokio::test]
+    async fn quality_aggregates_follow_the_rules_of_the_client() {
+        let pool = base().await;
+        insert_artist(&pool, "q", "Q").await;
+        for (id, title) in [("hires", "A"), ("mixte", "B"), ("dsd", "C"), ("v0", "D"), ("aac", "E"), ("cd", "F")] {
+            insert_album(&pool, id, title, "q").await;
+        }
+        insert_quality_track(&pool, 1, "hires", Some("flac"), Some(24), Some(96_000), Some(2_800)).await;
+        insert_quality_track(&pool, 2, "hires", Some("FLAC"), Some(24), Some(96_000), Some(2_900)).await;
+        insert_quality_track(&pool, 3, "mixte", Some("FLAC"), Some(16), Some(44_100), Some(900)).await;
+        insert_quality_track(&pool, 4, "mixte", Some("MP3"), Some(0), Some(44_100), Some(320)).await;
+        insert_quality_track(&pool, 5, "dsd", Some("DSF"), Some(1), Some(5_644_800), None).await;
+        insert_quality_track(&pool, 6, "v0", Some("MP3"), None, Some(44_100), Some(245)).await;
+        insert_quality_track(&pool, 7, "aac", Some("AAC"), None, Some(44_100), Some(0)).await;
+        insert_quality_track(&pool, 8, "cd", Some("FLAC"), Some(16), Some(44_100), Some(900)).await;
+        insert_quality_track(&pool, 9, "cd", None, None, None, None).await;
+
+        let albums = LibraryAlbumRepository::find_all_albums_by_library_id(&pool, 1, None).await.expect("albums");
+        let get = |id: &str| albums.iter().find(|a| a.id == id).expect(id).clone();
+        let ranks = |id: &str| (get(id).quality_min, get(id).quality_max);
+
+        assert_eq!(ranks("hires"), (Some(5), Some(5)));
+        assert_eq!((get("hires").min_bits, get("hires").min_sample_rate), (Some(24), Some(96_000)));
+        // FLAC 16 bits et un bonus MP3 320 : rangé en Haute qualité, et mixte.
+        assert_eq!(ranks("mixte"), (Some(3), Some(4)));
+        assert_eq!(get("mixte").lossy_bitrate, Some(320.0));
+        let mut formats: Vec<String> = get("mixte").formats.unwrap().split(',').map(str::to_string).collect();
+        formats.sort();
+        assert_eq!(formats, ["FLAC", "MP3"]);
+        assert_eq!((ranks("dsd"), get("dsd").min_sample_rate), ((Some(6), Some(6)), Some(5_644_800)));
+        // MP3 V0 à 245 kbit/s : Haute qualité (le seuil est 224).
+        assert_eq!((ranks("v0"), get("v0").lossy_bitrate), ((Some(3), Some(3)), Some(245.0)));
+        // AAC sans débit : aucun rang, Inconnue.
+        assert_eq!((ranks("aac"), get("aac").formats.as_deref()), ((None, None), Some("AAC")));
+        // Un morceau sans info ne tire pas l'album vers le bas.
+        assert_eq!(ranks("cd"), (Some(4), Some(4)));
+
+        // Le mix d'une liste d'albums n'en sort pas.
+        let mix = crate::repository::library::library_track_repository::LibraryTrackRepository::find_album_mix_tracks(&pool, 1, r#"["hires","dsd","ailleurs"]"#, 100)
+            .await.expect("mix");
+        let mut ids: Vec<String> = mix.iter().map(|t| t.id.clone()).collect();
+        ids.sort();
+        assert_eq!(ids, ["qt1", "qt2", "qt5"]);
     }
 }

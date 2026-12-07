@@ -5,7 +5,7 @@
 
 import { readLocal, writeLocal } from "$lib/utils/storage";
 
-export type LibraryTabKey = "tracks" | "albums" | "artists" | "genres" | "years" | "folders" | "mixes" | "playlists" | "stats" | "manage" | "tags";
+export type LibraryTabKey = "tracks" | "albums" | "artists" | "genres" | "years" | "quality" | "folders" | "mixes" | "playlists" | "stats" | "manage" | "tags";
 
 export type LibraryTab = { key: LibraryTabKey; labelKey: string; icon: string };
 
@@ -15,6 +15,7 @@ export const ONGLETS_BIBLIOTHEQUE: LibraryTab[] = [
     { key: "albums", labelKey: "library.albums", icon: "material-symbols:album-outline-rounded" },
     { key: "genres", labelKey: "library.genres", icon: "material-symbols:sell-outline-rounded" },
     { key: "years", labelKey: "library.years", icon: "material-symbols:calendar-month-outline-rounded" },
+    { key: "quality", labelKey: "library.quality", icon: "material-symbols:high-quality-outline-rounded" },
     { key: "folders", labelKey: "nav.folders", icon: "material-symbols:folder-outline-rounded" },
     { key: "mixes", labelKey: "library.mixes", icon: "material-symbols:shuffle-rounded" },
     // Hors bibliothèque : voir `tabLink`.
@@ -28,7 +29,7 @@ export const ONGLETS_BIBLIOTHEQUE: LibraryTab[] = [
 const PAR_CLE = new Map(ONGLETS_BIBLIOTHEQUE.map((o) => [o.key, o]));
 
 /** Sections où l'on rouvre une bibliothèque (pas l'atelier ni la gestion, écrans de travail). */
-const MEMORISABLES: LibraryTabKey[] = ["tracks", "albums", "artists", "genres", "years", "folders", "mixes"];
+const MEMORISABLES: LibraryTabKey[] = ["tracks", "albums", "artists", "genres", "years", "quality", "folders", "mixes"];
 
 /** La section ouverte, d'après l'URL ; les compositeurs sont un rayon des artistes (0.4). */
 export function ongletCourant(pathname: string): LibraryTabKey | null {

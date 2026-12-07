@@ -141,14 +141,41 @@ describe("sendJson : erreurs", () => {
         }
     });
 
-    it("500 : message générique, pas le texte brut du serveur", async () => {
+    it("500 : l'opération a échoué, sans le texte brut du serveur", async () => {
         const { fn } = fakeFetch(jsonResponse(500, { error: "internal", message: "panic at src/lib.rs:42" }));
 
         const outcome = await sendJson("/api/x", "GET", undefined, fn);
 
         expect(outcome.result).toBeNull();
-        expect(outcome.error).toBe(msg("msg.le_serveur_ne_repond_pas_reessayez_dans"));
+        expect(outcome.error).toBe(msg("errors.generic_500"));
         expect(outcome.error).not.toContain("panic");
+    });
+
+    it("502 d'un proxy, sans corps JSON : le serveur ne répond pas", async () => {
+        const { fn } = fakeFetch(textResponse(502, "<html>Bad Gateway</html>"));
+
+        const outcome = await sendJson("/api/x", "GET", undefined, fn);
+
+        expect(outcome.error).toBe(msg("msg.le_serveur_ne_repond_pas_reessayez_dans"));
+    });
+
+    it("refus codé : traduit dans la langue choisie", async () => {
+        lang.set("en");
+        const { fn } = fakeFetch(jsonResponse(409, { error: "conflict", code: "lyrics_write_refused", message: "Écriture impossible : a.lrc" }));
+
+        const outcome = await sendJson("/api/x", "POST", {}, fn);
+
+        expect(outcome.error).toBe(msg("errors.lyrics_write_refused"));
+        expect(outcome.error).not.toContain("Écriture");
+    });
+
+    it("refus sans code hors du français : intitulé traduit, détail du serveur entre parenthèses", async () => {
+        lang.set("en");
+        const { fn } = fakeFetch(jsonResponse(404, { message: "Sauvegarde introuvable." }));
+
+        const outcome = await sendJson("/api/x", "GET", undefined, fn);
+
+        expect(outcome.error).toBe(`${msg("errors.generic_404")} (Sauvegarde introuvable.)`);
     });
 
     it("serveur injoignable : impossible de contacter le serveur", async () => {
@@ -214,8 +241,16 @@ describe("sendJson : erreurs codées", () => {
         expect(outcome).toEqual({ result: null, error: "A library scan is already running." });
     });
 
-    it("code inconnu : le message français du serveur", async () => {
+    it("code inconnu : intitulé traduit, puis le message français du serveur", async () => {
         lang.set("de");
+        const { fn } = fakeFetch(jsonResponse(400, { error: "bad_request", code: "nouveau_code", message: "Refus inédit." }));
+
+        const outcome = await sendJson("/api/x", "POST", {}, fn);
+
+        expect(outcome).toEqual({ result: null, error: `${msg("errors.generic_400")} (Refus inédit.)` });
+    });
+
+    it("code inconnu en français : le message du serveur seul", async () => {
         const { fn } = fakeFetch(jsonResponse(400, { error: "bad_request", code: "nouveau_code", message: "Refus inédit." }));
 
         const outcome = await sendJson("/api/x", "POST", {}, fn);
@@ -228,7 +263,7 @@ describe("sendJson : erreurs codées", () => {
 
         const outcome = await sendJson("/api/x", "GET", undefined, fn);
 
-        expect(outcome.error).toBe(msg("msg.le_serveur_ne_repond_pas_reessayez_dans"));
+        expect(outcome.error).toBe(msg("errors.generic_500"));
     });
 
     it("formulaire refusé : les champs codés traduits, les autres intacts", async () => {

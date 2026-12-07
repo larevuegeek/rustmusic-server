@@ -21,6 +21,7 @@
     liste = false,
     selected = false,
     onselect,
+    onlire,
   }: {
     href: string;
     nom: string;
@@ -38,6 +39,8 @@
     /** Mode sélection : cochée ou non, et quoi faire au clic (sinon la carte n'est pas cochable). */
     selected?: boolean;
     onselect?: () => void;
+    /** ▶ au survol de la carte : lance la playlist sans l'ouvrir. */
+    onlire?: () => void;
   } = $props();
 
   // En mode sélection, la carte coche au lieu d'ouvrir la playlist.
@@ -131,6 +134,17 @@
         <span class="block truncate text-[13px] text-(--rg-mu)">{sousTitre}</span>
       </span>
     </a>
+    {#if onlire && !selecting}
+      <!-- Sur la mosaïque (carré de la largeur de la carte), à côté du lien et non dedans. -->
+      <div class="absolute inset-x-0 top-0 aspect-square pointer-events-none">
+        <button type="button" onclick={onlire} title={$t("playlist.play")} aria-label={`${$t("playlist.play")} ${nom}`}
+                class="pointer-events-auto absolute right-3 bottom-3 w-12 h-12 rounded-full bg-accent-500 text-(--rg-on-g) cursor-pointer flex items-center justify-center
+                     shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-all duration-200 hover:scale-105
+                     opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0">
+          <Icon icon="mynaui:play-solid" width={20} />
+        </button>
+      </div>
+    {/if}
     {#if !selecting}{@render punaiseBouton(`absolute right-2 top-2 w-8 h-8 bg-black/55 text-white backdrop-blur-sm hover:bg-black/75 ${epinglee ? "" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`, 17)}{/if}
   </div>
 {/if}

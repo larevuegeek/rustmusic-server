@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Les mix de l'accueil : « Pour vous », vos mix, puis un par décennie. La page Mix les montre tous.
+  // Un bloc de mix de l'accueil : « Pour vous », vos mix, ou un par décennie. La page Mix les montre tous.
   import Icon from "@iconify/svelte";
   import { page } from "$app/state";
   import { t } from "$lib/i18n/i18n";
@@ -12,16 +12,19 @@
   import type { AlbumListRow, GenreMix } from "$lib/types/response/library";
   import type { Playlist } from "$lib/types/response/playlist";
 
-  let { libraryId, genres, albums = [], hires }: { libraryId: number; genres: GenreMix[]; albums?: AlbumListRow[]; hires: number } = $props();
+  let { bloc, libraryId, genres = [], albums = [], hires = 0 }: {
+    bloc: "for_you" | "custom_mixes" | "decades";
+    libraryId: number; genres?: GenreMix[]; albums?: AlbumListRow[]; hires?: number;
+  } = $props();
 
   // Étroit : une puis deux cartes horizontales par ligne ; large : des carrés d'au moins
   // 300 px, autant que la place en loge (quatre au moins), une seule ligne.
   let largeur = $state(0);
   const colonnes = $derived(largeur < 576 ? 1 : largeur < 896 ? 2 : fitColumns(largeur, 300, 20, 4));
-  const specs = $derived(mixesForYou(genres, hires, $t, Math.max(4, colonnes)));
+  const specs = $derived(bloc !== "for_you" ? [] : mixesForYou(genres, hires, $t, Math.max(4, colonnes)));
   // Les mix créés sont des playlists du profil, chargées par le layout de l'application
-  const perso = $derived(createdMixes((page.data.playlists ?? []) as Playlist[], $t));
-  const decennies = $derived(decadeMixes(albums, $t));
+  const perso = $derived(bloc !== "custom_mixes" ? [] : createdMixes((page.data.playlists ?? []) as Playlist[], $t));
+  const decennies = $derived(bloc !== "decades" ? [] : decadeMixes(albums, $t));
 
   const lien = "shrink-0 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer";
 </script>

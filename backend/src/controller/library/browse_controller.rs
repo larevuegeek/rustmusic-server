@@ -14,7 +14,7 @@ use crate::service::library::{catalog, composer, folder_browse, genre_mix, libra
 use crate::service::playlist::sidebar_covers;
 use crate::request::playlist::playback::PathsRequest;
 use crate::request::library::library::{
-    AlbumsQuery, GenreQuery, LimitQuery, MixQuery, NameQuery, PagingQuery, PathQuery, PlayedRequest, RatingRequest,
+    AlbumMixRequest, AlbumsQuery, GenreQuery, LimitQuery, MixQuery, NameQuery, PagingQuery, PathQuery, PlayedRequest, RatingRequest,
     SearchQuery, TracksQuery, YearsQuery,
 };
 use crate::security::guard::{ActiveProfil, ensure_album, ensure_artist, ensure_library, ensure_path, ensure_track};
@@ -277,6 +277,14 @@ impl BrowseController {
             )
             .await,
         )
+    }
+
+    /// Un mix pris dans une liste d'albums (un niveau de qualité, un de ses groupes).
+    /// En POST : un niveau peut compter des milliers d'albums, trop pour une adresse.
+    #[karbon::post("/{id}/mix/albums")]
+    async fn mix_albums(State(state): State<AppState>, profil: ActiveProfil, Path(id): Path<i64>, Json(payload): Json<AlbumMixRequest>) -> Reply {
+        ensure_library(&state, &profil, id).await?;
+        json(genre_mix::get_album_mix_tracks(state.db.pool(), id, payload.albums, payload.limit.unwrap_or(100)).await)
     }
 
     // ─── Épingles ───

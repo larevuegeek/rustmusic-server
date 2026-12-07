@@ -20,6 +20,16 @@ pub fn read_sidecar_lrc(audio_path: &str) -> Option<String> {
     }
 }
 
+/// Chemin du Lyricsfile d'un fichier audio : `Titre.flac` → `Titre.lyricsfile.yaml`.
+pub fn lyricsfile_path(audio_path: &str) -> std::path::PathBuf {
+    Path::new(audio_path).with_extension("lyricsfile.yaml")
+}
+
+/// Lyricsfile posé à côté du fichier audio, s'il n'est pas vide.
+pub fn read_sidecar_lyricsfile(audio_path: &str) -> Option<String> {
+    std::fs::read_to_string(lyricsfile_path(audio_path)).ok().filter(|c| !c.trim().is_empty())
+}
+
 /// Traductions posées à côté du fichier : `Titre.en.lrc`, `Titre.fr.lrc`…
 /// Rend (langue, contenu) pour chaque fichier non vide, rangés par langue.
 pub fn read_translations(audio_path: &str) -> Vec<(String, String)> {

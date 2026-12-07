@@ -11,7 +11,10 @@
     import { player, playerTime } from "$lib/stores/player/player.store";
     import { lyricsPanelOpened, closeLyricsPanel } from "$lib/stores/ui/panels.store";
     import type { Lyrics } from "$lib/types/response/tags";
-    import { activeLine, LYRICS_SOURCES, parseLrc } from "$lib/utils/lrc";
+    import { activeLine, activeWord, LYRICS_SOURCES, parseLrc } from "$lib/utils/lrc";
+    import { autosaveLyrics, saveLyrics, type LyricsSaved } from "$lib/api/lyrics";
+    import { settingsStore } from "$lib/stores/settings/settings.store";
+    import { toasts } from "$lib/stores/ui/popin/toast/toast.store";
 
     type Status = "idle" | "loading" | "ready" | "empty" | "error";
 
@@ -19,12 +22,40 @@
     let lyrics = $state<Lyrics | null>(null);
     let error = $state<string | null>(null);
     let isRefreshing = $state(false);
+    let isSaving = $state(false);
 
     const track = $derived($player.media ? null : ($player.queue[$player.index] ?? null));
     const pathFile = $derived(track?.path ?? null);
 
-    const lines = $derived(parseLrc(lyrics?.synced));
+    // Mot à mot (Lyricsfile) quand il y en a et que le profil ne l'a pas coupé
+    const wordLines = $derived(lyrics?.word_lines ?? []);
+    const wordMode = $derived(wordLines.length > 0 && $settingsStore.lyrics_word_sync !== "false");
+    const lines = $derived(wordMode ? wordLines.map((l) => ({ time: l.start_ms / 1000, text: l.text })) : parseLrc(lyrics?.synced));
     const activeIndex = $derived(lines.length > 0 ? activeLine(lines, $playerTime.position) : -1);
+
+    // La position n'arrive que quatre fois par seconde : entre deux, une horloge à la
+    // fréquence de l'écran fait avancer le mot chanté (une seconde d'avance au plus).
+    let clockMs = $state(0);
+    $effect(() => {
+        if (!wordMode || !$lyricsPanelOpened) return;
+        const base = $playerTime.position;
+        const since = performance.now();
+        const playing = $player.playing;
+        let raf = 0;
+        const tick = () => {
+            clockMs = (base + (playing ? Math.min((performance.now() - since) / 1000, 1) : 0)) * 1000;
+            raf = requestAnimationFrame(tick);
+        };
+        tick();
+        return () => cancelAnimationFrame(raf);
+    });
+    const activeWords = $derived(wordMode && activeIndex >= 0 ? (wordLines[activeIndex]?.words ?? []) : []);
+    const wordIndex = $derived(activeWords.length ? activeWord(activeWords, clockMs) : -1);
+    const wordState = (j: number) => {
+        const w = activeWords[j];
+        if (j < wordIndex || (j === wordIndex && w.end_ms !== null && clockMs > w.end_ms)) return "lyric-word-sung";
+        return j === wordIndex ? "lyric-word-now" : "lyric-word-todo";
+    };
 
     // Traductions : celle de même horodatage (à une demi-seconde près)
     let translations = $state<{ lang: string; content: string }[]>([]);
@@ -97,6 +128,7 @@
         }
         lyrics = result?.data ?? null;
         status = !lyrics || lyrics.source === "none" || (!lyrics.plain && !lyrics.synced) ? "empty" : "ready";
+        void autosaveLyrics(path, lyrics?.source).then((saved) => saved && savedTo(path, saved, true));
 
         const found = await sendJson<{ lang: string; content: string }[]>(`/api/tags/lyrics/translations?path=${encodeURIComponent(path)}`);
         if (path !== pathFile) return;
@@ -109,6 +141,31 @@
         isRefreshing = true;
         await fetchLyrics(pathFile, true);
         isRefreshing = false;
+    }
+
+    async function handleSave() {
+        if (!pathFile || isSaving) return;
+        isSaving = true;
+        savedTo(pathFile, await saveLyrics(pathFile), false);
+        isSaving = false;
+    }
+
+    // Fichiers écrits : ce sont eux qui servent désormais. L'enregistrement d'office
+    // reste discret, sauf en cas d'échec.
+    let autosaveWarned = false;
+    function savedTo(path: string, saved: LyricsSaved, quiet: boolean) {
+        if (saved.error) {
+            // Dossier en lecture seule… : prévenu une fois, pas à chaque morceau.
+            if (quiet && autosaveWarned) return;
+            autosaveWarned ||= quiet;
+            toasts.push({ type: "error", title: $t("lyrics.save_failed"), message: saved.error });
+            return;
+        }
+        if (saved.written.length && path === pathFile && lyrics) lyrics = { ...lyrics, source: "sidecar" };
+        if (quiet) return;
+        toasts.push(saved.written.length
+            ? { type: "success", title: $t("lyrics.saved"), message: saved.written.join(", ") }
+            : { type: "info", title: $t("lyrics.saved_already"), message: $t("lyrics.saved_already_desc") });
     }
 
     // La ligne chantée reste au centre ; un saut (plus de 3 lignes) sans animation
@@ -161,7 +218,9 @@
                 <div class="text-sm font-semibold text-white">{$t("player.lyrics")}</div>
                 {#if status === "ready" && lyrics}
                     <div class="flex items-center gap-1.5 text-[10px] text-white/60 mt-0.5">
-                        {#if lines.length > 0}
+                        {#if wordMode}
+                            <span class="px-1.5 py-px rounded bg-accent-500/20 text-accent-300 font-medium">{$t("lyrics.word_synced")}</span>
+                        {:else if lines.length > 0}
                             <span class="px-1.5 py-px rounded bg-emerald-500/20 text-emerald-300 font-medium">{$t("lyrics.synced")}</span>
                         {/if}
                         <span>{LYRICS_SOURCES[lyrics.source] ? $t(LYRICS_SOURCES[lyrics.source]) : lyrics.source}</span>
@@ -177,6 +236,32 @@
                     <option value={null}>{$t("ui.original")}</option>
                     {#each translations as tr (tr.lang)}<option value={tr.lang}>{tr.lang.toUpperCase()}</option>{/each}
                 </select>
+            {/if}
+            {#if status === "ready" && wordLines.length > 0}
+                <!-- Mot à mot ↔ ligne à ligne -->
+                <button
+                    type="button"
+                    class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer transition-colors hover:bg-white/10
+                           {wordMode ? 'text-accent-300' : 'text-white/60 hover:text-white'}"
+                    onclick={() => settingsStore.toggle("lyrics_word_sync")}
+                    aria-pressed={wordMode}
+                    aria-label={wordMode ? $t("lyrics.show_lines") : $t("lyrics.show_words")}
+                    title={wordMode ? $t("lyrics.show_lines") : $t("lyrics.show_words")}
+                >
+                    <Icon icon="lucide:whole-word" width={16} />
+                </button>
+            {/if}
+            {#if status === "ready" && lyrics?.source === "lrclib"}
+                <button
+                    type="button"
+                    class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                    onclick={handleSave}
+                    disabled={isSaving}
+                    aria-label={$t("lyrics.save")}
+                    title={$t("lyrics.save_hint")}
+                >
+                    <Icon icon={isSaving ? "lucide:loader-2" : "lucide:save"} width={14} class={isSaving ? "animate-spin" : ""} />
+                </button>
             {/if}
             {#if status === "ready" || status === "empty"}
                 <button
@@ -258,7 +343,12 @@
                                transition-all duration-700 ease-out hover:bg-white/5
                                {i === activeIndex ? 'lyric-active' : i < activeIndex ? 'lyric-past' : 'lyric-future'}"
                     >
-                        {line.text || "♪"}
+                        {#if i === activeIndex && activeWords.length}
+                            <!-- Mot à mot : le mot chanté prend la couleur d'accent -->
+                            <span class="sr-only">{line.text}</span><span aria-hidden="true">{#each activeWords as w, j (j)}<span class="lyric-word {wordState(j)}">{w.text}</span>{/each}</span>
+                        {:else}
+                            {line.text || "♪"}
+                        {/if}
                         {#if traduction}<span class="block mt-1 text-xl font-semibold italic tracking-normal opacity-75">{traduction}</span>{/if}
                     </button>
                 {/each}

@@ -82,6 +82,13 @@ export function handlePeriodMix(libraryId: number, decennie: number, annee: numb
     return drawAndPlay(libraryId, annee == null ? { kind: "decennie", decade: String(decennie) } : { kind: "annee", year: String(annee) });
 }
 
+/** Cent titres pris au hasard dans des albums donnés (un niveau de qualité, un de ses groupes), variés en artistes. */
+export async function handleAlbumsMix(libraryId: number, albumIds: string[]) {
+    if (albumIds.length === 0) return;
+    const { result } = await sendJson<TrackListRow[]>(`/api/libraries/${libraryId}/mix/albums`, "POST", { albums: albumIds, limit: 100 });
+    handleTracksPlay(result?.data ?? [], false, libraryId);
+}
+
 /** Cent titres tirés au hasard dans la bibliothèque. */
 export function handleRandomMix(libraryId: number) {
     return drawAndPlay(libraryId, { kind: "hasard" });

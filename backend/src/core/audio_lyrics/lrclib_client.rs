@@ -13,6 +13,10 @@ pub struct LrclibResponse {
     #[serde(rename = "syncedLyrics")]
     pub synced_lyrics: Option<String>,
     pub duration: Option<f64>,
+    /// Lyricsfile (YAML) : toujours présent, découpé en mots si `hasWordSync`.
+    pub lyricsfile: Option<String>,
+    #[serde(rename = "hasWordSync", default)]
+    pub has_word_sync: bool,
 }
 
 /// Récupère les paroles d'un morceau sur LRCLIB avec stratégie en cascade :
@@ -149,7 +153,8 @@ async fn try_search(
 /// Choisit le meilleur record parmi les résultats de search.
 /// Préfère :
 /// 1. Ceux avec syncedLyrics non-vide
-/// 2. Durée la plus proche de la nôtre (tolérance 5s)
+/// 2. Durée la plus proche de la nôtre (tolérance 5s) ; à 2 s près, une version
+///    synchronisée mot à mot passe devant
 fn pick_best(results: &[LrclibResponse], target_duration: u32) -> Option<LrclibResponse> {
     if results.is_empty() {
         return None;
@@ -176,7 +181,9 @@ fn pick_best(results: &[LrclibResponse], target_duration: u32) -> Option<LrclibR
         .min_by(|a, b| {
             let da = (a.duration.unwrap_or(0.0) - target).abs();
             let db = (b.duration.unwrap_or(0.0) - target).abs();
-            da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+            (da > 2.0, !a.has_word_sync)
+                .cmp(&(db > 2.0, !b.has_word_sync))
+                .then(da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal))
         })
         .cloned()
 }

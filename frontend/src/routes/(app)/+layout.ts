@@ -19,7 +19,9 @@ const PASSWORD_PAGE = "/account/settings/account";
 
 // Chargé une fois : l'adresse n'est pas suivie (`untrack`), une navigation ne refait pas
 // ces requêtes. Les actions qui modifient ces données appellent `invalidateAll()`.
-export const load: LayoutLoad = async ({ fetch, parent, url, untrack }) => {
+export const load: LayoutLoad = async ({ fetch, parent, url, untrack, depends }) => {
+    // Relu pendant un import ou un scan : compteurs de la barre latérale et de l'accueil.
+    depends("app:libraries");
     // Le layout racine d'abord : serveur pas installé → /install, pas /auth/login
     await parent();
 

@@ -79,6 +79,13 @@ pub struct MixQuery {
     pub limit: Option<i64>,
 }
 
+/// Payload de POST /api/libraries/{id}/mix/albums : les albums où tirer le mix.
+#[derive(Debug, Deserialize)]
+pub struct AlbumMixRequest {
+    pub albums: Vec<String>,
+    pub limit: Option<i64>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct LimitQuery {
     pub limit: Option<i64>,

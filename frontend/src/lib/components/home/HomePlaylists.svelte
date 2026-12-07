@@ -5,6 +5,12 @@
   import Carousel from "$lib/components/ui/carousel/Carousel.svelte";
   import PlaylistCard from "$lib/components/playlist/PlaylistCard.svelte";
   import type { Playlist } from "$lib/types/response/playlist";
+  import { playlistTracks } from "$lib/actions/playlist/PlaylistAction";
+  import { handleTracksPlay } from "$lib/actions/library/PlayAction";
+
+  async function lire(p: Playlist) {
+    handleTracksPlay(await playlistTracks(p.id));
+  }
 
   // `couvertures` : GET /api/libraries/sidebar/covers, par clé `playlist:<id>`.
   let { couvertures }: { couvertures: Record<string, string[]> } = $props();
@@ -36,7 +42,7 @@
     {#each affichees as p (p.id)}
       <div class="w-40 @4xl:w-44 shrink-0 snap-start">
         <PlaylistCard href={`/playlist/${p.id}`} nom={p.name} sousTitre={subtitle(p)} couleur={p.color} icone={p.icon}
-                      auto={p.is_smart} couvertures={couvertures[`playlist:${p.id}`] ?? []} />
+                      auto={p.is_smart} couvertures={couvertures[`playlist:${p.id}`] ?? []} onlire={() => lire(p)} />
       </div>
     {/each}
   </Carousel>

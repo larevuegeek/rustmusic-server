@@ -25,6 +25,14 @@
     "rename_title": "Rename library"
   },
   "home": {
+    "customize": "Customize",
+    "customize_done": "Done",
+    "customize_hint": "Hide, show or move the blocks of your home page",
+    "widget_hidden": "Hidden",
+    "widget_up": "Move up",
+    "widget_down": "Move down",
+    "widget_hide": "Hide",
+    "widget_show": "Show",
     "forgotten_help": "Tracks you haven't played in a long time",
     "resume_album_named": "Resume album: {name}",
     "subtitle_empty": "Your library is empty: add some music to get started.",
@@ -124,7 +132,8 @@
     "path_copied": "Path copied",
     "close_track": "Close track",
     "size_mb": "{n} MB",
-    "year_albums": "Albums from {y}"
+    "year_albums": "Albums from {y}",
+    "genre_albums": "{g} albums"
   },
   "sleep": {
     "title": "Sleep timer",
@@ -183,7 +192,8 @@
     "no_album_genre": "No album in this genre.",
     "year_none": "No album dated {y}",
     "years": "Years",
-    "mixes": "Mixes"
+    "mixes": "Mixes",
+    "quality": "Quality"
   },
   "playlist_page": {
     "collection": "Collection",
@@ -284,6 +294,12 @@
     "name_placeholder": "Enter a name…"
   },
   "settings": {
+    "buttons_group": "Shown buttons",
+    "buttons_group_hint": "Hide the buttons you don't use",
+    "buttons_topbar": "Top bar",
+    "buttons_collapsed": "Collapsed sidebar",
+    "buttons_player": "Player",
+    "button_history": "Back / Forward",
     "title": "Settings",
     "general": "General",
     "language": "Interface language",
@@ -1156,7 +1172,7 @@
     "play": "Play",
     "pin": "Pin to sidebar",
     "unpin": "Unpin from sidebar",
-    "pinned": "Pinned to the sidebar",
+    "pinned": "Pinned",
     "unpinned": "Removed from the sidebar",
     "pin_playing_album": "Pin the playing album",
     "pin_playing_artist": "Pin the playing artist",
@@ -1176,14 +1192,21 @@
     "footer_expand": "Expand",
     "pins_empty_title": "Pin your favourites",
     "pins_empty_desc": "Right-click an album or an artist → Pin. They'll wait for you here.",
-    "pinned": "Pinned",
     "organize_hint": "Drag sections and playlists by their handle.",
     "organize_done": "Done",
     "organize_no_playlist": "No pinned playlist.",
     "move": "Move",
     "move_up": "Move up",
     "move_down": "Move down",
-    "organize_menu": "Arrange the sidebar"
+    "organize_menu": "Arrange the sidebar",
+    "edit_tiles": "Edit tiles",
+    "edit_tiles_hint": "Drag a tile to move it, “−” to hide it.",
+    "edit_tiles_home": "Home stays first.",
+    "edit_tile_move": "{name}: arrow keys to move, Delete to hide",
+    "edit_tile_hide": "Hide {name}",
+    "edit_tile_show": "Show {name}",
+    "edit_tiles_hidden": "Hidden",
+    "edit_tiles_done": "Done"
   },
   "library_importing": {
     "kicker": "Importing",
@@ -1296,7 +1319,11 @@
     "mixes_one": "mix",
     "mixes_n": "mixes",
     "own_mixes_one": "mix created",
-    "own_mixes_n": "mixes created"
+    "own_mixes_n": "mixes created",
+    "levels_one": "level",
+    "levels_n": "levels",
+    "no_quality_one": "album without info",
+    "no_quality_n": "albums without info"
   },
   "albums_view": {
     "play_named": "Play {name}",
@@ -1325,7 +1352,8 @@
     "no_match": "No album matches.",
     "clear_filters": "Clear filters",
     "unknown_artist": "Unknown artist",
-    "untagged": "No genre"
+    "untagged": "No genre",
+    "quality_clear": "Remove the quality filter"
   },
   "tracks_view": {
     "search": "Title, artist, album…",
@@ -1411,7 +1439,8 @@
   },
   "composers_view": {
     "mode_label": "Show",
-    "mode_artists": "Artists",
+    "mode_artists": "All artists",
+    "mode_album_artists": "Album artists",
     "mode_composers": "Composers",
     "filter": "Filter {n} composers…",
     "kicker": "Composer",
@@ -1805,15 +1834,35 @@
     "track_queued": "The track was added to the queue"
   },
   "lyrics": {
+    "autosave": "Save lyrics automatically",
+    "autosave_desc": "Lyrics found on LRCLIB are written next to the audio file when it has none. An existing file is never replaced.",
     "close": "Close lyrics",
     "empty": "No lyrics available",
     "empty_desc": "No lyrics were found for this track.",
+    "format_both": ".lrc and .lyricsfile.yaml",
+    "format_lrc": ".lrc (line by line)",
+    "format_lyricsfile": ".lyricsfile.yaml (word by word, else .lrc)",
     "no_track": "Nothing playing",
     "offline": "Connection unavailable",
+    "save": "Save lyrics",
+    "save_failed": "Lyrics not saved",
+    "save_format": "Save format",
+    "save_format_desc": "Any player reads .lrc; the Lyricsfile keeps word-by-word sync.",
+    "save_hint": "Save the lyrics next to the audio file",
+    "saved": "Lyrics saved",
+    "saved_already": "Already saved",
+    "saved_already_desc": "A lyrics file already sits next to this track: it was not replaced.",
     "search_again": "Search again",
     "searching": "Searching for lyrics",
     "searching_desc": "This may take a moment…",
-    "synced": "Synced"
+    "settings_group": "Lyrics",
+    "settings_group_hint": "Lyrics found online on LRCLIB",
+    "show_lines": "Show line by line",
+    "show_words": "Show word by word",
+    "synced": "Synced",
+    "word_sync": "Word-by-word lyrics",
+    "word_sync_desc": "When the lyrics allow it, the word being sung lights up in the accent colour.",
+    "word_synced": "Word by word"
   },
   "queue_panel": {
     "clear": "Clear queue",
@@ -2558,5 +2607,30 @@
     "password_note": "Your password isn't stored: RustMusic only keeps a fingerprint that lets it sign in without being able to recover it.",
     "connect": "Connect",
     "name": "Server name"
+  },
+  "quality_view": {
+    "tier_dsd": "DSD",
+    "tier_hires": "Hi-Res",
+    "tier_cd": "CD quality",
+    "tier_high": "High quality",
+    "tier_standard": "Standard",
+    "tier_unknown": "Unknown",
+    "rule_dsd": "DSF and DFF files",
+    "rule_hires": "Lossless, over 16 bits or over 48 kHz",
+    "rule_cd": "Lossless, 16 bits",
+    "rule_high": "Lossy, 224 kbps or more",
+    "rule_standard": "Lossy, under 224 kbps",
+    "rule_unknown": "Format or bitrate not available",
+    "kicker_tier": "Level",
+    "kicker_rate": "Sample rate",
+    "kicker_resolution": "Resolution",
+    "kicker_format": "Format",
+    "mixed_one": "1 mixed album",
+    "mixed_n": "{n} mixed albums",
+    "mix": "{name} mix",
+    "no_format": "No format",
+    "jump": "Show one level",
+    "empty": "No albums to sort",
+    "empty_desc": "Add music: each album is sorted by the quality of its files."
   }
 }

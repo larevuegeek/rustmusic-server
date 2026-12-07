@@ -14,10 +14,11 @@ use karbon::http::AppState;
 use karbon::security::AuthGuard;
 use serde_json::Value;
 
+use crate::entity::audio_lyrics::lyrics::SaveFormat;
 use crate::service::tags::{lyrics_service, metadata_lookup, rename_service, tag_batch, tag_editor, tag_image};
 use crate::repository::library::library_dirs_repository::LibraryDirRepository;
 use crate::request::tags::tags::{
-    CleanRequest, ImageUrlRequest, JournalQuery, MatchAlbumRequest, MetadataSearchQuery, PathQuery, PathsRequest,
+    CleanRequest, ImageUrlRequest, JournalQuery, LyricsSaveRequest, MatchAlbumRequest, MetadataSearchQuery, PathQuery, PathsRequest,
     PatternRequest, RenameApplyRequest, RenamePreviewRequest, SourceQuery, WriteBatchRequest, WriteEachRequest,
     WriteTagsRequest,
 };
@@ -223,6 +224,16 @@ impl TagsController {
     async fn lyrics_refresh(State(state): State<AppState>, profil: ActiveProfil, Json(payload): Json<PathQuery>) -> Reply {
         ensure_path(&state, &profil, &payload.path).await?;
         json(lyrics_service::refresh_lyrics(state.db.pool(), payload.path).await)
+    }
+
+    /// Enregistre à côté du fichier les paroles trouvées sur LRCLIB, sans rien remplacer.
+    #[karbon::post("/lyrics/save")]
+    async fn lyrics_save(State(state): State<AppState>, profil: ActiveProfil, Json(payload): Json<LyricsSaveRequest>) -> Reply {
+        let Some(format) = SaveFormat::from_key(&payload.format) else {
+            return invalid("format", "lyrics_format_unknown", "Format de paroles inconnu.");
+        };
+        ensure_path(&state, &profil, &payload.path).await?;
+        json(lyrics_service::save_lyrics(state.db.pool(), payload.path, format).await)
     }
 
     /// Albums d'une source de métadonnées (Deezer, MusicBrainz).

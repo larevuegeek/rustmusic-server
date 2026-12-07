@@ -27,6 +27,23 @@ pub async fn get_mix_tracks(
         .map_err(|e| format!("get_mix_tracks: {}", e))
 }
 
+/// Un mix pris dans des albums donnés (onglet Qualité). Les identifiants étrangers à
+/// la bibliothèque ne tirent rien : le tirage reste borné à `library_id`.
+pub async fn get_album_mix_tracks(
+    pool: &SqlitePool,
+    library_id: i64,
+    albums: Vec<String>,
+    limit: i64,
+) -> Result<Vec<TrackListRow>, String> {
+    if albums.is_empty() {
+        return Ok(Vec::new());
+    }
+    let albums_json = serde_json::to_string(&albums).map_err(|e| format!("get_album_mix_tracks: {e}"))?;
+    LibraryTrackRepository::find_album_mix_tracks(pool, library_id, &albums_json, limit.clamp(1, 200))
+        .await
+        .map_err(|e| format!("get_album_mix_tracks: {}", e))
+}
+
 pub async fn get_tracks_by_genre(
     pool: &SqlitePool,
     library_id: i64,

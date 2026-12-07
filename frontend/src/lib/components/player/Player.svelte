@@ -32,6 +32,8 @@
     import { popinStore } from "$lib/stores/ui/popin/popin.store";
     import { theme } from "$lib/stores/ui/theme.store";
     import { settingsStore } from "$lib/stores/settings/settings.store";
+    import { hiddenButtons } from "$lib/config/shownButtons";
+    import PlayerPlaylistButton from "$lib/components/player/PlayerPlaylistButton.svelte";
     import { eventToBinding, findAction, resolveShortcuts, type ShortcutAction } from "$lib/config/shortcuts";
     import { CHAINE, TEINTE, dsdLabel, isDsd, isTranscoded, minutesSeconds, pipelineMode, readableRate } from "$lib/utils/audioChain";
     import { dateToYear } from "$lib/utils/date";
@@ -40,6 +42,8 @@
 
     // ─── Lecteur réduit : la carte se retire vers la gauche, une vignette reste ───
     const reduit = $derived($settingsStore.player_collapsed === "true");
+    // Boutons masqués dans Apparence › Boutons affichés (#61)
+    const masques = $derived(hiddenButtons($settingsStore.hidden_buttons));
     // Pendant le glissement, le dock masque ce qui dépasse (les menus débordent sinon).
     let glissement = $state(false);
     function basculerReduit() {
@@ -68,6 +72,9 @@
     const artistLink = $derived(track?.library_artist_id && lib ? `/library/${lib}/artists/${track.library_artist_id}` : null);
     const annee = $derived(dateToYear(track?.year));
     const yearLink = $derived(annee && lib ? `/library/${lib}/years?year=${annee}` : null);
+    // Le genre suit l'année (« 2012 · Rock ») et ouvre sa page, comme l'année (#61).
+    const genre = $derived(track?.genre?.trim() || null);
+    const genreLink = $derived(genre && lib ? `/library/${lib}/genres/${encodeURIComponent(genre)}` : null);
 
     // ─── Ligne d'état ───
     const dsd = $derived(isDsd(track?.audio_format));
@@ -247,13 +254,26 @@
                                         {@render info(track.album, "text-(--lc-mu)", albumLink)}
                                     {/if}
                                 </span>
-                                {#if annee}
-                                    {#if yearLink}
-                                        <button type="button" class="self-start text-xs font-medium tabular-nums text-(--lc-mu) cursor-pointer hover:text-(--lc-tx2) hover:underline underline-offset-3"
-                                                title={$t("player.year_albums").replace("{y}", annee)} onclick={() => yearLink && goto(yearLink)}>{annee}</button>
-                                    {:else}
-                                        <span class="text-xs font-medium tabular-nums text-(--lc-mu)">{annee}</span>
-                                    {/if}
+                                {#if annee || genre}
+                                    <span class="flex items-center gap-1 min-w-0 text-xs font-medium text-(--lc-mu) whitespace-nowrap">
+                                        {#if annee}
+                                            {#if yearLink}
+                                                <button type="button" class="shrink-0 tabular-nums cursor-pointer hover:text-(--lc-tx2) hover:underline underline-offset-3"
+                                                        title={$t("player.year_albums").replace("{y}", annee)} onclick={() => yearLink && goto(yearLink)}>{annee}</button>
+                                            {:else}
+                                                <span class="shrink-0 tabular-nums">{annee}</span>
+                                            {/if}
+                                        {/if}
+                                        {#if annee && genre}<span class="shrink-0">·</span>{/if}
+                                        {#if genre}
+                                            {#if genreLink}
+                                                <button type="button" class="min-w-0 truncate text-left cursor-pointer hover:text-(--lc-tx2) hover:underline underline-offset-3"
+                                                        title={$t("player.genre_albums").replace("{g}", genre)} onclick={() => genreLink && goto(genreLink)}>{genre}</button>
+                                            {:else}
+                                                <span class="min-w-0 truncate">{genre}</span>
+                                            {/if}
+                                        {/if}
+                                    </span>
                                 {/if}
                             {:else if media}
                                 {@render info(media.title, "text-[17px] font-bold tracking-[-0.01em] text-(--lc-tx)", null)}
@@ -338,20 +358,27 @@
                     {#if episode}
                         <PlaybackSpeedButton />
                     {/if}
-                    {#if track}
+                    {#if track && !masques.has("player_add_playlist")}
+                        <PlayerPlaylistButton {track} class="{ib} max-sm:hidden" />
+                    {/if}
+                    {#if track && !masques.has("player_like")}
                         <button type="button" class="favori {ib} {track.favorite ? 'text-[#e2566a]! dark:text-[#ff7a88]!' : ''} max-sm:hidden" title={$t("player.like")} aria-label={$t("player.like")}
                                 aria-pressed={track.favorite} onclick={() => player.toggleLike(track)}>
                             <Icon icon={track.favorite ? "material-symbols-light:favorite-rounded" : "material-symbols-light:favorite-outline-rounded"} width="22" />
                         </button>
                     {/if}
+                    {#if !masques.has("player_queue")}
                     <button type="button" class="{ib} {$queuePanelOpened ? actif : ''}" title={$t("player.queue")} aria-label={$t("player.queue")} aria-pressed={$queuePanelOpened}
                             onclick={toggleQueuePanel}>
                         <Icon icon="material-symbols-light:queue-music-rounded" width="22" />
                     </button>
+                    {/if}
+                    {#if !masques.has("player_lyrics")}
                     <button type="button" class="{ib} {$lyricsPanelOpened ? actif : ''} max-sm:hidden" title={$t("player.lyrics")} aria-label={$t("player.lyrics")} aria-pressed={$lyricsPanelOpened}
                             onclick={toggleLyricsPanel}>
                         <Icon icon="material-symbols-light:lyrics-outline-rounded" width="22" />
                     </button>
+                    {/if}
                     <span class="w-px h-5.5 mx-2 shrink-0 bg-(--lc-trait) max-md:hidden"></span>
                     <PlayerSoundBar />
                 </div>

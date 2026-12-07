@@ -26,6 +26,7 @@ export const settingsSections: SettingsSection[] = [
     cles: [
       "play_on_start", "single_click_play", "resume_playback", "listen_threshold", "stream_quality", "gapless", "prevent_sleep",
       "system_media_controls", "show_notifications", "show_sleep_timer", "show_whats_new_button", "show_theme_toggle",
+      "lyrics_autosave", "lyrics_save_format", "lyrics_word_sync",
     ],
   },
   {
@@ -37,6 +38,7 @@ export const settingsSections: SettingsSection[] = [
       "show_open_buttons", "show_sidebar_playlists", "show_pinned_albums", "show_pinned_artists",
       "show_liked_in_playlists", "show_recent_in_playlists", "show_recent_in_home", "show_favorites",
       "library_tabs_position", "library_tabs", "sidebar_order", "sidebar_playlists_order", "pins_hint_dismissed",
+      "home_order", "home_hidden", "hidden_buttons",
       "mini_volume_layout", "blurred_backgrounds", "visual_effects",
     ],
   },

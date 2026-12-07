@@ -16,8 +16,7 @@
 
   const accueil = $derived(page.url.pathname === "/account");
   const courant = $derived(ongletCourant(page.url.pathname));
-  // La section ouverte reste visible même décochée : la rangée dit où l'on est.
-  const tabs = $derived(resolveTabs(readTabs($settingsStore.library_tabs), courant).filter((o) => libraryId != null || o.key === "playlists"));
+  const tabs = $derived(resolveTabs(readTabs($settingsStore.library_tabs)).filter((o) => libraryId != null || o.key === "playlists"));
 
   function navigateTab(key: LibraryTabKey) {
     if (libraryId != null) rememberTab(libraryId, key);

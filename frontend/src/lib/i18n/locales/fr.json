@@ -25,6 +25,14 @@
     "rename_title": "Renommer la bibliothèque"
   },
   "home": {
+    "customize": "Personnaliser",
+    "customize_done": "Terminé",
+    "customize_hint": "Masquez, réaffichez ou déplacez les blocs de l'accueil",
+    "widget_hidden": "Masqué",
+    "widget_up": "Monter",
+    "widget_down": "Descendre",
+    "widget_hide": "Masquer",
+    "widget_show": "Afficher",
     "forgotten_help": "Des titres que vous n'avez pas écoutés depuis longtemps",
     "resume_album_named": "Reprendre l'album : {name}",
     "subtitle_empty": "Votre bibliothèque est vide : ajoutez de la musique pour commencer.",
@@ -124,7 +132,8 @@
     "path_copied": "Chemin copié",
     "close_track": "Fermer le morceau",
     "size_mb": "{n} Mo",
-    "year_albums": "Les albums de {y}"
+    "year_albums": "Les albums de {y}",
+    "genre_albums": "Les albums du genre {g}"
   },
   "sleep": {
     "title": "Minuteur de veille",
@@ -183,7 +192,8 @@
     "no_album_genre": "Aucun album dans ce genre.",
     "year_none": "Aucun album daté de {y}",
     "years": "Années",
-    "mixes": "Mix"
+    "mixes": "Mix",
+    "quality": "Qualité"
   },
   "playlist_page": {
     "collection": "Collection",
@@ -284,6 +294,12 @@
     "name_placeholder": "Entrer un nom…"
   },
   "settings": {
+    "buttons_group": "Boutons affichés",
+    "buttons_group_hint": "Masquez les boutons dont vous ne vous servez pas",
+    "buttons_topbar": "Barre du haut",
+    "buttons_collapsed": "Barre latérale repliée",
+    "buttons_player": "Lecteur",
+    "button_history": "Précédent / Suivant",
     "title": "Paramètres",
     "general": "Général",
     "language": "Langue de l'interface",
@@ -1156,7 +1172,7 @@
     "play": "Lire",
     "pin": "Épingler dans la barre",
     "unpin": "Retirer de la barre",
-    "pinned": "Épinglé dans la barre latérale",
+    "pinned": "Épinglés",
     "unpinned": "Retiré de la barre latérale",
     "pin_playing_album": "Épingler l'album en cours",
     "pin_playing_artist": "Épingler l'artiste en cours",
@@ -1176,14 +1192,21 @@
     "footer_expand": "Développer",
     "pins_empty_title": "Épinglez vos favoris",
     "pins_empty_desc": "Clic droit sur un album ou un artiste → Épingler. Ils vous attendront ici.",
-    "pinned": "Épinglés",
     "organize_hint": "Glissez les sections et les playlists par leur poignée.",
     "organize_done": "Terminé",
     "organize_no_playlist": "Aucune playlist épinglée.",
     "move": "Déplacer",
     "move_up": "Monter",
     "move_down": "Descendre",
-    "organize_menu": "Organiser la barre latérale"
+    "organize_menu": "Organiser la barre latérale",
+    "edit_tiles": "Modifier les tuiles",
+    "edit_tiles_hint": "Glissez une tuile pour la déplacer, « − » pour la masquer.",
+    "edit_tiles_home": "L'accueil reste en tête.",
+    "edit_tile_move": "{name} : flèches pour déplacer, Suppr pour masquer",
+    "edit_tile_hide": "Masquer {name}",
+    "edit_tile_show": "Afficher {name}",
+    "edit_tiles_hidden": "Masquées",
+    "edit_tiles_done": "Terminé"
   },
   "library_importing": {
     "kicker": "Import en cours",
@@ -1296,7 +1319,11 @@
     "mixes_one": "mix",
     "mixes_n": "mix",
     "own_mixes_one": "mix créé",
-    "own_mixes_n": "mix créés"
+    "own_mixes_n": "mix créés",
+    "levels_one": "niveau",
+    "levels_n": "niveaux",
+    "no_quality_one": "album sans info",
+    "no_quality_n": "albums sans info"
   },
   "albums_view": {
     "play_named": "Lire {name}",
@@ -1325,7 +1352,8 @@
     "no_match": "Aucun album ne correspond.",
     "clear_filters": "Effacer les filtres",
     "unknown_artist": "Artiste inconnu",
-    "untagged": "Sans genre"
+    "untagged": "Sans genre",
+    "quality_clear": "Retirer le filtre de qualité"
   },
   "tracks_view": {
     "search": "Titre, artiste, album…",
@@ -1411,7 +1439,8 @@
   },
   "composers_view": {
     "mode_label": "Afficher",
-    "mode_artists": "Artistes",
+    "mode_artists": "Tous les artistes",
+    "mode_album_artists": "Artistes d'album",
     "mode_composers": "Compositeurs",
     "filter": "Filtrer {n} compositeurs…",
     "kicker": "Compositeur",
@@ -1805,15 +1834,35 @@
     "track_queued": "Le morceau a été ajouté à la suite"
   },
   "lyrics": {
+    "autosave": "Enregistrer les paroles automatiquement",
+    "autosave_desc": "Les paroles trouvées sur LRCLIB sont écrites à côté du fichier audio quand il n'en a pas. Un fichier existant n'est jamais remplacé.",
     "close": "Fermer les paroles",
     "empty": "Pas de paroles disponibles",
     "empty_desc": "Aucune parole n'a été trouvée pour ce morceau.",
+    "format_both": ".lrc et .lyricsfile.yaml",
+    "format_lrc": ".lrc (ligne à ligne)",
+    "format_lyricsfile": ".lyricsfile.yaml (mot à mot, sinon .lrc)",
     "no_track": "Aucun morceau en lecture",
     "offline": "Connexion indisponible",
+    "save": "Enregistrer les paroles",
+    "save_failed": "Paroles non enregistrées",
+    "save_format": "Format d'enregistrement",
+    "save_format_desc": "Le .lrc se lit dans tous les lecteurs ; le Lyricsfile garde la synchronisation mot à mot.",
+    "save_hint": "Enregistrer les paroles à côté du fichier audio",
+    "saved": "Paroles enregistrées",
+    "saved_already": "Déjà enregistrées",
+    "saved_already_desc": "Un fichier de paroles existe déjà à côté du morceau : il n'a pas été remplacé.",
     "search_again": "Rechercher à nouveau",
     "searching": "Recherche des paroles",
     "searching_desc": "Cela peut prendre un instant…",
-    "synced": "Synchronisé"
+    "settings_group": "Paroles",
+    "settings_group_hint": "Paroles trouvées en ligne sur LRCLIB",
+    "show_lines": "Afficher ligne à ligne",
+    "show_words": "Afficher mot à mot",
+    "synced": "Synchronisé",
+    "word_sync": "Paroles mot à mot",
+    "word_sync_desc": "Quand les paroles le permettent, le mot chanté s'illumine dans la couleur d'accent.",
+    "word_synced": "Mot à mot"
   },
   "queue_panel": {
     "clear": "Vider la file",
@@ -2558,5 +2607,30 @@
     "password_note": "Le mot de passe n'est pas enregistré : RustMusic garde seulement une empreinte, qui permet de se connecter sans pouvoir le retrouver.",
     "connect": "Se connecter",
     "name": "Nom du serveur"
+  },
+  "quality_view": {
+    "tier_dsd": "DSD",
+    "tier_hires": "Hi-Res",
+    "tier_cd": "Qualité CD",
+    "tier_high": "Haute qualité",
+    "tier_standard": "Standard",
+    "tier_unknown": "Inconnue",
+    "rule_dsd": "Fichiers DSF et DFF",
+    "rule_hires": "Sans perte, plus de 16 bits ou plus de 48 kHz",
+    "rule_cd": "Sans perte, 16 bits",
+    "rule_high": "Avec perte, 224 kbit/s ou plus",
+    "rule_standard": "Avec perte, moins de 224 kbit/s",
+    "rule_unknown": "Format ou débit non renseigné",
+    "kicker_tier": "Niveau",
+    "kicker_rate": "Fréquence",
+    "kicker_resolution": "Résolution",
+    "kicker_format": "Format",
+    "mixed_one": "1 album mixte",
+    "mixed_n": "{n} albums mixtes",
+    "mix": "Mix {name}",
+    "no_format": "Sans format",
+    "jump": "Afficher un niveau",
+    "empty": "Aucun album à classer",
+    "empty_desc": "Ajoutez de la musique : chaque album sera rangé selon la qualité de ses fichiers."
   }
 }

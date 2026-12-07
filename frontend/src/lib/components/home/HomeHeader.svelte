@@ -4,7 +4,7 @@
   import { formatNumber } from "$lib/utils/format";
   import type { LibraryStats } from "$lib/types/response/library";
 
-  let { nom, libraryId, stats, onajouter, sousTitre = null, bouton = true }: {
+  let { nom, libraryId, stats, onajouter, sousTitre = null, bouton = true, edition = false, onedition }: {
     nom: string | null | undefined;
     libraryId: number | null;
     stats: LibraryStats | null;
@@ -12,6 +12,9 @@
     sousTitre?: string | null;
     /** Sans droit d'ajouter des dossiers (profil non administrateur), pas de bouton. */
     bouton?: boolean;
+    /** Mode personnalisation de l'accueil ; sans `onedition`, pas de bouton « Personnaliser ». */
+    edition?: boolean;
+    onedition?: () => void;
   } = $props();
 
   function greeting(): string {
@@ -22,6 +25,10 @@
     return $t("home.greeting_evening");
   }
 
+
+  const secondaire = `h-10 px-4 rounded-full text-sm font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap
+                      bg-neutral-900/6 hover:bg-neutral-900/10 text-neutral-900
+                      dark:bg-white/10 dark:hover:bg-white/16 dark:text-white transition-colors`;
 
   // Chaque chiffre mène à la vue qui le détaille.
   const chiffres = $derived(stats && libraryId ? [
@@ -60,13 +67,28 @@
   {/if}
 
   <!-- Même famille que les boutons secondaires du hero ; seul le « + » porte l'accent. -->
-  {#if bouton}
-  <button type="button" onclick={onajouter}
-          class="@3xl:col-start-2 @3xl:row-start-1 self-center justify-self-start @3xl:justify-self-end mt-3 @3xl:mt-0
-                 h-10 px-4 rounded-full text-sm font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap
-                 bg-neutral-900/6 hover:bg-neutral-900/10 text-neutral-900
-                 dark:bg-white/10 dark:hover:bg-white/16 dark:text-white transition-colors">
-    <Icon icon="lucide:plus" width={16} class="text-accent-600 dark:text-accent-500" /> {$t("home.add_music")}
-  </button>
+  {#if bouton || onedition}
+  <div class="@3xl:col-start-2 @3xl:row-start-1 self-center justify-self-start @3xl:justify-self-end mt-3 @3xl:mt-0
+              flex items-center gap-2">
+    {#if onedition}
+      {#if edition}
+        <button type="button" onclick={onedition}
+                class="h-10 px-4 rounded-full text-sm font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap
+                       bg-(--rg-g) hover:brightness-110 text-(--rg-on-g) transition">
+          <Icon icon="lucide:check" width={16} /> {$t("home.customize_done")}
+        </button>
+      {:else}
+        <button type="button" onclick={onedition} title={$t("home.customize_hint")}
+                class={secondaire}>
+          <Icon icon="material-symbols:tune-rounded" width={16} class="text-accent-600 dark:text-accent-500" /> {$t("home.customize")}
+        </button>
+      {/if}
+    {/if}
+    {#if bouton}
+      <button type="button" onclick={onajouter} class={secondaire}>
+        <Icon icon="lucide:plus" width={16} class="text-accent-600 dark:text-accent-500" /> {$t("home.add_music")}
+      </button>
+    {/if}
+  </div>
   {/if}
 </header>

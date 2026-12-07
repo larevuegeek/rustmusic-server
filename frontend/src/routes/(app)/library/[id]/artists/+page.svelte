@@ -31,6 +31,9 @@ const libraryId = $derived(data.library.id);
 const isAdmin = $derived(data.me?.user.role === "admin");
 const artistes = $derived(data.artists);
 const compositeurs = $derived(data.composers);
+// Artistes d'album (#61) : ceux qui portent au moins un album (tag « artiste de l'album »,
+// à défaut le premier artiste des pistes) ; une liste plus courte que tous les artistes.
+const artistesAlbum = $derived(artistes.filter((a) => a.total_albums > 0));
 
 // ─── Tri (retenu d'une visite à l'autre) ───
 type Tri = "name" | "albums" | "tracks" | "duration";
@@ -55,10 +58,15 @@ function clearFilters() {
   sansPortrait = false;
 }
 
-// ─── Artistes ou compositeurs : l'adresse (`?mode=composers`, aussi atteinte par /composers), sinon le dernier choix ───
+// ─── Tous les artistes, artistes d'album ou compositeurs : l'adresse (`?mode=…`, aussi atteinte
+// par /composers), sinon le dernier choix ───
 const CLE_MODE = "artistes:rayon";
 const mode = $derived(page.url.searchParams.get("mode") ?? readLocal(CLE_MODE, "artists"));
 const parCompositeur = $derived(mode === "composers" && compositeurs.length > 0);
+const parAlbum = $derived(mode === "album_artists");
+const liste = $derived(parCompositeur ? compositeurs : parAlbum ? artistesAlbum : artistes);
+// Le choix n'a de sens que si les listes diffèrent.
+const montrerRayons = $derived(compositeurs.length > 0 || artistesAlbum.length !== artistes.length);
 function setTab(v: string) {
   if (v !== mode) clearFilters();
   writeLocal(CLE_MODE, v);
@@ -77,7 +85,7 @@ const TRI_FN: Record<Tri, (x: Entree, y: Entree) => number> = {
   duration: (x, y) => (y.a.total_duration ?? 0) - (x.a.total_duration ?? 0) || byName(x, y),
 };
 const tries = $derived(
-  (parCompositeur ? compositeurs : artistes)
+  (liste as (Artist | ComposerView)[])
     .map((a: Artist | ComposerView) => ({ a, cle: sortKey(a.name), lettre: sortLetter(a.name), nom: (a.name ?? "").toLowerCase() }))
     .sort(TRI_FN[tri]),
 );
@@ -121,15 +129,16 @@ function goToLetter(l: string) {
     <!-- ─── Outils : une ligne si la place le permet ; sinon recherche + vue en haut, filtres dessous ─── -->
     <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
       <div class="flex flex-wrap items-center gap-2.5">
-        {#if compositeurs.length}
-          <ModeSwitch class="order-0" label={$t("composers_view.mode_label")} value={parCompositeur ? "composers" : "artists"} onchange={setTab} labelClass="@max-4xl:hidden"
+        {#if montrerRayons}
+          <ModeSwitch class="order-0" label={$t("composers_view.mode_label")} value={parCompositeur ? "composers" : parAlbum ? "album_artists" : "artists"} onchange={setTab} labelClass="@max-4xl:hidden"
                       options={[
                         { value: "artists", label: $t("composers_view.mode_artists"), icon: "material-symbols:artist-outline-rounded", count: formatNumber(artistes.length) },
-                        { value: "composers", label: $t("composers_view.mode_composers"), icon: "material-symbols:stylus-note-rounded", count: formatNumber(compositeurs.length) },
+                        { value: "album_artists", label: $t("composers_view.mode_album_artists"), icon: "material-symbols:album-outline-rounded", count: formatNumber(artistesAlbum.length) },
+                        ...(compositeurs.length ? [{ value: "composers", label: $t("composers_view.mode_composers"), icon: "material-symbols:stylus-note-rounded", count: formatNumber(compositeurs.length) }] : []),
                       ]} />
         {/if}
         <SearchField bind:value={recherche} class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36"
-                     placeholder={parCompositeur ? $t("composers_view.filter", { n: formatNumber(compositeurs.length) }) : $t("artists_view.filter", { n: formatNumber(artistes.length) })}
+                     placeholder={parCompositeur ? $t("composers_view.filter", { n: formatNumber(compositeurs.length) }) : $t("artists_view.filter", { n: formatNumber(liste.length) })}
                      clearLabel={$t("artists_view.clear_filters")} />
 
         <div class="order-2 @max-2xl:order-4 @max-2xl:basis-full flex flex-wrap items-center gap-2.5">

@@ -19,6 +19,11 @@ export function activeLine(lines: LrcLine[], position: number): number {
     return lines.findLastIndex((l) => l.time <= position + 0.2);
 }
 
+/** Le mot chanté à `ms` dans sa ligne : le dernier commencé, -1 avant le premier. */
+export function activeWord(words: { start_ms: number }[], ms: number): number {
+    return words.findLastIndex((w) => w.start_ms <= ms);
+}
+
 /** Libellé de la source des paroles (clés de la 0.4). */
 export const LYRICS_SOURCES: Record<string, string> = {
     embedded: "mini.src_embedded",

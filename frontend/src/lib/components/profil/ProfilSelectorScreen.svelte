@@ -295,7 +295,7 @@
                 aria-current={courant?.id === p.id ? "true" : undefined}
                 onclick={() => (gestion ? switchToEdit(p) : selectProfile(p))}
               >
-                <span class="visage relative size-33 sm:size-44 rounded-[28px] sm:rounded-[36px] overflow-hidden flex items-center justify-center text-white"
+                <span class="visage relative size-33 sm:size-44 rounded-full overflow-hidden flex items-center justify-center text-white"
                       style="background: {p.color}; --lueur: {p.color}8c;">
                   {#if avatarUrl(p)}
                     <img src={avatarUrl(p)} alt="" class="absolute inset-0 w-full h-full object-cover" draggable="false" />
@@ -326,7 +326,7 @@
             <!-- Ajouter un profil -->
             <button type="button" onclick={switchToCreate}
                     class="tuile ajout group flex flex-col items-center gap-4.5 cursor-pointer outline-none">
-              <span class="size-33 sm:size-44 rounded-[28px] sm:rounded-[36px] flex items-center justify-center transition-colors
+              <span class="size-33 sm:size-44 rounded-full flex items-center justify-center transition-colors
                            border-[1.5px] border-dashed border-(--rg-bd2) dark:border-white/14 bg-black/[0.02] dark:bg-white/3
                            group-hover:bg-(--rg-s2) dark:group-hover:bg-white/6 group-hover:border-(--rg-mu2) dark:group-hover:border-white/22">
                 <span class="size-15 rounded-full flex items-center justify-center transition-colors
@@ -373,7 +373,7 @@
           </button>
 
           <div class="flex-1 flex flex-col items-center justify-center gap-5.5 py-6 md:pl-2">
-            <span class="relative size-33 md:size-44 rounded-[28px] md:rounded-[36px] overflow-hidden flex items-center justify-center text-white transition-[background,box-shadow] duration-200"
+            <span class="relative size-33 md:size-44 rounded-full overflow-hidden flex items-center justify-center text-white transition-[background,box-shadow] duration-200"
                   style="background: {color}; box-shadow: 0 0 0 1px rgba(255,255,255,0.12) inset, 0 24px 60px -16px {glow};" aria-hidden="true">
               {#if imageFiche}
                 <img src={imageFiche} alt="" class="absolute inset-0 w-full h-full object-cover" draggable="false" />

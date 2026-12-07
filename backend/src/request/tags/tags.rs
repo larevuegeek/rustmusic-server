@@ -13,6 +13,13 @@ pub struct PathQuery {
     pub path: String,
 }
 
+/// Payload de POST /api/tags/lyrics/save : `format` vaut `lrc`, `lyricsfile` ou `both`.
+#[derive(Debug, Deserialize)]
+pub struct LyricsSaveRequest {
+    pub path: String,
+    pub format: String,
+}
+
 /// Payload de POST /api/tags/workshop : les fichiers à charger dans l'atelier.
 #[derive(Debug, Deserialize)]
 pub struct PathsRequest {

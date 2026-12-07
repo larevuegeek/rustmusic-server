@@ -7,7 +7,8 @@
   import { t, lang } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import { sendJson } from "$lib/api/json";
-  import { importM3u, setPinned } from "$lib/actions/playlist/PlaylistAction";
+  import { importM3u, playlistTracks, setPinned } from "$lib/actions/playlist/PlaylistAction";
+  import { handleTracksPlay } from "$lib/actions/library/PlayAction";
   import { couverturesPlaylists } from "$lib/stores/playlist/covers.store";
   import { liked } from "$lib/stores/playlist/like.store";
   import { recent } from "$lib/stores/recent/recent.store";
@@ -194,6 +195,7 @@
           <PlaylistCard liste={!grille} href={`/playlist/${p.id}`} nom={p.name} sousTitre={subtitle(p)}
                         couleur={p.color} icone={p.icon} auto={p.is_smart} couvertures={$couverturesPlaylists[`playlist:${p.id}`] ?? []}
                         epinglee={p.pinned} onepingler={() => setPinned(p.id, !p.pinned)}
+                        onlire={async () => handleTracksPlay(await playlistTracks(p.id))}
                         onmenu={(x, y) => (menu = { x, y, playlist: p })}
                         selected={$selectionStore.groupes.has(playlistKey(p.id))} onselect={() => toggleGroupSelection("playlist", 0, String(p.id))} />
         {/each}

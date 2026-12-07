@@ -71,7 +71,7 @@ pub struct MoveOptions {
 ///
 /// Un `.lrc` laissé derrière, ce sont les paroles perdues — et elles ne se
 /// retrouvent pas, puisque c'est le nom du fichier qui les relie au morceau.
-const TRACK_SIDECARS: [&str; 2] = ["lrc", "cue"];
+const TRACK_SIDECARS: [&str; 3] = ["lrc", "lyricsfile.yaml", "cue"];
 
 /// Fichiers qui appartiennent au dossier de l'album, pas à une piste.
 ///

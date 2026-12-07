@@ -11,6 +11,7 @@ import { sendJson } from "$lib/api/json";
 import { readLocal, writeLocal } from "$lib/utils/storage";
 import { debounced } from "$lib/utils/debounced.svelte";
 import { hiResLabel } from "$lib/utils/audioFormat";
+import { matchesPick, pickLabel, tierByKey, type QualityPick } from "$lib/utils/quality";
 import { sortKey, sortLetter, comparerNaturel } from "$lib/utils/sortKey";
 import { libraryStore } from "$lib/stores/library/library.store";
 import { ordreAlbums } from "$lib/stores/library/albumOrder.store";
@@ -62,15 +63,32 @@ let genre = $state<string | null>(untrack(() => page.url.searchParams.get("genre
 // L'année vient de l'adresse (?annee=1991, depuis un album) : elle se partage et survit au retour.
 const annee = $derived(Number(page.url.searchParams.get("annee")) || null);
 
+// Depuis l'onglet Qualité : `?quality=hires&group=24/96`, ou le niveau seul.
+const qualite = $derived.by((): QualityPick | null => {
+  const niveau = tierByKey(page.url.searchParams.get("quality"));
+  return niveau ? { tier: niveau.key, group: page.url.searchParams.get("group") } : null;
+});
+
 let menuGenre = $state(false);
 let menuAnnee = $state(false);
 
+/** Change les filtres portés par l'adresse (année, qualité) sans quitter la page. */
+function setParams(change: (p: URLSearchParams) => void) {
+  const url = new URL(page.url.href);
+  change(url.searchParams);
+  goto(url.pathname + url.search, { replaceState: true, noScroll: true, keepFocus: true });
+}
+
 function selectYear(y: number | null) {
   menuAnnee = false;
-  const url = new URL(page.url.href);
-  if (y) url.searchParams.set("annee", String(y));
-  else url.searchParams.delete("annee");
-  goto(url.pathname + url.search, { replaceState: true, noScroll: true, keepFocus: true });
+  setParams((p) => (y ? p.set("annee", String(y)) : p.delete("annee")));
+}
+
+function clearQuality() {
+  setParams((p) => {
+    p.delete("quality");
+    p.delete("group");
+  });
 }
 
 const albums = $derived(data.albums);
@@ -109,6 +127,7 @@ const tries = $derived(
   albums.map((a) => ({ a, cle: sortKey(a.title), lettre: sortLetter(a.title), texte: `${a.title} ${a.artist ?? ""} ${a.genre ?? ""}`.toLowerCase() })).sort(TRI_FN[tri]),
 );
 
+const sansFormat = $derived($t("quality_view.no_format"));
 const filtres = $derived.by(() => {
   const q = cherche.valeur.trim().toLowerCase();
   return tries.filter(({ a, texte }) =>
@@ -117,16 +136,19 @@ const filtres = $derived.by(() => {
     (!compilations || a.album_type === "compilation") &&
     (!sansPochette || !a.cover_url) &&
     (!genre || (genre === SANS_GENRE ? !a.genre : a.genre?.toLowerCase() === genre.toLowerCase())) &&
-    (!annee || a.year === annee));
+    (!annee || a.year === annee) &&
+    (!qualite || matchesPick(a, qualite, sansFormat)));
 });
 const visibles = $derived(filtres.map((e) => e.a));
 
-const filtresActifs = $derived(!!recherche.trim() || hiRes || compilations || sansPochette || !!genre || !!annee);
+const filtresActifs = $derived(!!recherche.trim() || hiRes || compilations || sansPochette || !!genre || !!annee || !!qualite);
 function clearFilters() {
   recherche = "";
   hiRes = compilations = sansPochette = false;
   genre = null;
-  if (annee) selectYear(null);
+  if (annee || qualite) {
+    setParams((p) => ["annee", "quality", "group"].forEach((k) => p.delete(k)));
+  }
 }
 
 // La page d'un album parcourt ses voisins dans cet ordre.
@@ -224,6 +246,14 @@ function goToLetter(l: string) {
                 {/each}
               </Menu>
             </div>
+          {/if}
+
+          {#if qualite}
+            <!-- Depuis l'onglet Qualité : un clic retire le filtre. -->
+            <FilterChip icon="material-symbols:high-quality-outline-rounded" pressed title={$t("albums_view.quality_clear")} onclick={clearQuality}>
+              <span class="max-w-48 truncate">{pickLabel($t(`quality_view.tier_${qualite.tier}`), qualite.group)}</span>
+              <Icon icon="material-symbols:close-rounded" width="15" />
+            </FilterChip>
           {/if}
 
           {#if sansPochette && manquantes > 0}

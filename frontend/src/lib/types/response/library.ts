@@ -140,6 +140,15 @@ export type AlbumListRow = {
     participation: boolean;
     max_bits: number | null;
     max_sample_rate: number | null;
+    /** Onglet Qualité : rangs du morceau le plus faible et du meilleur (6 DSD … 2 Standard). */
+    quality_min?: number | null;
+    quality_max?: number | null;
+    min_bits?: number | null;
+    min_sample_rate?: number | null;
+    /** Débit moyen (kbit/s) des morceaux avec perte. */
+    lossy_bitrate?: number | null;
+    /** Formats distincts en capitales, séparés par des virgules. */
+    formats?: string | null;
     created_at: string;
 };
 

@@ -873,6 +873,38 @@ impl LibraryTrackRepository {
             _ => return Ok(Vec::new()),
         };
 
+        let mut numbers: Vec<i64> = Vec::new();
+        if kind == "decennie" {
+            numbers.extend([decade.unwrap_or_default(), decade.unwrap_or_default()]);
+        }
+        if kind == "annee" {
+            numbers.push(year.unwrap_or_default());
+        }
+        Self::draw_mix(pool, library_id, &criterion, &texts, &numbers, limit).await
+    }
+
+    /// Un mix pris dans une liste d'albums (un niveau de l'onglet Qualité, un de ses
+    /// groupes), varié en artistes comme les autres. `albums_json` : `["id", …]`.
+    pub async fn find_album_mix_tracks(
+        pool: &sqlx::SqlitePool,
+        library_id: i64,
+        albums_json: &str,
+        limit: i64,
+    ) -> Result<Vec<TrackListRow>, sqlx::Error> {
+        let criterion = "lt.library_album_id IN (SELECT value FROM json_each(?))";
+        Self::draw_mix(pool, library_id, criterion, &[albums_json.to_string()], &[], limit).await
+    }
+
+    /// Tirage au hasard des titres qui répondent à `criterion` (ses paramètres : les
+    /// textes, puis les nombres), puis variété des artistes.
+    async fn draw_mix(
+        pool: &sqlx::SqlitePool,
+        library_id: i64,
+        criterion: &str,
+        texts: &[String],
+        numbers: &[i64],
+        limit: i64,
+    ) -> Result<Vec<TrackListRow>, sqlx::Error> {
         let sql = format!(r#"
             SELECT
                 lt.id AS id, lt.title AS title, lt.title_normalized AS title_normalized,
@@ -903,14 +935,11 @@ impl LibraryTrackRepository {
         "#);
 
         let mut query = sqlx::query_as::<_, TrackListRow>(sqlx::AssertSqlSafe(sql)).bind(library_id);
-        for t in &texts {
+        for t in texts {
             query = query.bind(t);
         }
-        if kind == "decennie" {
-            query = query.bind(decade).bind(decade);
-        }
-        if kind == "annee" {
-            query = query.bind(year);
+        for n in numbers {
+            query = query.bind(n);
         }
         // Tirage large, puis variété : un artiste ne remplit pas le mix à lui seul.
         let draw = query.bind((limit * 6).min(1200)).fetch_all(pool).await?;

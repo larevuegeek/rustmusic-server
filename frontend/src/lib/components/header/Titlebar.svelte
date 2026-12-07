@@ -13,11 +13,14 @@
     import SwitchTheme from "$lib/components/ui/input/SwitchTheme.svelte";
     import WhatsNewButton from "$lib/components/whatsnew/WhatsNewButton.svelte";
     import { settingsStore } from "$lib/stores/settings/settings.store";
+    import { hiddenButtons } from "$lib/config/shownButtons";
     import { miniPlayerActive, toggleMiniPlayer } from "$lib/stores/ui/miniPlayer.store";
     import { shellSettings } from "$lib/stores/ui/shellSettings.store";
     import { sidebarOpen } from "$lib/stores/ui/sidebar.store";
 
     const replie = $derived($shellSettings.sidebar_collapsed);
+    // Boutons masqués dans Apparence › Boutons affichés (#61)
+    const masques = $derived(hiddenButtons($settingsStore.hidden_buttons));
 </script>
 
 {#snippet separateur()}
@@ -33,6 +36,7 @@
          le logo, presque collé ; caché sur mobile, où la barre s'ouvre par le menu. -->
     <div class="sidebar hidden sm:flex items-center gap-1 h-full pl-5 pr-3 shrink-0">
         <a href="/account" class="flex" aria-label={$t("nav.home")}><LogoRustMusic width={140} /></a>
+        {#if !masques.has("topbar_sidebar")}
         <span class="hidden md:flex">
             <SidebarButton
                 icon={replie ? "material-symbols:left-panel-open-outline-rounded" : "material-symbols:left-panel-close-outline-rounded"}
@@ -41,6 +45,7 @@
                 onclick={() => shellSettings.toggle("sidebar_collapsed")}
             />
         </span>
+        {/if}
     </div>
 
     <span class="hidden sm:flex">{@render separateur()}</span>
@@ -58,6 +63,7 @@
             <Icon icon={$sidebarOpen ? "lucide:x" : "lucide:menu"} class="h-5 w-5" />
         </button>
 
+        {#if !masques.has("topbar_history")}
         <div class="hidden sm:flex items-center gap-0.5">
             {#each [
                 { action: () => history.back(), icone: "heroicons:chevron-left", label: $t("profil.back") },
@@ -75,6 +81,7 @@
                 </button>
             {/each}
         </div>
+        {/if}
 
         <!-- La recherche passe avant le reste : nom du profil et « Ctrl K » cèdent d'abord. -->
         <div class="flex-1 min-w-40 max-w-140">
@@ -84,6 +91,7 @@
         <div class="ml-auto shrink-0 flex items-center gap-1 md:gap-2">
             <!-- Boutons facultatifs de la 0.4 : chacun se masque depuis les réglages (Général). -->
             {#if $settingsStore.show_sleep_timer !== "false"}<SleepTimerButton />{/if}
+            {#if !masques.has("topbar_mini")}
             <button
                 type="button"
                 class="hidden sm:flex items-center justify-center w-8 h-8 rounded-full cursor-pointer transition-colors
@@ -95,6 +103,7 @@
             >
                 <Icon icon="lucide:picture-in-picture-2" width="17" />
             </button>
+            {/if}
             {#if $settingsStore.show_whats_new_button !== "false"}<span class="hidden sm:flex"><WhatsNewButton /></span>{/if}
             {#if $settingsStore.show_theme_toggle !== "false"}<span class="hidden sm:flex"><SwitchTheme /></span>{/if}
             <ProfilSelectorInput />

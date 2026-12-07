@@ -208,6 +208,25 @@ html.dark { color-scheme: dark; }
 .contrast .lyric-line, .contrast .lyric-future { color: rgba(255, 255, 255, 0.82) !important; }
 .contrast .lyric-past { color: rgba(255, 255, 255, 0.55) !important; filter: none; }
 
+/* Mot à mot (Lyricsfile) : dans la ligne chantée, le mot en cours prend l'accent et rebondit. */
+.lyric-word { display: inline-block; white-space: pre; transition: color 180ms ease-out, opacity 180ms ease-out; }
+.lyric-word-sung { color: rgb(255, 255, 255); }
+.lyric-word-todo { color: rgba(255, 255, 255, 0.42); text-shadow: none; }
+.lyric-word-now {
+  color: var(--color-accent-300);
+  text-shadow: 0 0 24px color-mix(in oklab, var(--color-accent-400) 55%, transparent), 0 4px 30px rgba(0, 0, 0, 0.6);
+  animation: lyric-word-bounce 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.contrast .lyric-word-todo { color: rgba(255, 255, 255, 0.7); }
+@keyframes lyric-word-bounce {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-0.08em) scale(1.06); }
+  100% { transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyric-word-now { animation: none; }
+}
+
 /* Contraste élevé : les flous d'arrière-plan brouillent le texte posé dessus. */
 .contrast :is(.sidebar, .lecteur, .sb-menu, .shell-panneau) * {
   backdrop-filter: none !important;
