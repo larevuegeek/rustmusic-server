@@ -46,8 +46,11 @@ pub fn build_config() -> anyhow::Result<Config> {
         config.db_name = database.display().to_string();
     }
 
+    //Le secret suit la base utilisée (DB_NAME compris) : dans Docker, /data, sinon il
+    //vivait dans le conteneur et disparaissait à chaque mise à jour de l'image
     if std::env::var("JWT_SECRET").is_err() {
-        let secret_path = database.with_file_name(SECRET_FILE);
+        let secret_path = Path::new(&config.db_name).with_file_name(SECRET_FILE);
+        adopt_previous_secret(&database.with_file_name(SECRET_FILE), &secret_path);
         config.jwt_secret = load_or_create_secret(&secret_path)
             .with_context(|| format!("secret du serveur ({})", secret_path.display()))?;
     }
@@ -116,6 +119,24 @@ fn load_or_create_secret(path: &Path) -> anyhow::Result<String> {
     Ok(secret)
 }
 
+/// Jusqu'à la 0.5.5, le secret restait dans le dossier de données par défaut même
+/// quand `DB_NAME` plaçait la base ailleurs (services systemd et Windows) : il est
+/// repris à côté de la base, pour que les sessions et appairages en cours restent valables.
+fn adopt_previous_secret(previous: &Path, path: &Path) {
+    if previous == path || path.exists() {
+        return;
+    }
+    let Ok(existing) = std::fs::read_to_string(previous) else { return };
+    let secret = existing.trim();
+    if is_weak_secret(secret) {
+        return;
+    }
+    match write_private(path, secret) {
+        Ok(()) => tracing::info!("Secret du serveur repris de {} : {}", previous.display(), path.display()),
+        Err(e) => tracing::warn!("Secret du serveur non repris de {} : {e}", previous.display()),
+    }
+}
+
 /// Écrit un fichier lisible par le seul compte du serveur (Unix).
 fn write_private(path: &Path, content: &str) -> std::io::Result<()> {
     std::fs::write(path, content)?;
@@ -146,6 +167,30 @@ mod tests {
         assert_ne!(load_or_create_secret(&path).unwrap(), "court");
 
         let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn previous_secret_is_adopted_next_to_the_database_once() {
+        let dir = std::env::temp_dir().join(format!("rustmusic-secret-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (previous, path) = (dir.join("old.secret"), dir.join("server.secret"));
+
+        //Rien à reprendre : un secret neuf est créé
+        adopt_previous_secret(&previous, &path);
+        assert!(!path.exists());
+
+        //L'ancien secret est repris tel quel…
+        let old = Crypto::random_token(64);
+        std::fs::write(&previous, &old).unwrap();
+        adopt_previous_secret(&previous, &path);
+        assert_eq!(load_or_create_secret(&path).unwrap(), old);
+
+        //…mais n'écrase jamais celui qui est déjà à côté de la base
+        std::fs::write(&previous, Crypto::random_token(64)).unwrap();
+        adopt_previous_secret(&previous, &path);
+        assert_eq!(load_or_create_secret(&path).unwrap(), old);
+
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
 

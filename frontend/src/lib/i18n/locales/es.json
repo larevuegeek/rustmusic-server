@@ -96,7 +96,26 @@
     "decade_short": "{d}",
     "decade_name": "Años {d}",
     "decade_kind": "Álbumes publicados entre {a} y {b}",
-    "all_years": "Todos los años"
+    "all_years": "Todos los años",
+    "customize_title": "Personalizar el inicio",
+    "customize_help": "Arrastra un bloque para moverlo, tira de su borde para cambiar su tamaño.",
+    "layouts": "Diseños",
+    "layout_balanced": "Equilibrado",
+    "layout_dashboard": "Panel",
+    "layout_clean": "Minimalista",
+    "layout_default": "Predeterminado",
+    "hidden_blocks": "Bloques ocultos",
+    "no_hidden_block": "Ninguno: todos los bloques están visibles",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "free_space": "Espacio libre: suelta un bloque aquí o amplía el de al lado",
+    "resize_width": "Arrastra para ensanchar o estrechar",
+    "resize_height": "Arrastra para hacerlo más alto o más bajo · doble clic: altura automática",
+    "size_s": "1 columna",
+    "size_n": "{n} columnas",
+    "size_full": "Toda la fila",
+    "height_px": "Altura {n} px",
+    "recents_aria": "Álbumes escuchados antes"
   },
   "player": {
     "output_title": "Salida de audio: {name}",
@@ -1142,7 +1161,8 @@
     "deleted": "Playlist eliminada",
     "empty": "Esta playlist está vacía",
     "options": "Opciones de visualización",
-    "display_settings": "Ajustes de visualización…"
+    "display_settings": "Ajustes de visualización…",
+    "builtin": "Accesos directos"
   },
   "sidebar": {
     "scanning_percent": "Escaneando {n} %",
@@ -1206,7 +1226,8 @@
     "edit_tile_hide": "Ocultar {name}",
     "edit_tile_show": "Mostrar {name}",
     "edit_tiles_hidden": "Ocultos",
-    "edit_tiles_done": "Listo"
+    "edit_tiles_done": "Listo",
+    "edit_tiles_note": "Orden y mosaicos visibles"
   },
   "library_importing": {
     "kicker": "Importando",

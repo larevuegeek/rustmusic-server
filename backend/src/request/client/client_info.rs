@@ -48,7 +48,7 @@ impl AppClient {
     /// une : il envoie toujours les en-têtes `Sec-Fetch-*`, qu'un script ne
     /// peut ni poser ni retirer. Une faille XSS ne peut donc pas se faire
     /// passer pour une application et lire les jetons qu'elle recevrait.
-    fn from_headers(headers: &axum::http::HeaderMap) -> Option<Self> {
+    pub fn from_headers(headers: &axum::http::HeaderMap) -> Option<Self> {
         if headers.keys().any(|name| name.as_str().starts_with("sec-fetch-")) {
             return None;
         }

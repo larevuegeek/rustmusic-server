@@ -56,6 +56,9 @@ const DEFAULTS = {
     /** Blocs de l'accueil, en JSON : ordre choisi et blocs masqués (voir `homeWidgets`). */
     home_order: "[]",
     home_hidden: "[]",
+    /** Tailles (S, M, L, XL) et hauteurs choisies des blocs, en JSON (voir `homeLayout`). */
+    home_sizes: "{}",
+    home_heights: "{}",
     /** Boutons facultatifs masqués, en JSON (voir `shownButtons`). */
     hidden_buttons: "[]",
     /** 'sidebar' | 'top' | 'both' — où proposer les sections d'une bibliothèque. */

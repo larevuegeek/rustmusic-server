@@ -8,7 +8,6 @@
     import { untrack } from "svelte";
 
     import { lang, t } from "$lib/i18n/i18n";
-    import { apiFetch } from "$lib/api/http";
     import { sendJson } from "$lib/api/json";
     import { sendOrToast } from "$lib/api/notify";
     import AddLibraryForm from "$lib/components/library/AddLibraryForm.svelte";
@@ -24,7 +23,7 @@
     import { radioStore } from "$lib/stores/radio/radio.store";
     import { settingsStore } from "$lib/stores/settings/settings.store";
     import { hiddenButtons } from "$lib/config/shownButtons";
-    import { ONGLETS_CHOISISSABLES, readPlacement, readTabs, toggleTab as basculerOnglet, type PlacementOnglets } from "$lib/config/libraryLayout";
+    import { readPlacement, readTabs, toggleTab as basculerOnglet } from "$lib/config/libraryLayout";
     import type { LibraryTabKey } from "$lib/config/libraryTabs";
     import { onlineFeatures } from "$lib/stores/online/online.store";
     import { sidebarOrganize } from "$lib/stores/ui/panels.store";
@@ -38,7 +37,8 @@
     import PlaylistItem from "./PlaylistItem.svelte";
     import SidebarButton from "./SidebarButton.svelte";
     import SidebarFooter from "./SidebarFooter.svelte";
-    import SidebarMenu, { type MenuItem } from "./SidebarMenu.svelte";
+    import PlaylistZoneMenu from "./PlaylistZoneMenu.svelte";
+    import SidebarZoneMenu from "./SidebarZoneMenu.svelte";
     import SidebarNav from "./SidebarNav.svelte";
     import SidebarOnline from "./SidebarOnline.svelte";
     import SidebarPins from "./SidebarPins.svelte";
@@ -200,9 +200,7 @@
     }
 
     // Pastille sur le « … » quand un raccourci est masqué : c'est là qu'on le retrouve.
-    const raccourcisMasques = $derived(
-        [montrerLikes, montrerRecents, montrerBoutonsOuvrir, $shellSettings.show_pinned_albums, $shellSettings.show_pinned_artists].filter((v) => !v).length,
-    );
+    const raccourcisMasques = $derived([montrerLikes, montrerRecents].filter((v) => !v).length);
 
     function genreLabel(genre: string, n: number): string {
         if (n === 0) return `${genre} · ${$t("sidebar.empty")}`;
@@ -218,25 +216,12 @@
     // ─── Ouvrir un fichier ou un dossier de cet appareil : lu dans l'onglet ───
     let fileInput = $state<HTMLInputElement>();
     let folderInput = $state<HTMLInputElement>();
-    let m3uInput = $state<HTMLInputElement>();
 
     function openFiles(event: Event) {
         const input = event.currentTarget as HTMLInputElement;
         const files = [...(input.files ?? [])];
         input.value = "";
         if (files.length) player.playFiles(files);
-    }
-
-    /** Importe un fichier M3U : ses morceaux trouvés forment une playlist. */
-    async function importM3u(event: Event) {
-        const input = event.currentTarget as HTMLInputElement;
-        const file = input.files?.[0];
-        input.value = "";
-        if (!file) return;
-        const body = new FormData();
-        body.append("playlist", file);
-        await apiFetch("/api/playlists/m3u", { method: "POST", body });
-        await invalidateAll();
     }
 
     const newPlaylist = () => popinStore.open($t("playlist.new"), AddPlaylistPopin, {}, { icon: "material-symbols:queue-music-rounded" });
@@ -253,105 +238,26 @@
         menu = { x: r.right, y: r.bottom + 4, zone };
     }
 
-    const afficher = (key: "show_liked_in_playlists" | "show_recent_in_playlists" | "show_pinned_albums" | "show_pinned_artists" | "show_open_buttons", label: string): MenuItem => ({
-        icon: "material-symbols:visibility-outline-rounded",
-        label,
-        checked: $shellSettings[key],
-        action: () => shellSettings.toggle(key),
-    });
-
-    const playlistZoneItems = $derived<MenuItem[]>([
-        { icon: "material-symbols:upload-file-outline-rounded", label: $t("ui.importer_un_m3u"), action: () => m3uInput?.click() },
-        { icon: "material-symbols:swap-vert-rounded", label: $t("sidebar.organize_menu"), action: () => (edition = true), disabled: replie },
-        null,
-        afficher("show_liked_in_playlists", $t("playlist_page.liked_title")),
-        afficher("show_recent_in_playlists", $t("playlist_page.recent_title")),
-        afficher("show_pinned_albums", $t("sidebar.pinned_albums")),
-        afficher("show_pinned_artists", $t("sidebar.pinned_artists")),
-        afficher("show_open_buttons", `${$t("nav.import_file")} · ${$t("nav.import_folder")}`),
-    ]);
-
-    // Où et quelles sections de la bibliothèque proposer (0.4, LibraryTabsOptions) : partagé
-    // par les deux menus « … » du haut de la barre, comme la page Apparence.
+    // Où et quelles sections de la bibliothèque proposer : partagé par les deux menus « … »
+    // du haut de la barre (0.5, LibraryTabsOptions), comme la page Apparence.
     const placementOnglets = $derived(readPlacement($settingsStore.library_tabs_position));
     const ongletsRetenus = $derived(readTabs($settingsStore.library_tabs));
-    const PLACEMENTS: { valeur: PlacementOnglets; labelKey: string; icon: string }[] = [
-        { valeur: "sidebar", labelKey: "settings.library_tabs_sidebar", icon: "material-symbols:left-panel-open-outline-rounded" },
-        { valeur: "top", labelKey: "settings.library_tabs_top", icon: "material-symbols:top-panel-open-outline-rounded" },
-        { valeur: "both", labelKey: "settings.library_tabs_both", icon: "material-symbols:space-dashboard-outline-rounded" },
-    ];
     /** Garde l'ordre choisi, et refuse de tout décocher. */
     function toggleTab(cle: LibraryTabKey) {
         const suivant = basculerOnglet(ongletsRetenus, cle);
         if (suivant) settingsStore.set("library_tabs", JSON.stringify(suivant));
     }
-    const ongletsItems = $derived<MenuItem[]>([
-        { heading: $t("settings.library_tabs") },
-        ...PLACEMENTS.map((p): MenuItem => ({
-            icon: p.icon,
-            label: $t(p.labelKey),
-            checked: placementOnglets === p.valeur,
-            keepOpen: true,
-            action: () => settingsStore.set("library_tabs_position", p.valeur),
-        })),
-        null,
-        { heading: $t("settings.library_tabs_shown") },
-        ...ONGLETS_CHOISISSABLES.map((o): MenuItem => {
-            const dernier = ongletsRetenus.length === 1 && ongletsRetenus.includes(o.key);
-            return {
-                icon: o.icon,
-                label: $t(o.labelKey),
-                hint: dernier ? $t("settings.library_tabs_last") : undefined,
-                checked: ongletsRetenus.includes(o.key),
-                disabled: dernier,
-                keepOpen: true,
-                action: () => toggleTab(o.key),
-            };
-        }),
-    ]);
-    const modifierTuiles = $derived<MenuItem>({
-        icon: "material-symbols:apps-rounded",
-        label: $t("sidebar.edit_tiles"),
-        action: () => (editionTuiles = true),
-        disabled: replie || placementOnglets === "top",
-    });
-    const reglagesAffichage: MenuItem = {
-        icon: "material-symbols:tune-rounded",
-        label: $t("playlist.display_settings"),
-        action: () => nav("/account/settings/appearance"),
-    };
-
-    const libraryZoneItems = $derived<MenuItem[]>(
-        active
+    const audit = $derived(active ? [{ icon: "material-symbols:sell-outline-rounded", label: $t("sidebar.audit"), path: `/library/${active.id}/tags` }] : []);
+    // « Gérer » et « Statistiques » sont propres au serveur : avant l'audit, comme les autres raccourcis.
+    const raccourcisZone = $derived(
+        menu?.zone === "library" && active
             ? [
-                  { icon: "material-symbols:tune-rounded", label: $t("library_head.manage"), action: () => nav(`/library/${active.id}/manage`) },
-                  { icon: "material-symbols:bar-chart-rounded", label: $t("stats.title"), action: () => nav(`/library/${active.id}/stats`) },
-                  { icon: "material-symbols:sell-outline-rounded", label: $t("sidebar.audit"), action: () => nav(`/library/${active.id}/tags`) },
-                  null,
-                  afficher("show_open_buttons", `${$t("nav.import_file")} · ${$t("nav.import_folder")}`),
-                  null,
-                  modifierTuiles,
-                  ...ongletsItems,
-                  null,
-                  reglagesAffichage,
+                  { icon: "material-symbols:tune-rounded", label: $t("library_head.manage"), path: `/library/${active.id}/manage` },
+                  { icon: "material-symbols:bar-chart-rounded", label: $t("stats.title"), path: `/library/${active.id}/stats` },
+                  ...audit,
               ]
-            : [],
+            : audit,
     );
-
-    const openZoneItems = $derived<MenuItem[]>([
-        modifierTuiles,
-        null,
-        ...ongletsItems,
-        null,
-        {
-            icon: "material-symbols:visibility-off-outline-rounded",
-            label: $t("sidebar.hide_open_buttons"),
-            hint: $t("server.show_again_hint"),
-            action: () => shellSettings.set("show_open_buttons", false),
-        },
-        null,
-        reglagesAffichage,
-    ]);
 </script>
 
 {#snippet secPlaylists()}
@@ -447,7 +353,6 @@
         {/if}
         <input bind:this={fileInput} type="file" accept="audio/*,.flac,.m4a,.opus,.ogg" multiple class="hidden" onchange={openFiles} />
         <input bind:this={folderInput} type="file" webkitdirectory multiple class="hidden" onchange={openFiles} />
-        <input bind:this={m3uInput} type="file" accept=".m3u,.m3u8" class="hidden" onchange={importM3u} />
 
         <SidebarNav {libraryId} {replie} bind:edition={editionTuiles} />
 
@@ -567,6 +472,11 @@
     <SidebarFooter library={active} {profil} {replie} />
 </aside>
 
-{#if menu}
-    <SidebarMenu x={menu.x} y={menu.y} items={menu.zone === "playlists" ? playlistZoneItems : menu.zone === "library" ? libraryZoneItems : openZoneItems} onclose={() => (menu = null)} />
+{#if menu?.zone === "playlists"}
+    <PlaylistZoneMenu x={menu.x} y={menu.y} organizeDisabled={replie} onnavigate={nav} onorganize={() => (edition = true)} onclose={() => (menu = null)} />
+{:else if menu}
+    <SidebarZoneMenu zone={menu.zone} x={menu.x} y={menu.y} placement={placementOnglets} tabs={ongletsRetenus} collapsed={replie}
+                     shortcuts={raccourcisZone} onplacement={(p) => settingsStore.set("library_tabs_position", p)} ontoggletab={toggleTab}
+                     onedittiles={() => (editionTuiles = true)} onhideopen={() => shellSettings.set("show_open_buttons", false)}
+                     onnavigate={nav} onclose={() => (menu = null)} />
 {/if}

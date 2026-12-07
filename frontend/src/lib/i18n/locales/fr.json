@@ -96,7 +96,26 @@
     "decade_short": "{d}",
     "decade_name": "Années {d}",
     "decade_kind": "Albums sortis entre {a} et {b}",
-    "all_years": "Toutes les années"
+    "all_years": "Toutes les années",
+    "customize_title": "Personnaliser l'accueil",
+    "customize_help": "Glissez un bloc pour le déplacer, tirez son bord pour l'agrandir.",
+    "layouts": "Dispositions",
+    "layout_balanced": "Équilibrée",
+    "layout_dashboard": "Tableau de bord",
+    "layout_clean": "Épurée",
+    "layout_default": "Par défaut",
+    "hidden_blocks": "Blocs masqués",
+    "no_hidden_block": "Aucun : tous les blocs sont affichés",
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "free_space": "Espace libre : glissez un bloc ici ou agrandissez son voisin",
+    "resize_width": "Tirer pour élargir ou rétrécir",
+    "resize_height": "Tirer pour agrandir ou rapetisser · double-clic : hauteur automatique",
+    "size_s": "1 colonne",
+    "size_n": "{n} colonnes",
+    "size_full": "Toute la ligne",
+    "height_px": "Hauteur {n} px",
+    "recents_aria": "Albums écoutés avant"
   },
   "player": {
     "output_title": "Sortie audio : {name}",
@@ -1142,7 +1161,8 @@
     "deleted": "Playlist supprimée",
     "empty": "Cette playlist est vide",
     "options": "Options d'affichage",
-    "display_settings": "Réglages d'affichage…"
+    "display_settings": "Réglages d'affichage…",
+    "builtin": "Raccourcis"
   },
   "sidebar": {
     "scanning_percent": "Scan en cours {n} %",
@@ -1206,7 +1226,8 @@
     "edit_tile_hide": "Masquer {name}",
     "edit_tile_show": "Afficher {name}",
     "edit_tiles_hidden": "Masquées",
-    "edit_tiles_done": "Terminé"
+    "edit_tiles_done": "Terminé",
+    "edit_tiles_note": "Ordre et tuiles affichées"
   },
   "library_importing": {
     "kicker": "Import en cours",

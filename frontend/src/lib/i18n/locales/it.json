@@ -96,7 +96,26 @@
     "decade_short": "{d}",
     "decade_name": "Anni {d}",
     "decade_kind": "Album usciti tra il {a} e il {b}",
-    "all_years": "Tutti gli anni"
+    "all_years": "Tutti gli anni",
+    "customize_title": "Personalizza la home",
+    "customize_help": "Trascina un blocco per spostarlo, tira il bordo per ridimensionarlo.",
+    "layouts": "Layout",
+    "layout_balanced": "Bilanciato",
+    "layout_dashboard": "Dashboard",
+    "layout_clean": "Essenziale",
+    "layout_default": "Predefinito",
+    "hidden_blocks": "Blocchi nascosti",
+    "no_hidden_block": "Nessuno: tutti i blocchi sono visibili",
+    "undo": "Annulla",
+    "redo": "Ripeti",
+    "free_space": "Spazio libero: trascina qui un blocco o allarga quello accanto",
+    "resize_width": "Trascina per allargare o restringere",
+    "resize_height": "Trascina per allungare o accorciare · doppio clic: altezza automatica",
+    "size_s": "1 colonna",
+    "size_n": "{n} colonne",
+    "size_full": "Riga intera",
+    "height_px": "Altezza {n} px",
+    "recents_aria": "Album ascoltati prima"
   },
   "player": {
     "output_title": "Uscita audio: {name}",
@@ -1142,7 +1161,8 @@
     "deleted": "Playlist eliminata",
     "empty": "Questa playlist è vuota",
     "options": "Opzioni di visualizzazione",
-    "display_settings": "Impostazioni di visualizzazione…"
+    "display_settings": "Impostazioni di visualizzazione…",
+    "builtin": "Scorciatoie"
   },
   "sidebar": {
     "scanning_percent": "Scansione in corso {n}%",
@@ -1206,7 +1226,8 @@
     "edit_tile_hide": "Nascondi {name}",
     "edit_tile_show": "Mostra {name}",
     "edit_tiles_hidden": "Nascosti",
-    "edit_tiles_done": "Fatto"
+    "edit_tiles_done": "Fatto",
+    "edit_tiles_note": "Ordine e riquadri visibili"
   },
   "library_importing": {
     "kicker": "Importazione in corso",

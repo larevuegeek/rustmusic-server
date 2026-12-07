@@ -7,8 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-12-07
+
+### Changed
+
+- Home page laid out in a grid, as in RustMusic 0.5.3: in "Customize", each block is dragged
+  beside another (or above / below a full-width one) or into a free space, takes a size
+  S, M, L or XL, and its width and height follow handles on its edges (double-click: back to
+  automatic height). Three ready-made layouts (Balanced, Dashboard, Clean), hidden blocks
+  brought back from the bar, undo and redo. Each block changes presentation with its width
+  (compact rows, fixed grid or a full row of covers), and "Recently played" becomes a list
+  of albums.
+- The "…" menu of the playlists follows RustMusic 0.5: all playlists, organize the sidebar,
+  switches for "Liked tracks" and "Recently played", and the display settings. Importing an
+  M3U stays on the Playlists page, pinned albums and artists in Appearance. The "…" menus of
+  the library and of "File · Folder" follow it too: tab placement drawn in three small
+  diagrams, then "Edit tiles" (or the tabs with switches when they sit at the top), hide
+  File and Folder, tag audit and display settings.
+
 ### Fixed
 
+- The RustMusic mobile and desktop apps could no longer sign in once their session had
+  expired ("Access denied"): they kept the CSRF cookie set by the server and sent it back
+  with the sign-in, without the header a browser adds, so the request was refused before
+  the password was even checked. Every response to an app now clears that cookie; browsers
+  keep the same protection.
+- Docker: the server secret is now kept in `/data`, next to the database. It stayed inside
+  the container, so every image update created a new one, which signed everyone out and
+  cancelled the pairing of the mobile apps. Installs whose `DB_NAME` points elsewhere
+  (systemd, Windows service) take their current secret along, without signing anyone out.
 - The settings footer, About and the installation screen showed version 0.5.0 until a check
   for updates: the web interface now takes its version from the server's at build time.
 
@@ -275,7 +302,8 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.5...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.6...HEAD
+[0.5.6]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.2...v0.5.3

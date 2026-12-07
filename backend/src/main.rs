@@ -53,7 +53,14 @@ async fn main() -> anyhow::Result<()> {
         .extension(install_token.clone())
         .bundle(ServerBundle { install_token })
         //Les applications compatibles Subsonic appellent /rest/* (hors /api)
-        .router(Router::new().nest("/api", api_routes()).nest(SubsonicController::prefix(), SubsonicController::router()).fallback(web_interface))
+        //Les applications RustMusic ne gardent pas de cookie CSRF (cf. security::app_cookies)
+        .router(
+            Router::new()
+                .nest("/api", api_routes())
+                .nest(SubsonicController::prefix(), SubsonicController::router())
+                .fallback(web_interface)
+                .layer(axum::middleware::from_fn(crate::security::app_cookies::clear_app_csrf_cookie)),
+        )
         .serve()
         .await
 }

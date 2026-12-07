@@ -96,7 +96,26 @@
     "decade_short": "{d}s",
     "decade_name": "The {d}s",
     "decade_kind": "Albums released between {a} and {b}",
-    "all_years": "All years"
+    "all_years": "All years",
+    "customize_title": "Customize your home",
+    "customize_help": "Drag a block to move it, pull its edge to resize it.",
+    "layouts": "Layouts",
+    "layout_balanced": "Balanced",
+    "layout_dashboard": "Dashboard",
+    "layout_clean": "Minimal",
+    "layout_default": "Default",
+    "hidden_blocks": "Hidden blocks",
+    "no_hidden_block": "None: every block is shown",
+    "undo": "Undo",
+    "redo": "Redo",
+    "free_space": "Free space: drop a block here or widen its neighbour",
+    "resize_width": "Drag to widen or narrow",
+    "resize_height": "Drag to make taller or shorter · double-click: automatic height",
+    "size_s": "1 column",
+    "size_n": "{n} columns",
+    "size_full": "Full row",
+    "height_px": "Height {n} px",
+    "recents_aria": "Previously played albums"
   },
   "player": {
     "output_title": "Audio output: {name}",
@@ -1142,7 +1161,8 @@
     "deleted": "Playlist deleted",
     "empty": "This playlist is empty",
     "options": "Display options",
-    "display_settings": "Display settings…"
+    "display_settings": "Display settings…",
+    "builtin": "Shortcuts"
   },
   "sidebar": {
     "scanning_percent": "Scanning {n}%",
@@ -1206,7 +1226,8 @@
     "edit_tile_hide": "Hide {name}",
     "edit_tile_show": "Show {name}",
     "edit_tiles_hidden": "Hidden",
-    "edit_tiles_done": "Done"
+    "edit_tiles_done": "Done",
+    "edit_tiles_note": "Order and shown tiles"
   },
   "library_importing": {
     "kicker": "Importing",

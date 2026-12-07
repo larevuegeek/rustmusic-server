@@ -96,7 +96,26 @@
     "decade_short": "{d}er",
     "decade_name": "Die {d}er",
     "decade_kind": "Alben aus den Jahren {a} bis {b}",
-    "all_years": "Alle Jahre"
+    "all_years": "Alle Jahre",
+    "customize_title": "Startseite anpassen",
+    "customize_help": "Ziehen Sie einen Block, um ihn zu verschieben, oder seinen Rand, um die Größe zu ändern.",
+    "layouts": "Layouts",
+    "layout_balanced": "Ausgewogen",
+    "layout_dashboard": "Dashboard",
+    "layout_clean": "Schlicht",
+    "layout_default": "Standard",
+    "hidden_blocks": "Ausgeblendete Blöcke",
+    "no_hidden_block": "Keine: alle Blöcke werden angezeigt",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "free_space": "Freier Platz: Block hierher ziehen oder Nachbarn vergrößern",
+    "resize_width": "Ziehen zum Verbreitern oder Verschmälern",
+    "resize_height": "Ziehen für mehr oder weniger Höhe · Doppelklick: automatische Höhe",
+    "size_s": "1 Spalte",
+    "size_n": "{n} Spalten",
+    "size_full": "Ganze Zeile",
+    "height_px": "Höhe {n} px",
+    "recents_aria": "Zuvor gehörte Alben"
   },
   "player": {
     "output_title": "Audioausgabe: {name}",
@@ -1142,7 +1161,8 @@
     "deleted": "Playlist gelöscht",
     "empty": "Diese Playlist ist leer",
     "options": "Anzeigeoptionen",
-    "display_settings": "Anzeigeeinstellungen…"
+    "display_settings": "Anzeigeeinstellungen…",
+    "builtin": "Verknüpfungen"
   },
   "sidebar": {
     "scanning_percent": "Scan läuft {n} %",
@@ -1206,7 +1226,8 @@
     "edit_tile_hide": "{name} ausblenden",
     "edit_tile_show": "{name} einblenden",
     "edit_tiles_hidden": "Ausgeblendet",
-    "edit_tiles_done": "Fertig"
+    "edit_tiles_done": "Fertig",
+    "edit_tiles_note": "Reihenfolge und angezeigte Kacheln"
   },
   "library_importing": {
     "kicker": "Import läuft",

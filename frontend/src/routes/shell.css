@@ -79,8 +79,9 @@ html.dark { color-scheme: dark; }
   --mn-hover: rgb(245 245 245 / 0.9); --mn-sep: rgb(229 229 229 / 0.7);
   font-family: 'Figtree Variable', 'Inter Variable', system-ui, sans-serif;
 }
+/* En sombre, le fond noir des menus de la barre latérale de la 0.5 (neutral-950/95, bord white/10). */
 .dark .sb-menu {
-  --mn-bg: rgb(23 23 23 / 0.98); --mn-bd: rgb(255 255 255 / 0.08); --mn-tx: #e5e5e5; --mn-mu: #a3a3a3;
+  --mn-bg: rgb(10 10 10 / 0.95); --mn-bd: rgb(255 255 255 / 0.1); --mn-tx: #e5e5e5; --mn-mu: #a3a3a3;
   --mn-hover: rgb(255 255 255 / 0.05); --mn-sep: rgb(255 255 255 / 0.08);
 }
 .contrast .sb-menu { --mn-mu: #404040; }
