@@ -6,11 +6,17 @@ use tracing::{debug, info, warn};
 /// en `synchronous = FULL` (un fsync par écriture) avec 2 Mo de cache.
 /// - WAL : lectures pendant les écritures (le scan) ; mémorisé dans le fichier de la base ;
 /// - NORMAL : sûr en WAL, synchronisé aux points de contrôle seulement ;
-/// - 64 Mo de cache par connexion, tables temporaires en mémoire.
-pub const CONNECTION_PRAGMAS: [&str; 4] = [
+/// - base lue par mmap (1 Gio d'adresses, pas de mémoire) : les pages viennent du cache
+///   disque du système, partagé entre les connexions et rendu quand il manque de mémoire.
+///   Le cache de pages est propre à chaque connexion : à 64 Mo, dix connexions gardaient
+///   chacune leur copie de la base (plus de 600 Mo sur un NAS pour une base de 70 Mo) ;
+/// - 8 Mo de cache par connexion, pour les écritures (le scan) ;
+/// - tables temporaires en mémoire.
+pub const CONNECTION_PRAGMAS: [&str; 5] = [
     "PRAGMA journal_mode = WAL",
     "PRAGMA synchronous = NORMAL",
-    "PRAGMA cache_size = -64000",
+    "PRAGMA mmap_size = 1073741824",
+    "PRAGMA cache_size = -8000",
     "PRAGMA temp_store = MEMORY",
 ];
 

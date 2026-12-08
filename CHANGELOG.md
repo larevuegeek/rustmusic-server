@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Memory use: each SQLite connection kept its own copy of the database in a 64 MB cache, so
+  with ten connections a 70 MB library database could hold more than 600 MB once browsed.
+  The database is now read through memory mapping (pages shared by every connection in the
+  system's disk cache, released under memory pressure), with an 8 MB cache per connection
+  for writes. On Linux, the allocator keeps two arenas instead of one per thread
+  (`MALLOC_ARENA_MAX` still overrides it). Measured on a 10,000-track library under Docker,
+  after the same browsing: 312 MB before, about 30 MB after, with unchanged response times.
+
 ## [0.5.6] - 2026-12-07
 
 ### Changed

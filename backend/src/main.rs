@@ -35,8 +35,13 @@ use crate::controller::stream::StreamController;
 use crate::controller::tags::TagsController;
 use crate::security::guard::InstallToken;
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
+    //Réglage de l'allocateur avant le premier thread (cf. app::platform::memory)
+    crate::app::platform::memory::limit_allocator_arenas();
+    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(serve())
+}
+
+async fn serve() -> anyhow::Result<()> {
 
     //Le code d'installation : posé par le bundle au démarrage, lu par les
     //handlers du wizard (même valeur partagée, cf. InstallToken)
