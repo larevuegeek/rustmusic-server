@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.7] - 2026-12-08
+
 ### Fixed
 
 - Memory use: each SQLite connection kept its own copy of the database in a 64 MB cache, so
@@ -312,7 +314,8 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.6...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.7...HEAD
+[0.5.7]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.6...v0.5.7
 [0.5.6]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.3...v0.5.4
