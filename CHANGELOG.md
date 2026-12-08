@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.8] - 2026-12-08
+
+### Added
+
+- Library, Mix tab: a list view next to the grid, with the usual grid / list switch. Each mix
+  becomes a row (covers of today's draw, name, main artists, track count and duration, actions).
+- A page for each mix, like the genre and period pages: clicking a mix (Mix tab or home page)
+  opens it instead of playing it, and the ▶ button on its cover still plays it. It shows
+  today's draw (covers, track, album and artist counts, duration, years covered), what the draw
+  is made of (main genres, eras and quality, with links to the genre and decade pages), play,
+  shuffle, new draw and the mix actions, then its tracks in draw order, its albums or its
+  artists.
+- A page for each quality level and each of its groups (24/96, DSD64, MP3 320…): the tiles
+  and chips of the Quality tab open it instead of the filtered Albums. Covers and level
+  badge, album, track and artist counts, duration, size and years covered; what the level
+  is made of (its groups, file formats, main genres, eras); play all, shuffle and the
+  level's mix; then its albums, tracks or artists. New `POST /api/libraries/{id}/album-tracks`
+  route returning every track of a list of albums.
+- Library, Years and Mix tabs: the "Select" button. In Years it ticks albums; in Mix it ticks
+  whole mixes, bringing the tracks of today's draw.
+- The same Genre / Year / Quality filters everywhere, as drop-down lists. The Year list groups
+  the years under their decade, and a whole decade can be picked ("1990s"). The Quality list
+  offers the levels of the Quality tab (DSD, Hi-Res, CD quality, High quality, Standard,
+  Unknown). Albums and Tracks get all three; the genre, period, quality, mix and composer pages
+  get the ones that are not already their subject (no genre filter on a genre page). On those
+  pages the filters narrow the albums, tracks and artists at once. `GET /api/libraries/{id}/tracks`
+  (and `/tracks/letters`) accepts `tier` (a quality level) and `year_from` / `year_to`.
+
+- Settings → Appearance → Shown buttons: a row for the expanded sidebar (File · Folder buttons,
+  the footer, and its settings, folders and rescan buttons) next to the collapsed one, which
+  gains its rescan and profile buttons. The top bar row now covers every button: search, sleep
+  timer, what's new and light / dark join it. Each row stays editable whatever the sidebar's
+  state; the current one is marked. The profile button stays (it leads to the settings), and
+  the button that expands the sidebar stays while it is collapsed.
+
+### Changed
+
+- Albums and Tracks: the Hi-Res button gives way to the Quality list (Hi-Res is one of its
+  levels). Tracks keeps its Lossless button.
+- The sleep timer, what's new and light / dark buttons move from Settings → General to
+  Appearance → Shown buttons, and "File and Folder buttons" from the Sidebar group to the
+  expanded sidebar row; the choices already made are kept.
+- Settings: the row of library sections (Home, Tracks, Artists…) stays at the top, as on
+  every other page, so leaving the settings takes one click.
+
 ## [0.5.7] - 2026-12-08
 
 ### Fixed
@@ -314,7 +359,8 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.7...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.8...HEAD
+[0.5.8]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.7...v0.5.8
 [0.5.7]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.6...v0.5.7
 [0.5.6]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.4...v0.5.5
