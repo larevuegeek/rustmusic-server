@@ -19,7 +19,8 @@
   import LibraryLayoutPreview from "$lib/components/settings/LibraryLayoutPreview.svelte";
   import { ONGLETS_CHOISISSABLES, readPlacement, readTabs, toggleTab as basculerOnglet, type PlacementOnglets } from "$lib/config/libraryLayout";
   import type { LibraryTabKey } from "$lib/config/libraryTabs";
-  import { BUTTON_ZONES, hiddenButtons, toggleButton } from "$lib/config/shownButtons";
+  import { BUTTON_ZONES, isButtonChecked, isButtonShown, toggleShown, type ButtonEntry } from "$lib/config/shownButtons";
+  import { shellSettings } from "$lib/stores/ui/shellSettings.store";
 
   // `!== 'false'` : sans réglage en base, le défaut est « visible ».
   const visible = (cle: SettingKey) => $settingsStore[cle] !== "false";
@@ -64,7 +65,19 @@
   ]);
 
   // ─── Boutons affichés (#61) ───
-  const boutonsMasques = $derived(hiddenButtons($settingsStore.hidden_buttons));
+  // Chaque état de la barre latérale se règle à tout moment ; une mention signale l'état actuel.
+  const etatBarre = $derived($shellSettings.sidebar_collapsed ? "collapsed" : "expanded");
+  function toggleBouton(b: ButtonEntry) {
+    const ecrire = toggleShown($settingsStore, b.cle);
+    if (ecrire) settingsStore.set(...ecrire);
+  }
+  /** Bulle d'une pastille : bouton imposé, contenu dans un bouton masqué, ou gardé quand la barre est repliée. */
+  function bulle(b: ButtonEntry): string | undefined {
+    if (b.locked) return $t(b.locked);
+    if (b.within && !isButtonShown($settingsStore, b.within)) return $t("settings.button_within_hidden");
+    if (b.cle === "topbar_sidebar") return $t("settings.button_sidebar_forced");
+    return undefined;
+  }
 
   // ─── Sections de la bibliothèque ───
   const placement = $derived(readPlacement($settingsStore.library_tabs_position));
@@ -138,7 +151,6 @@
   <div class="grid grid-cols-[minmax(0,1fr)_200px] max-md:grid-cols-1">
     <div class="rg-lignes border-r border-(--rg-line) max-md:border-r-0">
       {#each [
-        { cle: "show_open_buttons" as const, titre: $t("settings.open_buttons"), desc: $t("settings.open_buttons_desc"), actif: ouvrir },
         { cle: "show_sidebar_playlists" as const, titre: $t("settings.sidebar_playlists"), desc: $t("settings.sidebar_playlists_desc"), actif: playlists },
         { cle: "show_pinned_albums" as const, titre: $t("settings.pinned_albums"), desc: $t("settings.pinned_albums_desc"), actif: albums },
         { cle: "show_pinned_artists" as const, titre: $t("settings.pinned_artists"), desc: $t("settings.pinned_artists_desc"), actif: artistes },
@@ -193,16 +205,18 @@
 <!-- ─── Boutons affichés : une ligne par zone de l'écran, une pastille par bouton ─── -->
 <OptionGroup foldKey="settings.buttons_group" title={$t("settings.buttons_group")} hint={$t("settings.buttons_group_hint")}>
   {#each BUTTON_ZONES as zone (zone.titre)}
-    <OptionItem title={$t(zone.titre)} keywords={zone.boutons.map((b) => $t(b.label)).join(" ")}>
+    <OptionItem title={$t(zone.titre)} desc={zone.etat === etatBarre ? $t("settings.buttons_current_state") : undefined} empile
+                keywords={zone.boutons.map((b) => $t(b.label)).join(" ")}>
       {#snippet lead()}
         <span class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center bg-(--rg-s2) text-(--rg-mu)">
           <Icon icon={zone.icone} width="18" />
         </span>
       {/snippet}
-      <div class="flex flex-wrap justify-end gap-1.5">
+      <div class="contents">
         {#each zone.boutons as b (b.cle)}
-          <TogglePill label={$t(b.label)} checked={!boutonsMasques.has(b.cle)}
-                      onclick={() => settingsStore.set("hidden_buttons", toggleButton($settingsStore.hidden_buttons, b.cle))} />
+          <TogglePill label={$t(b.label)} checked={isButtonChecked($settingsStore, b.cle)} title={bulle(b)}
+                      disabled={!!b.locked || (!!b.within && !isButtonShown($settingsStore, b.within))}
+                      onclick={() => toggleBouton(b)} />
         {/each}
       </div>
     </OptionItem>

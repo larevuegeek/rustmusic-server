@@ -319,6 +319,18 @@
     "buttons_collapsed": "Eingeklappte Seitenleiste",
     "buttons_player": "Player",
     "button_history": "Zurück / Vor",
+    "buttons_expanded": "Ausgeklappte Seitenleiste",
+    "buttons_current_state": "Aktueller Zustand der Seitenleiste",
+    "button_search": "Suche",
+    "button_sleep": "Sleep-Timer",
+    "button_whats_new": "Neuigkeiten",
+    "button_theme": "Hell / dunkel",
+    "button_profile": "Profil",
+    "button_profile_locked": "Immer sichtbar: Er führt zu den Einstellungen, wo sich alles wieder einblenden lässt",
+    "button_open": "Datei · Ordner",
+    "button_footer": "Fußbereich",
+    "button_within_hidden": "Der Fußbereich ist ausgeblendet",
+    "button_sidebar_forced": "Bleibt bei eingeklappter Leiste sichtbar: Nur er klappt sie wieder aus",
     "title": "Einstellungen",
     "general": "Allgemein",
     "language": "Sprache der Oberfläche",
@@ -2101,7 +2113,17 @@
     "by_genre": "Nach Genre",
     "by_genre_desc": "Genres Ihrer Bibliothek mit mehreren Künstlern",
     "genre_kind": "Genre",
-    "genre_desc": "Aus {n} Künstlern gezogen"
+    "genre_desc": "Aus {n} Künstlern gezogen",
+    "open": "Mix öffnen",
+    "play": "Mix abspielen",
+    "page_error": "Dieser Mix konnte nicht geladen werden",
+    "page_empty": "Diese Auswahl enthält keine Titel.",
+    "page_artists_desc": "Am häufigsten in dieser Auswahl",
+    "sort_draw": "Reihenfolge der Auswahl",
+    "drawn_on": "Ausgewählt am {date} · täglich erneuert",
+    "composition": "In dieser Auswahl",
+    "eras": "Epochen",
+    "undated": "Ohne Datum"
   },
   "network_player": {
     "section": "Netzwerkplayer",
@@ -2652,6 +2674,24 @@
     "no_format": "Kein Format",
     "jump": "Eine Stufe anzeigen",
     "empty": "Keine Alben zum Einordnen",
-    "empty_desc": "Fügen Sie Musik hinzu: Jedes Album wird nach der Qualität seiner Dateien eingeordnet."
+    "empty_desc": "Fügen Sie Musik hinzu: Jedes Album wird nach der Qualität seiner Dateien eingeordnet.",
+    "page_error": "Diese Stufe konnte nicht geladen werden",
+    "page_empty": "Keine Titel in dieser Stufe.",
+    "page_artists_desc": "Am häufigsten in dieser Stufe",
+    "composition": "In dieser Stufe",
+    "groups": "Gruppen",
+    "formats": "Formate",
+    "eras": "Epochen",
+    "undated": "Ohne Datum",
+    "in_tier": "Stufe {name}"
+  },
+  "facets": {
+    "genre": "Genre",
+    "all_genres": "Alle Genres",
+    "untagged": "Ohne Genre",
+    "year": "Jahr",
+    "all_years": "Alle Jahre",
+    "quality": "Qualität",
+    "all_qualities": "Alle Qualitäten"
   }
 }

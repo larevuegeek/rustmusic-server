@@ -16,6 +16,7 @@ use crate::repository::library::library_album_repository::LibraryAlbumRepository
 use crate::repository::library::library_artist_repository::LibraryArtistRepository;
 use crate::repository::library::library_track_artist_repository::LibraryTrackArtistRepository;
 use crate::repository::library::library_track_repository::{LibraryTrackRepository, TrackFilters};
+use crate::request::library::library::TracksQuery;
 
 /// Les artistes crédités sur une piste. Vide tant que les liaisons ne sont pas
 /// posées — la fiche retombe alors sur le tag brut.
@@ -202,31 +203,38 @@ fn resolve_sort(sort_by: Option<&str>) -> (String, Option<String>) {
     (expr.to_string(), None)
 }
 
+/// Les filtres de l'onglet Morceaux tels que la requête les décrit. Une année seule
+/// (`year_from` sans `year_to`) vaut pour elle-même.
+fn track_filters(q: &TracksQuery) -> TrackFilters<'_> {
+    let years = q.year_from.map(|from| (from, q.year_to.unwrap_or(from)));
+    TrackFilters {
+        quality: q.quality.as_deref(),
+        favorites: q.favorites.unwrap_or(false),
+        genre: q.genre.as_deref(),
+        tier: q.tier.as_deref(),
+        years,
+    }
+}
+
 pub async fn get_tracks_paginated(
     pool: &SqlitePool,
     library_id: i64,
     offset: i64,
     limit: i64,
-    sort_by: Option<String>,
-    sort_dir: Option<String>,
-    filter: Option<String>,
-    missing_cover: Option<bool>,
-    quality: Option<String>,
-    favorites: Option<bool>,
-    genre: Option<String>,
+    q: &TracksQuery,
 ) -> Result<PaginatedTracks, String> {
 
-    let (sort_col, sort_bind) = resolve_sort(sort_by.as_deref());
-    let extra = TrackFilters { quality: quality.as_deref(), favorites: favorites.unwrap_or(false), genre: genre.as_deref() };
+    let (sort_col, sort_bind) = resolve_sort(q.sort_by.as_deref());
+    let extra = track_filters(q);
 
-    let dir = match sort_dir.as_deref() {
+    let dir = match q.sort_dir.as_deref() {
         Some("desc") => "DESC",
         _ => "ASC",
     };
 
     let (tracks, total) = LibraryTrackRepository::find_tracks_paginated(
         pool, library_id, offset, limit, &sort_col, sort_bind.as_deref(), dir,
-        filter.as_deref(), missing_cover.unwrap_or(false), &extra,
+        q.filter.as_deref(), q.missing_cover.unwrap_or(false), &extra,
     ).await.map_err(|e| format!("Lecture des morceaux impossible : {}", e))?;
 
     Ok(PaginatedTracks { tracks, total })
@@ -242,16 +250,11 @@ pub struct LetterOffset {
 pub async fn get_track_letter_offsets(
     pool: &SqlitePool,
     library_id: i64,
-    sort_dir: Option<String>,
-    filter: Option<String>,
-    missing_cover: Option<bool>,
-    quality: Option<String>,
-    favorites: Option<bool>,
-    genre: Option<String>,
+    q: &TracksQuery,
 ) -> Result<Vec<LetterOffset>, String> {
-    let extra = TrackFilters { quality: quality.as_deref(), favorites: favorites.unwrap_or(false), genre: genre.as_deref() };
+    let extra = track_filters(q);
     let letters = LibraryTrackRepository::find_title_letter_offsets(
-        pool, library_id, sort_dir.as_deref() == Some("desc"), filter.as_deref(), missing_cover.unwrap_or(false), &extra,
+        pool, library_id, q.sort_dir.as_deref() == Some("desc"), q.filter.as_deref(), q.missing_cover.unwrap_or(false), &extra,
     ).await.map_err(|e| format!("Lecture de l'index alphabétique impossible : {}", e))?;
     Ok(letters.into_iter().map(|(letter, offset)| LetterOffset { letter, offset }).collect())
 }

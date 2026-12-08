@@ -1,5 +1,7 @@
 <script lang="ts">
   // Tous les mix de la bibliothèque (0.4) : pour vous, les vôtres, un par genre, un par décennie.
+  // En grille (cartes) ou en liste (lignes), avec le bouton de vue habituel ; « Sélectionner »
+  // coche des mix entiers (les titres de leur tirage du jour).
   import Icon from "@iconify/svelte";
   import { onDestroy } from "svelte";
   import { goto } from "$app/navigation";
@@ -11,7 +13,11 @@
   import { actionsMix } from "$lib/actions/mix/MixAction";
   import { handleRandomMix } from "$lib/actions/library/PlayAction";
   import ToolbarButton from "$lib/components/ui/button/ToolbarButton.svelte";
+  import ViewModeSwitch from "$lib/components/ui/input/ViewModeSwitch.svelte";
+  import SelectionToggle from "$lib/components/ui/selection/SelectionToggle.svelte";
   import MixCard from "$lib/components/mix/MixCard.svelte";
+  import MixListRow from "$lib/components/mix/MixListRow.svelte";
+  import { viewMode } from "$lib/stores/library/viewMode.store";
   import type { Playlist } from "$lib/types/response/playlist";
 
   let { data } = $props();
@@ -48,7 +54,9 @@
   });
   onDestroy(() => libraryHeader.update((h) => ({ ...h, action: null, chiffres: null })));
 
-  const grille = "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7";
+  const enListe = $derived($viewMode === "list");
+  const grille = $derived(enListe ? "flex flex-col" : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-5 gap-y-7");
+  const grilleDecennies = $derived(enListe ? "flex flex-col" : "grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-7");
 </script>
 
 {#snippet titre(texte: string, sous: string)}
@@ -60,8 +68,13 @@
 
 {#snippet cartes(liste: SpecMix[], variante: "carre" | "decennie")}
   {#each liste as s (s.cle)}
-    <MixCard {libraryId} cle={s.cle} source={s.source} type={s.type} nom={s.nom} aide={s.aide} h={s.h}
-             {variante} pre={s.pre} court={s.court} actions={actionsMix(s, libraryId)} />
+    {#if enListe}
+      <MixListRow {libraryId} cle={s.cle} source={s.source} type={s.type} nom={s.nom} aide={s.aide} h={s.h}
+                  court={variante === "decennie" ? s.court : ""} actions={actionsMix(s, libraryId)} />
+    {:else}
+      <MixCard {libraryId} cle={s.cle} source={s.source} type={s.type} nom={s.nom} aide={s.aide} h={s.h}
+               {variante} pre={s.pre} court={s.court} actions={actionsMix(s, libraryId)} />
+    {/if}
   {/each}
 {/snippet}
 
@@ -72,6 +85,8 @@
     <!-- Cent titres au hasard : le mix aléatoire de l'en-tête de la 0.4, gardé ici. -->
     <ToolbarButton icon="material-symbols:shuffle-rounded" label={$t("player.shuffle")} onclick={() => handleRandomMix(libraryId)} />
     <ToolbarButton icon="material-symbols:refresh-rounded" label={$t("mix_view.redraw_all")} onclick={() => renew(libraryId)} />
+    <ViewModeSwitch />
+    <SelectionToggle />
   </div>
 
   <div class="flex-1 min-h-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16">
@@ -87,6 +102,20 @@
         {@render titre($t("mix_view.yours"), $t("mix_view.yours_desc"))}
         <div class={grille}>
           {@render cartes(perso, "carre")}
+          {#if enListe}
+            <!-- Créer : une ligne en pointillés à la suite des mix. -->
+            <button type="button" onclick={newMix}
+                    class="group mt-1 flex items-center gap-4.5 py-2 pl-2 pr-3 rounded-xl text-left cursor-pointer transition-colors hover:bg-(--rg-carte)">
+              <span class="w-14 h-14 shrink-0 rounded-[9px] border-2 border-dashed flex items-center justify-center
+                           border-(--rg-bd2) text-(--rg-g) transition-colors group-hover:border-(--rg-g)">
+                <Icon icon="material-symbols:add-rounded" width="26" />
+              </span>
+              <span class="flex flex-col min-w-0">
+                <span class="text-base font-bold text-(--rg-tx)">{$t("mix_view.create")}</span>
+                <span class="text-[13px] text-(--rg-mu) truncate">{$t("mix_view.create_desc")}</span>
+              </span>
+            </button>
+          {:else}
           <!-- Créer : une carte vide à la place d'un mix. -->
           <button type="button" onclick={newMix} class="group min-w-0 flex flex-col gap-3 text-left cursor-pointer">
             <span class="aspect-square w-full rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-3 px-5 text-center
@@ -98,6 +127,7 @@
             </span>
             <span class="px-0.5 text-[13px] leading-snug text-(--rg-mu)">{$t("mix_view.create_desc")}</span>
           </button>
+          {/if}
         </div>
       </section>
 
@@ -111,7 +141,7 @@
       {#if decennies.length > 0}
         <section>
           {@render titre($t("home.decades"), $t("home.decades_desc"))}
-          <div class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-7">{@render cartes(decennies, "decennie")}</div>
+          <div class={grilleDecennies}>{@render cartes(decennies, "decennie")}</div>
         </section>
       {/if}
     </div>

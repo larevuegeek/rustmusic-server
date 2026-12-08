@@ -319,6 +319,18 @@
     "buttons_collapsed": "Barra lateral contraída",
     "buttons_player": "Reproductor",
     "button_history": "Atrás / Adelante",
+    "buttons_expanded": "Barra lateral desplegada",
+    "buttons_current_state": "Estado actual de la barra lateral",
+    "button_search": "Búsqueda",
+    "button_sleep": "Temporizador",
+    "button_whats_new": "Novedades",
+    "button_theme": "Claro / oscuro",
+    "button_profile": "Perfil",
+    "button_profile_locked": "Siempre visible: lleva a los ajustes, desde donde todo se vuelve a mostrar",
+    "button_open": "Archivo · Carpeta",
+    "button_footer": "Pie de la barra",
+    "button_within_hidden": "El pie de la barra está oculto",
+    "button_sidebar_forced": "Sigue visible con la barra plegada: es el que la despliega",
     "title": "Ajustes",
     "general": "General",
     "language": "Idioma de la interfaz",
@@ -2101,7 +2113,17 @@
     "by_genre": "Por género",
     "by_genre_desc": "Géneros de tu biblioteca que reúnen a varios artistas",
     "genre_kind": "Género",
-    "genre_desc": "Elegido entre {n} artistas"
+    "genre_desc": "Elegido entre {n} artistas",
+    "open": "Abrir el mix",
+    "play": "Reproducir el mix",
+    "page_error": "No se pudo cargar este mix",
+    "page_empty": "Esta selección no tiene canciones.",
+    "page_artists_desc": "Los más presentes en esta selección",
+    "sort_draw": "Orden de la selección",
+    "drawn_on": "Selección del {date} · se renueva cada día",
+    "composition": "En esta selección",
+    "eras": "Épocas",
+    "undated": "Sin fecha"
   },
   "network_player": {
     "section": "Reproductores de red",
@@ -2652,6 +2674,24 @@
     "no_format": "Sin formato",
     "jump": "Mostrar un nivel",
     "empty": "No hay álbumes que clasificar",
-    "empty_desc": "Añade música: cada álbum se clasificará según la calidad de sus archivos."
+    "empty_desc": "Añade música: cada álbum se clasificará según la calidad de sus archivos.",
+    "page_error": "No se pudo cargar este nivel",
+    "page_empty": "No hay canciones en este nivel.",
+    "page_artists_desc": "Los más presentes en este nivel",
+    "composition": "En este nivel",
+    "groups": "Grupos",
+    "formats": "Formatos",
+    "eras": "Épocas",
+    "undated": "Sin fecha",
+    "in_tier": "Nivel {name}"
+  },
+  "facets": {
+    "genre": "Género",
+    "all_genres": "Todos los géneros",
+    "untagged": "Sin género",
+    "year": "Año",
+    "all_years": "Todos los años",
+    "quality": "Calidad",
+    "all_qualities": "Todas las calidades"
   }
 }

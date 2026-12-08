@@ -168,7 +168,7 @@ let menu = $state<{ x: number; y: number } | null>(null);
     </div>
 
     <!-- ─── Albums, morceaux ou interprètes ─── -->
-    <CollectionBrowser {libraryId} {vue} onvue={setView} cle={nom} bascule="onglets" vueArtistes="interpretes"
+    <CollectionBrowser {libraryId} {vue} onvue={setView} cle={nom} filtres={["genre", "annee", "qualite"]} bascule="onglets" vueArtistes="interpretes"
                        vues={[
                          { value: "albums", label: $t("library.albums"), icon: "material-symbols:album-outline-rounded", count: albums.length },
                          { value: "morceaux", label: $t("library.tracks"), icon: "material-symbols:music-note-rounded", count: tracks.length },

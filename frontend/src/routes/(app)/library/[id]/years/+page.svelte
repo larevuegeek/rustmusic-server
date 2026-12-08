@@ -13,6 +13,7 @@ import AlbumListItem from "$lib/components/library/album/AlbumListItem.svelte";
 import Carousel from "$lib/components/ui/carousel/Carousel.svelte";
 import MenuSelect from "$lib/components/ui/menu/MenuSelect.svelte";
 import YearChips from "$lib/components/ui/input/YearChips.svelte";
+import SelectionToggle from "$lib/components/ui/selection/SelectionToggle.svelte";
 import type { AlbumListRow } from "$lib/types/response/library";
 
 let { data } = $props();
@@ -152,6 +153,8 @@ const iconeTeinte = "bg-[oklch(0.93_0.04_var(--h))] text-[oklch(0.55_0.16_var(--
           labelClass="@max-xl:hidden"
           menuClass="w-60"
         />
+        <!-- Sélectionner : cocher des albums dans les décennies (leurs titres). -->
+        <SelectionToggle />
       </div>
     </div>
 

@@ -5,7 +5,7 @@
     // rescan). Une languette le réduit à une ligne.
     import Icon from "@iconify/svelte";
     import { settingsStore } from "$lib/stores/settings/settings.store";
-    import { hiddenButtons } from "$lib/config/shownButtons";
+    import { isButtonShown, type ButtonKey } from "$lib/config/shownButtons";
     import { goto } from "$app/navigation";
     import { slide } from "svelte/transition";
 
@@ -104,6 +104,8 @@
     });
 
     const reduit = $derived($shellSettings.sidebar_footer_collapsed);
+    // Boutons masqués dans Apparence › Boutons affichés (#61)
+    const voir = $derived((cle: ButtonKey) => isButtonShown($settingsStore, cle));
     const toggleCollapsed = () => shellSettings.toggle("sidebar_footer_collapsed");
 
     const titreProfil = $derived(`${profil?.name ?? ""} — ${$t("sidebar.profile_active")}`);
@@ -149,8 +151,9 @@
 {#if replie}
     <div class="shrink-0 w-full flex flex-col items-center gap-1 pt-2.5 border-t border-(--sb-sep)">
         {#if library}
-            {#if !hiddenButtons($settingsStore.hidden_buttons).has("collapsed_folders")}{@render dossiers(true)}{/if}
+            {#if voir("collapsed_folders")}{@render dossiers(true)}{/if}
             <!-- La pastille ne s'allume que pendant un scan : au repos, elle ne disait rien (#61). -->
+            {#if voir("collapsed_rescan")}
             <span class="relative">
                 {@render rescan(true)}
                 {#if enScan}
@@ -158,10 +161,13 @@
                                  bg-amber-400 animate-pulse motion-reduce:animate-none"></span>
                 {/if}
             </span>
+            {/if}
         {/if}
+        {#if voir("collapsed_profile")}
         <button type="button" class="mt-1 cursor-pointer rounded-full" onclick={openProfile} title={titreProfil}>
             {@render avatarRond("w-8.5 h-8.5 text-sm")}
         </button>
+        {/if}
     </div>
 {:else}
     <!-- Languette : un onglet posé sur le bord de la carte, qui la réduit à une ligne.
@@ -206,7 +212,9 @@
                                 <small class="text-xs truncate text-(--sb-mu)">{$t("sidebar.profile_active")}</small>
                             </span>
                         </button>
-                        {@render bouton("material-symbols:settings-outline-rounded", $t("sidebar.settings"), () => { goto("/account/settings/general"); sidebarOpen.set(false); }, false)}
+                        {#if voir("expanded_settings")}
+                            {@render bouton("material-symbols:settings-outline-rounded", $t("sidebar.settings"), () => { goto("/account/settings/general"); sidebarOpen.set(false); }, false)}
+                        {/if}
                     </div>
 
                     {#if library}
@@ -216,8 +224,8 @@
                             </span>
                             <small class="flex-1 min-w-0 text-xs truncate tabular-nums text-(--sb-mu)" title={library.name}>{statut}</small>
                             <span class="flex items-center gap-0.5 shrink-0">
-                                {@render dossiers(false)}
-                                {@render rescan(false)}
+                                {#if voir("expanded_folders")}{@render dossiers(false)}{/if}
+                                {#if voir("expanded_rescan")}{@render rescan(false)}{/if}
                             </span>
                         </div>
                     {/if}

@@ -14,7 +14,7 @@ use crate::service::library::{catalog, composer, folder_browse, genre_mix, libra
 use crate::service::playlist::sidebar_covers;
 use crate::request::playlist::playback::PathsRequest;
 use crate::request::library::library::{
-    AlbumMixRequest, AlbumsQuery, GenreQuery, LimitQuery, MixQuery, NameQuery, PagingQuery, PathQuery, PlayedRequest, RatingRequest,
+    AlbumMixRequest, AlbumTracksRequest, AlbumsQuery, GenreQuery, LimitQuery, MixQuery, NameQuery, PagingQuery, PathQuery, PlayedRequest, RatingRequest,
     SearchQuery, TracksQuery, YearsQuery,
 };
 use crate::security::guard::{ActiveProfil, ensure_album, ensure_artist, ensure_library, ensure_path, ensure_track};
@@ -115,13 +115,7 @@ impl BrowseController {
                 id,
                 q.offset.max(0),
                 q.limit.unwrap_or(PAGE_SIZE).clamp(1, 1000),
-                q.sort_by,
-                q.sort_dir,
-                q.filter,
-                q.missing_cover,
-                q.quality,
-                q.favorites,
-                q.genre,
+                &q,
             )
             .await,
         )
@@ -133,7 +127,7 @@ impl BrowseController {
         ensure_library(&state, &profil, id).await?;
         json(
             catalog::get_track_letter_offsets(
-                state.db.pool(), id, q.sort_dir, q.filter, q.missing_cover, q.quality, q.favorites, q.genre,
+                state.db.pool(), id, &q,
             )
             .await,
         )
@@ -285,6 +279,14 @@ impl BrowseController {
     async fn mix_albums(State(state): State<AppState>, profil: ActiveProfil, Path(id): Path<i64>, Json(payload): Json<AlbumMixRequest>) -> Reply {
         ensure_library(&state, &profil, id).await?;
         json(genre_mix::get_album_mix_tracks(state.db.pool(), id, payload.albums, payload.limit.unwrap_or(100)).await)
+    }
+
+    /// Tous les titres d'une liste d'albums (fiche d'un niveau de qualité ou d'un de ses
+    /// groupes). En POST, comme le mix : un niveau peut compter des milliers d'albums.
+    #[karbon::post("/{id}/album-tracks")]
+    async fn tracks_of_albums(State(state): State<AppState>, profil: ActiveProfil, Path(id): Path<i64>, Json(payload): Json<AlbumTracksRequest>) -> Reply {
+        ensure_library(&state, &profil, id).await?;
+        json(genre_mix::get_album_tracks(state.db.pool(), id, payload.albums).await)
     }
 
     // ─── Épingles ───

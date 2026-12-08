@@ -4,7 +4,8 @@ import { goto, invalidateAll } from "$app/navigation";
 import { sendJson } from "$lib/api/json";
 import { t, lang } from "$lib/i18n/i18n";
 import { player } from "$lib/stores/player/player.store";
-import { renew, forget } from "$lib/stores/mix/mix.store";
+import { renew, forget, draw, type SourceMix } from "$lib/stores/mix/mix.store";
+import { toggleTracksGroup } from "$lib/utils/selectionGroups";
 import { toasts } from "$lib/stores/ui/popin/toast/toast.store";
 import type { ActionMix } from "$lib/components/mix/MixCard.svelte";
 import type { SpecMix } from "$lib/config/mixes";
@@ -69,4 +70,14 @@ async function deleteMix(cle: string, playlist: Playlist) {
     forget(cle);
     await invalidateAll();
     toasts.push({ type: "success", title: playlist.name, message: get(t)("mix_view.deleted") });
+}
+
+/** Clé de sélection d'un mix : il apporte les titres de son tirage du jour. */
+export function mixGroupKey(libraryId: number, cle: string): string {
+    return `mix:${libraryId}:${cle}`;
+}
+
+/** Coche ou décoche un mix : ses titres sont ceux du tirage affiché (même cache). */
+export function toggleMixSelection(libraryId: number, cle: string, source: SourceMix): Promise<void> {
+    return toggleTracksGroup(mixGroupKey(libraryId, cle), () => draw(libraryId, cle, source));
 }

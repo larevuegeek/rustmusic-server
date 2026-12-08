@@ -14,13 +14,18 @@ pub struct TrackFilters<'a> {
     /// Seulement les titres aimés du profil de la bibliothèque.
     pub favorites: bool,
     pub genre: Option<&'a str>,
+    /// Niveau de l'onglet Qualité (`dsd`, `hires`, `cd`, `high`, `standard`, `unknown`).
+    pub tier: Option<&'a str>,
+    /// Années de l'album (ou du fichier), bornes comprises : une année ou une décennie.
+    pub years: Option<(i64, i64)>,
 }
 
 /// Formats sans perte, pour le filtre « Lossless ».
 const LOSSLESS_FORMATS: &str = "'FLAC','ALAC','WAV','AIFF','AIF','APE','WV','WAVPACK','TTA','DSF','DFF'";
 
-/// Clauses WHERE de l'onglet Morceaux : recherche (3 `?`), couverture, qualité, favoris, genre (1 `?`).
-/// Les liaisons suivent cet ordre : motif ×3 si recherche, puis genre.
+/// Clauses WHERE de l'onglet Morceaux : recherche (3 `?`), couverture, qualité, niveau,
+/// favoris, genre (1 `?`), années (2 `?`).
+/// Les liaisons suivent cet ordre : motif ×3 si recherche, puis genre, puis années (`bind_extra`).
 fn filter_clauses(filter: Option<&str>, missing_cover: bool, extra: &TrackFilters<'_>) -> (&'static str, String, Option<String>) {
     let like_pattern = filter.map(|f| format!("%{}%", f.to_lowercase()));
     let filter_clause = if like_pattern.is_some() {
@@ -42,10 +47,41 @@ fn filter_clauses(filter: Option<&str>, missing_cover: bool, extra: &TrackFilter
     if extra.favorites {
         cover_clause.push_str(" AND lf.path IN (SELECT tl.path FROM track_liked tl WHERE tl.profil_id = (SELECT l.profil_id FROM library l WHERE l.id = lt.library_id))");
     }
+    // Même rang que l'onglet Qualité, mais par morceau (l'album se range sous son plus faible).
+    let rank = crate::repository::library::library_album_repository::LibraryAlbumRepository::TRACK_QUALITY_RANK;
+    let tier = match extra.tier {
+        Some("dsd") => Some("= 6"),
+        Some("hires") => Some("= 5"),
+        Some("cd") => Some("= 4"),
+        Some("high") => Some("= 3"),
+        Some("standard") => Some("= 2"),
+        Some("unknown") => Some("IS NULL"),
+        _ => None,
+    };
+    if let Some(test) = tier {
+        cover_clause.push_str(&format!(" AND {rank} {test}"));
+    }
     if extra.genre.is_some() {
         cover_clause.push_str(" AND LOWER(lc.genre) = LOWER(?)");
     }
+    if extra.years.is_some() {
+        cover_clause.push_str(" AND COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER)) BETWEEN ? AND ?");
+    }
     (filter_clause, cover_clause, like_pattern)
+}
+
+/// Lie le genre puis les années, dans l'ordre de leurs `?` (après le motif de recherche).
+macro_rules! bind_extra {
+    ($query:expr, $extra:expr) => {{
+        let mut q = $query;
+        if let Some(g) = $extra.genre {
+            q = q.bind(g);
+        }
+        if let Some((from, to)) = $extra.years {
+            q = q.bind(from).bind(to);
+        }
+        q
+    }};
 }
 
 /// Jointures facultatives d'un comptage : seulement celles que les clauses lisent. Le fichier
@@ -95,7 +131,7 @@ pub struct FolderTrackRow {
     pub sample_rate: Option<i64>,
 }
 
-/// Colonnes d'une piste en liste, pour les requêtes par dossier.
+/// Colonnes d'une piste en liste, pour les requêtes par dossier ou par liste d'albums.
 const FOLDER_TRACKS: &str = r#"
             SELECT
                 lt.id AS id, lt.title AS title, lt.title_normalized AS title_normalized,
@@ -331,9 +367,7 @@ impl LibraryTrackRepository {
         if let Some(ref pat) = like_pattern {
             query = query.bind(pat).bind(pat).bind(pat);
         }
-        if let Some(g) = extra.genre {
-            query = query.bind(g);
-        }
+        query = bind_extra!(query, extra);
         let groups = query.fetch_all(pool).await?;
 
         // « é » se range sous E ; chiffres et ponctuation sous « # ». Première occurrence seulement.
@@ -386,9 +420,7 @@ impl LibraryTrackRepository {
         if let Some(ref pat) = like_pattern {
             count_query = count_query.bind(pat).bind(pat).bind(pat);
         }
-        if let Some(g) = extra.genre {
-            count_query = count_query.bind(g);
-        }
+        count_query = bind_extra!(count_query, extra);
         let total = count_query.fetch_one(&*pool).await.unwrap_or(0);
 
         // Data query
@@ -436,9 +468,7 @@ impl LibraryTrackRepository {
         if let Some(ref pat) = like_pattern {
             data_query = data_query.bind(pat).bind(pat).bind(pat);
         }
-        if let Some(g) = extra.genre {
-            data_query = data_query.bind(g);
-        }
+        data_query = bind_extra!(data_query, extra);
         if let Some(name) = sort_bind {
             data_query = data_query.bind(name);
         }
@@ -885,6 +915,21 @@ impl LibraryTrackRepository {
 
     /// Un mix pris dans une liste d'albums (un niveau de l'onglet Qualité, un de ses
     /// groupes), varié en artistes comme les autres. `albums_json` : `["id", …]`.
+    /// Tous les titres d'une liste d'albums (un niveau de qualité, un de ses groupes),
+    /// album par album, dans l'ordre des disques.
+    pub async fn find_tracks_by_albums(
+        pool: &sqlx::SqlitePool,
+        library_id: i64,
+        albums_json: &str,
+    ) -> Result<Vec<TrackListRow>, sqlx::Error> {
+        let sql = format!(
+            "{FOLDER_TRACKS} WHERE lt.library_id = ? AND lt.library_album_id IN (SELECT value FROM json_each(?))
+             ORDER BY la.title, la.id, disc_number, track_number"
+        );
+        // Texte fixe (colonnes et filtre) : les albums passent en paramètre.
+        sqlx::query_as::<_, TrackListRow>(sqlx::AssertSqlSafe(sql)).bind(library_id).bind(albums_json).fetch_all(pool).await
+    }
+
     pub async fn find_album_mix_tracks(
         pool: &sqlx::SqlitePool,
         library_id: i64,
@@ -1279,14 +1324,20 @@ mod tests {
 
     #[test]
     fn a_count_joins_only_the_tables_its_filters_read() {
-        let none = TrackFilters { quality: None, favorites: false, genre: None };
+        let none = TrackFilters::default();
         assert_eq!(joins(None, false, none), "");
-        let search = joins(Some("nirvana"), false, TrackFilters { quality: None, favorites: false, genre: None });
+        let search = joins(Some("nirvana"), false, TrackFilters::default());
         assert!(search.contains("library_albums la") && search.contains("artists a") && !search.contains("library_cache"));
-        let genre = joins(None, false, TrackFilters { quality: None, favorites: false, genre: Some("Rock") });
+        let genre = joins(None, false, TrackFilters { genre: Some("Rock"), ..Default::default() });
         assert!(genre.contains("library_cache lc") && !genre.contains("artists a"));
-        assert!(joins(None, true, TrackFilters { quality: None, favorites: false, genre: None }).contains("library_cache lc"));
-        assert_eq!(joins(None, false, TrackFilters { quality: None, favorites: true, genre: None }), "");
+        assert!(joins(None, true, TrackFilters::default()).contains("library_cache lc"));
+        assert_eq!(joins(None, false, TrackFilters { favorites: true, ..Default::default() }), "");
+        let tier = joins(None, false, TrackFilters { tier: Some("hires"), ..Default::default() });
+        assert!(tier.contains("library_cache lc") && !tier.contains("library_albums"));
+        let years = joins(None, false, TrackFilters { years: Some((1990, 1999)), ..Default::default() });
+        assert!(years.contains("library_cache lc") && years.contains("library_albums la"));
+        // Un niveau inconnu de la liste n'ajoute rien.
+        assert_eq!(joins(None, false, TrackFilters { tier: Some("x' OR 1"), ..Default::default() }), "");
     }
 
     /// Compilation : l'ordre des pistes ne dépend pas de l'artiste de chacune (#43).
@@ -1313,5 +1364,17 @@ mod tests {
         let tracks = LibraryTrackRepository::find_all_tracks_album_by_library_id(&pool, 1, "alb".into()).await.unwrap();
         let numbers: Vec<_> = tracks.iter().map(|t| t.track_number).collect();
         assert_eq!(numbers, vec![Some(1), Some(2), Some(3)]);
+
+        // Par liste d'albums (fiche d'un niveau de qualité) : ceux demandés seulement, dans l'ordre.
+        sqlx::query("INSERT INTO library_albums (id, library_id, artist_id, title, title_normalized) VALUES ('autre', 1, 'zz', 'Autre', 'autre')")
+            .execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO library_files (id, library_id, path, filename, extension, size, status) VALUES ('f9', 1, '/b/9.flac', '9.flac', 'flac', 1, 'indexed')")
+            .execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO library_tracks (id, library_id, file_id, artist_id, library_album_id, title, title_normalized, track_number, disc_number) VALUES ('t9', 1, 'f9', 'zz', 'autre', 'Seule', 'seule', 1, 1)")
+            .execute(&pool).await.unwrap();
+        let ids: Vec<String> = LibraryTrackRepository::find_tracks_by_albums(&pool, 1, r#"["alb"]"#).await.unwrap().into_iter().map(|t| t.id).collect();
+        assert_eq!(ids, ["t1", "t2", "t3"]);
+        assert_eq!(LibraryTrackRepository::find_tracks_by_albums(&pool, 1, r#"["alb", "autre"]"#).await.unwrap().len(), 4);
+        assert!(LibraryTrackRepository::find_tracks_by_albums(&pool, 1, "[]").await.unwrap().is_empty());
     }
 }

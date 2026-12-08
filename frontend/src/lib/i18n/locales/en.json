@@ -319,6 +319,18 @@
     "buttons_collapsed": "Collapsed sidebar",
     "buttons_player": "Player",
     "button_history": "Back / Forward",
+    "buttons_expanded": "Expanded sidebar",
+    "buttons_current_state": "Current sidebar state",
+    "button_search": "Search",
+    "button_sleep": "Sleep timer",
+    "button_whats_new": "What's new",
+    "button_theme": "Light / dark",
+    "button_profile": "Profile",
+    "button_profile_locked": "Always shown: it leads to the settings, where everything can be shown again",
+    "button_open": "File · Folder",
+    "button_footer": "Sidebar footer",
+    "button_within_hidden": "The sidebar footer is hidden",
+    "button_sidebar_forced": "Stays visible while the sidebar is collapsed: it is the one that expands it",
     "title": "Settings",
     "general": "General",
     "language": "Interface language",
@@ -2101,7 +2113,17 @@
     "by_genre": "By genre",
     "by_genre_desc": "Genres in your library that bring several artists together",
     "genre_kind": "Genre",
-    "genre_desc": "Drawn from {n} artists"
+    "genre_desc": "Drawn from {n} artists",
+    "open": "Open the mix",
+    "play": "Play the mix",
+    "page_error": "Unable to load this mix",
+    "page_empty": "This draw has no tracks.",
+    "page_artists_desc": "Most present in this draw",
+    "sort_draw": "Draw order",
+    "drawn_on": "Drawn on {date} · renewed every day",
+    "composition": "In this draw",
+    "eras": "Eras",
+    "undated": "Undated"
   },
   "network_player": {
     "section": "Network players",
@@ -2652,6 +2674,24 @@
     "no_format": "No format",
     "jump": "Show one level",
     "empty": "No albums to sort",
-    "empty_desc": "Add music: each album is sorted by the quality of its files."
+    "empty_desc": "Add music: each album is sorted by the quality of its files.",
+    "page_error": "Unable to load this level",
+    "page_empty": "No tracks at this level.",
+    "page_artists_desc": "Most present at this level",
+    "composition": "In this level",
+    "groups": "Groups",
+    "formats": "Formats",
+    "eras": "Eras",
+    "undated": "Undated",
+    "in_tier": "{name} level"
+  },
+  "facets": {
+    "genre": "Genre",
+    "all_genres": "All genres",
+    "untagged": "No genre",
+    "year": "Year",
+    "all_years": "All years",
+    "quality": "Quality",
+    "all_qualities": "All qualities"
   }
 }

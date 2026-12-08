@@ -72,9 +72,9 @@
         return lib ? lib[0] : path;
     });
 
-    // Sections en haut (« En haut » ou « Les deux », Apparence) : la rangée suit partout, comme
-    // dans la 0.4, sauf dans les réglages qui ont leur propre navigation. « À gauche » s'en passe.
-    const tabsEnHaut = $derived(!page.url.pathname.startsWith("/account/settings") && readPlacement($settingsStore.library_tabs_position) !== "sidebar");
+    // Sections en haut (« En haut » ou « Les deux », Apparence) : la rangée suit partout, réglages
+    // compris (on en sort en un clic), sauf avec un mot de passe provisoire. « À gauche » s'en passe.
+    const tabsEnHaut = $derived(!page.data.me?.user.must_change_password && readPlacement($settingsStore.library_tabs_position) !== "sidebar");
     // Même bibliothèque que la barre latérale : celle de l'adresse, sinon celle par défaut.
     const libraryId = $derived.by(() => {
         const libraries = (page.data.libraries ?? []) as Library[];

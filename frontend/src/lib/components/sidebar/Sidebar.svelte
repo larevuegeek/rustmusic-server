@@ -22,7 +22,7 @@
     import { activeProfil } from "$lib/stores/profil/profil.store";
     import { radioStore } from "$lib/stores/radio/radio.store";
     import { settingsStore } from "$lib/stores/settings/settings.store";
-    import { hiddenButtons } from "$lib/config/shownButtons";
+    import { hiddenButtons, isButtonShown } from "$lib/config/shownButtons";
     import { readPlacement, readTabs, toggleTab as basculerOnglet } from "$lib/config/libraryLayout";
     import type { LibraryTabKey } from "$lib/config/libraryTabs";
     import { onlineFeatures } from "$lib/stores/online/online.store";
@@ -469,7 +469,9 @@
     </div>
 
     <!-- ─── Pied : profil et état du scan ─── -->
-    <SidebarFooter library={active} {profil} {replie} />
+    {#if replie || isButtonShown($settingsStore, "expanded_footer")}
+        <SidebarFooter library={active} {profil} {replie} />
+    {/if}
 </aside>
 
 {#if menu?.zone === "playlists"}

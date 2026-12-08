@@ -98,3 +98,9 @@ export function createdMixes(playlists: Playlist[], t: T): SpecMix[] {
             playlist: p,
         }));
 }
+
+/** Le mix d'une clé (fiche d'un mix) : « Pour vous » d'abord, pour garder le type sous lequel il a été ouvert. */
+export function findMix(cle: string, genres: GenreMix[], albums: AlbumListRow[], hires: number, playlists: Playlist[], t: T): SpecMix | null {
+    const tous = [...mixesForYou(genres, hires, t), ...createdMixes(playlists, t), ...mixGenres(genres, t), ...decadeMixes(albums, t)];
+    return tous.find((m) => m.cle === cle) ?? null;
+}

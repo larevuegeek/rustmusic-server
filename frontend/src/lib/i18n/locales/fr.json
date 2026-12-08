@@ -319,6 +319,18 @@
     "buttons_collapsed": "Barre latérale repliée",
     "buttons_player": "Lecteur",
     "button_history": "Précédent / Suivant",
+    "buttons_expanded": "Barre latérale dépliée",
+    "buttons_current_state": "État actuel de la barre latérale",
+    "button_search": "Recherche",
+    "button_sleep": "Minuteur",
+    "button_whats_new": "Nouveautés",
+    "button_theme": "Clair / sombre",
+    "button_profile": "Profil",
+    "button_profile_locked": "Toujours affiché : il mène aux réglages, d'où tout se réaffiche",
+    "button_open": "Fichier · Dossier",
+    "button_footer": "Pied de barre",
+    "button_within_hidden": "Le pied de barre est masqué",
+    "button_sidebar_forced": "Reste affiché quand la barre est repliée : c'est lui qui la redéplie",
     "title": "Paramètres",
     "general": "Général",
     "language": "Langue de l'interface",
@@ -2101,7 +2113,17 @@
     "by_genre": "Par genre",
     "by_genre_desc": "Les genres de votre bibliothèque qui réunissent plusieurs artistes",
     "genre_kind": "Genre",
-    "genre_desc": "Tiré parmi {n} artistes"
+    "genre_desc": "Tiré parmi {n} artistes",
+    "open": "Ouvrir le mix",
+    "play": "Lire le mix",
+    "page_error": "Impossible de charger ce mix",
+    "page_empty": "Ce tirage ne contient aucun titre.",
+    "page_artists_desc": "Les plus présents dans ce tirage",
+    "sort_draw": "Ordre du tirage",
+    "drawn_on": "Tirage du {date} · renouvelé chaque jour",
+    "composition": "Dans ce tirage",
+    "eras": "Époques",
+    "undated": "Sans date"
   },
   "network_player": {
     "section": "Lecteurs réseau",
@@ -2652,6 +2674,24 @@
     "no_format": "Sans format",
     "jump": "Afficher un niveau",
     "empty": "Aucun album à classer",
-    "empty_desc": "Ajoutez de la musique : chaque album sera rangé selon la qualité de ses fichiers."
+    "empty_desc": "Ajoutez de la musique : chaque album sera rangé selon la qualité de ses fichiers.",
+    "page_error": "Impossible de charger ce niveau",
+    "page_empty": "Aucun titre à ce niveau.",
+    "page_artists_desc": "Les plus présents à ce niveau",
+    "composition": "Dans ce niveau",
+    "groups": "Groupes",
+    "formats": "Formats",
+    "eras": "Époques",
+    "undated": "Sans date",
+    "in_tier": "Niveau {name}"
+  },
+  "facets": {
+    "genre": "Genre",
+    "all_genres": "Tous les genres",
+    "untagged": "Sans genre",
+    "year": "Année",
+    "all_years": "Toutes les années",
+    "quality": "Qualité",
+    "all_qualities": "Toutes les qualités"
   }
 }

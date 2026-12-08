@@ -177,7 +177,7 @@ const tries = $derived(sortTracks(tracks, tri, sens));
     </div>
 
     <!-- ─── Albums, morceaux ou artistes ─── -->
-    <CollectionBrowser {libraryId} {vue} onvue={(v) => setParam("vue", v === "albums" ? null : v)} cle={String(debut)}
+    <CollectionBrowser {libraryId} {vue} onvue={(v) => setParam("vue", v === "albums" ? null : v)} cle={String(debut)} filtres={["genre", "qualite"]}
                        vues={[
                          { value: "albums", label: $t("library.albums"), icon: "material-symbols:album-outline-rounded", count: albums.length },
                          { value: "morceaux", label: $t("library.tracks"), icon: "material-symbols:music-note-rounded", count: tracks.length },

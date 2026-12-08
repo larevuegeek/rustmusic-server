@@ -44,6 +44,17 @@ pub async fn get_album_mix_tracks(
         .map_err(|e| format!("get_album_mix_tracks: {}", e))
 }
 
+/// Tous les titres d'une liste d'albums (fiche d'un niveau de qualité).
+pub async fn get_album_tracks(pool: &SqlitePool, library_id: i64, albums: Vec<String>) -> Result<Vec<TrackListRow>, String> {
+    if albums.is_empty() {
+        return Ok(Vec::new());
+    }
+    let albums_json = serde_json::to_string(&albums).map_err(|e| format!("get_album_tracks: {e}"))?;
+    LibraryTrackRepository::find_tracks_by_albums(pool, library_id, &albums_json)
+        .await
+        .map_err(|e| format!("get_album_tracks: {}", e))
+}
+
 pub async fn get_tracks_by_genre(
     pool: &SqlitePool,
     library_id: i64,

@@ -13,6 +13,7 @@
     value,
     onclick,
     disabled = false,
+    empile = false,
     lead,
     children,
   }: {
@@ -25,6 +26,8 @@
     onclick?: () => void;
     /** Estompée et inerte : un autre réglage la conditionne. */
     disabled?: boolean;
+    /** Le contenu passe sous le texte, sur toute la largeur (beaucoup de pastilles). */
+    empile?: boolean;
     /** Avant le texte : pastille, icône… */
     lead?: Snippet;
     children?: Snippet;
@@ -38,7 +41,7 @@
 <div
   data-reglage
   hidden={!visible}
-  class="flex items-center gap-4 px-5 py-4 leading-[1.2] transition-colors
+  class="flex items-center gap-4 px-5 py-4 leading-[1.2] transition-colors {empile ? 'flex-wrap gap-y-3' : ''}
          {disabled ? 'opacity-45' : onclick ? 'cursor-pointer hover:bg-(--rg-hover)' : ''}"
   onclick={disabled ? undefined : onclick}
 >
@@ -50,7 +53,7 @@
   </div>
   {#if children}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="shrink-0 flex items-center gap-2" onclick={(e) => onclick && e.stopPropagation()}>
+    <div class={empile ? `basis-full flex flex-wrap items-center gap-1.5 ${lead ? "pl-12" : ""}` : "shrink-0 flex items-center gap-2"} onclick={(e) => onclick && e.stopPropagation()}>
       {@render children()}
     </div>
   {/if}

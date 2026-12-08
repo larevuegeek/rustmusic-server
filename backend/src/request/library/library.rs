@@ -35,6 +35,11 @@ pub struct TracksQuery {
     pub quality: Option<String>,
     pub favorites: Option<bool>,
     pub genre: Option<String>,
+    /// Niveau de qualité du morceau, comme dans l'onglet Qualité.
+    pub tier: Option<String>,
+    /// Une année (`year_from` seule) ou une période (décennie : 1990 à 1999).
+    pub year_from: Option<i64>,
+    pub year_to: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -77,6 +82,12 @@ pub struct MixQuery {
     pub decade: Option<i64>,
     pub year: Option<i64>,
     pub limit: Option<i64>,
+}
+
+/// Payload de POST /api/libraries/{id}/album-tracks : les albums dont on veut tous les titres.
+#[derive(Debug, Deserialize)]
+pub struct AlbumTracksRequest {
+    pub albums: Vec<String>,
 }
 
 /// Payload de POST /api/libraries/{id}/mix/albums : les albums où tirer le mix.

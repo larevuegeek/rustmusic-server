@@ -3,7 +3,7 @@
 // règles que le client de bureau (lib/utils/quality). Une section par niveau, du meilleur
 // au moins bon : la tuile du niveau, puis une tuile par groupe (résolution, fréquence DSD,
 // format et débit). En liste : un bloc par niveau et une puce par groupe. Une tuile ou une
-// puce ouvre les Albums filtrés sur ce niveau (et ce groupe).
+// puce ouvre la fiche du niveau (ou du groupe) : ses chiffres, ses albums, ses titres.
 import { onDestroy } from "svelte";
 import Icon from "@iconify/svelte";
 import { t } from "$lib/i18n/i18n";
@@ -31,7 +31,7 @@ const affiches = $derived(seul ? niveaux.filter((n) => n.tier.key === seul) : ni
 
 const nomNiveau = (k: QualityTierKey) => $t(`quality_view.tier_${k}`);
 const lienAlbums = (k: QualityTierKey, groupe: string | null = null) =>
-  `/library/${libraryId}/albums?quality=${k}${groupe == null ? "" : `&group=${encodeURIComponent(groupe)}`}`;
+  `/library/${libraryId}/quality/${k}${groupe == null ? "" : `?group=${encodeURIComponent(groupe)}`}`;
 const surTitreGroupe = (k: QualityTierKey) =>
   $t(k === "dsd" ? "quality_view.kicker_rate" : k === "hires" ? "quality_view.kicker_resolution" : "quality_view.kicker_format");
 const plural = (n: number, un: string, n_: string) => $t(n === 1 ? un : n_);

@@ -4,7 +4,8 @@
 </script>
 
 <script lang="ts">
-  // Carte d'un mix : quatre pochettes du tirage du jour, son nom, ses artistes ; un clic le lance.
+  // Carte d'un mix : quatre pochettes du tirage du jour, son nom, ses artistes ; un clic ouvre
+  // sa fiche, le bouton ▶ posé sur la pochette le lance.
   // Le tirage se fait à l'approche de l'écran : une page de cinquante mix n'en tire que ce qu'on voit.
   import Icon from "@iconify/svelte";
   import { untrack } from "svelte";
@@ -13,7 +14,9 @@
   import Menu from "$lib/components/ui/menu/Menu.svelte";
   import MenuItem from "$lib/components/ui/menu/MenuItem.svelte";
   import { draw, preview, generationMix, type SourceMix } from "$lib/stores/mix/mix.store";
-  import { playMix } from "$lib/actions/mix/MixAction";
+  import SelectionCheck from "$lib/components/ui/selection/SelectionCheck.svelte";
+  import { selectionStore } from "$lib/stores/library/selection.store";
+  import { playMix, mixGroupKey, toggleMixSelection } from "$lib/actions/mix/MixAction";
 
   let {
     libraryId,
@@ -75,6 +78,17 @@
   const horizontale = $derived(variante === "horizontale");
   const decennie = $derived(variante === "decennie");
 
+  // En sélection, un clic coche le mix (les titres de son tirage) au lieu de le lancer.
+  const selecting = $derived($selectionStore.active);
+  const isSelected = $derived($selectionStore.groupes.has(mixGroupKey(libraryId, cle)));
+
+  const lien = $derived(`/library/${libraryId}/mixes/${encodeURIComponent(cle)}`);
+  function open(e: MouseEvent) {
+    if (!selecting) return;
+    e.preventDefault();
+    toggleMixSelection(libraryId, cle, source);
+  }
+
   // Le lecteur du navigateur part tout de suite : pas d'attente à montrer, contrairement à la 0.4.
   function play() {
     if (liste?.length) playMix(liste, libraryId);
@@ -82,8 +96,8 @@
 </script>
 
 <div class="group relative min-w-0" use:whenVisible style="--h: {h}">
-  <button type="button" onclick={play} disabled={!liste?.length} title={aide}
-          class="flex text-left cursor-pointer min-w-0 w-full disabled:cursor-default
+  <a href={lien} onclick={open} title={aide}
+          class="flex text-left cursor-pointer min-w-0 w-full
                  {horizontale ? 'flex-row items-center gap-4 @4xl:flex-col @4xl:items-stretch @4xl:gap-3' : decennie ? 'flex-col gap-2.5' : 'flex-col gap-3'}">
 
     <!-- La pochette du mix : quatre albums qu'il contient. -->
@@ -107,6 +121,10 @@
 
       <div class="mix-voile absolute inset-0 {horizontale ? 'hidden @4xl:block' : ''}"></div>
 
+      {#if selecting}
+        <SelectionCheck coche={isSelected} surImage class="absolute left-3 top-3 z-3" />
+      {/if}
+
       {#if decennie}
         <div class="absolute left-3.5 bottom-3 flex flex-col">
           <span class="mix-accent text-[10.5px] font-bold uppercase tracking-[0.14em]">{pre}</span>
@@ -119,12 +137,6 @@
         </div>
       {/if}
 
-      <span class="absolute rounded-full bg-accent-500 text-(--rg-on-g)
-                   flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-all duration-200
-                   {horizontale ? 'right-2 bottom-2 w-9 h-9 @4xl:right-3.5 @4xl:bottom-3.5 @4xl:w-12 @4xl:h-12' : decennie ? 'right-3 bottom-3 w-10 h-10' : 'right-3.5 bottom-3.5 w-12 h-12'}
-                   opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0">
-        <Icon icon="mynaui:play-solid" width={decennie ? 18 : 20} />
-      </span>
     </div>
 
     <!-- Ce qu'il contient ; en carte horizontale, le type et le nom passent ici. -->
@@ -141,9 +153,23 @@
         <div class="h-3 w-2/5 rounded bg-neutral-200 dark:bg-white/6 {visible ? 'animate-pulse' : ''}"></div>
       {/if}
     </div>
-  </button>
+  </a>
 
-  {#if actions.length > 0}
+  {#if !selecting}
+    <!-- Lire sans ouvrir la fiche : le bouton est posé sur la pochette, hors du lien. -->
+    <div class="pointer-events-none absolute left-0 top-0 aspect-square {horizontale ? 'w-32 @4xl:w-full' : 'w-full'}">
+      <button type="button" onclick={play} disabled={!liste?.length} title={$t("mix_view.play")} aria-label={$t("mix_view.play")}
+              class="absolute rounded-full bg-accent-500 text-(--rg-on-g) cursor-pointer disabled:hidden
+                     flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.4)] transition-all duration-200
+                     {horizontale ? 'right-2 bottom-2 w-9 h-9 @4xl:right-3.5 @4xl:bottom-3.5 @4xl:w-12 @4xl:h-12' : decennie ? 'right-3 bottom-3 w-10 h-10' : 'right-3.5 bottom-3.5 w-12 h-12'}
+                     opacity-0 translate-y-1.5 group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto
+                     focus-visible:opacity-100 focus-visible:translate-y-0 focus-visible:pointer-events-auto hover:brightness-110">
+        <Icon icon="mynaui:play-solid" width={decennie ? 18 : 20} />
+      </button>
+    </div>
+  {/if}
+
+  {#if actions.length > 0 && !selecting}
     <!-- Les actions du mix, posées sur la pochette (le bouton n'est pas dans celui de lecture). -->
     <div class="absolute right-2.5 top-2.5">
       <button type="button" onclick={() => (menu = !menu)} title={$t("mix_view.actions")} aria-label={$t("mix_view.actions")} aria-expanded={menu}
