@@ -93,6 +93,9 @@ export type Lyrics = {
     fetched_at: number;
     /** Paroles mot à mot (Lyricsfile), quand il y en a. */
     word_lines?: LyricsWordLine[];
+    /** Fichiers posés à côté du morceau d'où sortent les lignes et les mots, par leur extension. */
+    lines_file?: string;
+    words_file?: string;
 };
 
 export type MetadataSource = "deezer" | "musicbrainz";

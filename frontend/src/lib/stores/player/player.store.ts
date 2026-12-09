@@ -1,5 +1,6 @@
 import { t } from "$lib/i18n/i18n";
 import { get } from "svelte/store";
+import { invalidate } from "$app/navigation";
 
 import { apiFetch } from "$lib/api/http";
 import { sendJson } from "$lib/api/json";
@@ -9,6 +10,7 @@ import { currentTrack, state, time, VOLUME_KEY, type Media, type PlayerState } f
 import { streamUrl } from "$lib/stores/player/stream";
 import type { TrackListRow } from "$lib/types/response/library";
 import { coverUrl } from "$lib/utils/cover";
+import { playCountAt, scrobbleAt } from "$lib/utils/listen";
 
 export { lossyBitrate } from "$lib/stores/player/stream";
 export { currentTrack };
@@ -72,6 +74,7 @@ function createElement(): HTMLAudioElement {
         if (get(state).media) saveEpisodePosition(position);
         else {
             savePosition(position);
+            countPlay(position);
             scrobble(position);
             preloadNext(position);
         }
@@ -168,6 +171,7 @@ function load(index: number, autoplay = true) {
     el.playbackRate = 1;
     el.volume = get(state).volume;
     scrobbleStart = { path: track.path, at: Math.floor(Date.now() / 1000), done: false };
+    playCounted = { path: track.path, done: false };
     sendJson("/api/scrobble/now-playing", "POST", { path: track.path });
 
     if (autoplay) {
@@ -179,19 +183,37 @@ function load(index: number, autoplay = true) {
     persistQueue();
 }
 
+// ─── Compteur d'écoutes ───
+// Le morceau compte dès le seuil choisi (« Compter un morceau comme écouté », Lecture),
+// même passé ensuite ; sans durée connue, à la fin. Une fois par lecture du morceau.
+
+let playCounted: { path: string; done: boolean } | null = null;
+
+function countPlay(position: number) {
+    const track = current();
+    if (!track || !playCounted || playCounted.done || playCounted.path !== track.path) return;
+    const requis = playCountAt(track.duration ?? 0, settingsStore.get("listen_threshold"));
+    if (requis !== null && position >= requis) markPlayed(track.path);
+}
+
+function markPlayed(path: string) {
+    if (playCounted?.path === path) playCounted.done = true;
+    // Les statistiques ouvertes (« les plus écoutés », total) se relisent.
+    void sendJson("/api/libraries/played", "POST", { path }).then(({ result }) => {
+        if (result?.valid) void invalidate("app:stats");
+    });
+}
+
 // ─── Suivi d'écoute (ListenBrainz, Last.fm) ───
-// Une écoute compte à la moitié du morceau, ou au bout de 4 minutes ; ou à la part choisie
-// dans les réglages (« À partir de quand une écoute compte », 0.4).
+// Leur règle à eux : la moitié du morceau, ou 4 minutes (le réglage du compteur n'y change rien).
 
 let scrobbleStart: { path: string; at: number; done: boolean } | null = null;
 
 function scrobble(position: number) {
     const track = current();
     if (!track || !scrobbleStart || scrobbleStart.done || scrobbleStart.path !== track.path) return;
-    const duration = track.duration ?? 0;
-    const seuil = Number(settingsStore.get("listen_threshold"));
-    const requis = Number.isFinite(seuil) && seuil > 0 ? (duration * seuil) / 100 : Math.min(duration / 2, 240);
-    if (duration < 30 || position < requis) return;
+    const requis = scrobbleAt(track.duration ?? 0);
+    if (requis === null || position < requis) return;
     scrobbleStart.done = true;
     sendJson("/api/scrobble/listen", "POST", { path: track.path, listened_at: scrobbleStart.at });
 }
@@ -393,9 +415,10 @@ function onEnded() {
         return;
     }
 
+    // Pas encore compté (durée inconnue…) : il l'est à la fin.
     const track = current();
-    if (track) {
-        sendJson("/api/libraries/played", "POST", { path: track.path });
+    if (track && !(playCounted?.path === track.path && playCounted.done)) {
+        markPlayed(track.path);
     }
 
     const s = get(state);

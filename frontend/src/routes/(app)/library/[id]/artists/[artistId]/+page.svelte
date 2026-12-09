@@ -2,8 +2,7 @@
 // Page d'un artiste (0.4) : portrait et chiffres, discographie, tous ses titres regroupés par album,
 // « apparaît sur », puis ses voisins. Les titres arrivent par pages de 500 (« Afficher plus »).
 import Icon from "@iconify/svelte";
-import { goto } from "$app/navigation";
-import { tick, untrack } from "svelte";
+import { untrack } from "svelte";
 import { t, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import { sendJson } from "$lib/api/json";
@@ -16,6 +15,8 @@ import { toasts } from "$lib/stores/ui/popin/toast/toast.store";
 import { handleTracksPlay } from "$lib/actions/library/PlayAction";
 import { shownKeys, resolveColumns, readWidths, resetTagCache, sortTracks, type SortDir } from "$lib/config/trackColumns";
 import { listenDuration } from "$lib/utils/date";
+import { isDated, decadeOf, shortDecade } from "$lib/utils/period";
+import ContextMenuShell from "$lib/components/ui/contextmenu/ContextMenuShell.svelte";
 import { bestQuality } from "$lib/utils/audioFormat";
 import { readLocal, writeLocal } from "$lib/utils/storage";
 import { sortKey, comparerNaturel, discOrder } from "$lib/utils/sortKey";
@@ -105,12 +106,12 @@ const participations = $derived(albums.filter((a) => a.participation));
 const duree = $derived(artist?.total_duration || tracks.reduce((s, x) => s + (x.duration ?? 0), 0));
 const nbAlbums = $derived(albumsPropres.length);
 const nbTitres = $derived(data.totalTracks || tracks.length);
-const periode = $derived.by(() => {
-  const ans = albumsPropres.map((a) => a.year ?? 0).filter((y) => y > 0);
-  if (!ans.length) return null;
-  const [min, max] = [Math.min(...ans), Math.max(...ans)];
-  return min === max ? String(min) : `${min} – ${max}`;
-});
+// Années de sortie et leurs décennies, chacune menant à sa page (Années).
+const ansSortie = $derived([...new Set(albumsPropres.map((a) => a.year ?? 0).filter(isDated))].sort((a, b) => a - b));
+const decenniesSortie = $derived([...new Set(ansSortie.map(decadeOf))]);
+const lienAnnee = (y: number) => `/library/${libraryId}/years/${decadeOf(y)}?annee=${y}`;
+const lienDecennie = (d: number) => `/library/${libraryId}/years/${d}`;
+let periodeMenu = $state<{ x: number; y: number; top: number } | null>(null);
 const plural = (n: number, un: string, n_: string) => $t(n === 1 ? un : n_);
 
 // Trois genres les plus présents dans ses titres.
@@ -198,25 +199,6 @@ $effect(() => {
   if ($viewMode !== "list") return selectionStore.setOrder(visibles.map((x) => ({ id: x.id, track: x })));
 });
 
-// Clic sur une carte de la discographie : son album s'ouvre plus bas.
-async function goTo(id: string) {
-  if (!groupe) {
-    tri = "year";
-    sens = "desc";
-  }
-  if (!groupes.some((g) => g.cle === id)) {
-    goto(`/library/${libraryId}/albums/${id}`);
-    return;
-  }
-  ouverts = new Set([...ouverts, id]);
-  await tick();
-  const el = defilement?.querySelector<HTMLElement>(`[data-groupe="${id}"]`);
-  if (!el || !defilement) return;
-  const haut = el.getBoundingClientRect().top - defilement.getBoundingClientRect().top + defilement.scrollTop - 70;
-  defilement.scrollTo({ top: haut, behavior: "smooth" });
-  el.animate([{ boxShadow: "inset 0 0 0 2px var(--rg-g)" }, { boxShadow: "inset 0 0 0 2px transparent" }], { duration: 1400, easing: "ease-out" });
-}
-
 // Jaquettes par titre : utiles à plat, superflues sous l'en-tête d'album.
 let jaquettes = $state(readLocal("artiste:jaquettes", "0") === "1");
 function toggleCovers() {
@@ -242,8 +224,6 @@ const sortArrow = (cle: string) => (tri === cle ? (sens === "asc" ? "material-sy
 </script>
 
 <!-- Cartes et lignes des sections (hors de DetailPage : sinon ce seraient ses props). -->
-{#snippet carteDisco(a: Album)}<AlbumListItem {libraryId} album={a} onopen={() => goTo(a.id)} />{/snippet}
-{#snippet ligneDisco(a: Album)}<AlbumListRow {libraryId} album={a} onopen={() => goTo(a.id)} />{/snippet}
 {#snippet carteAlbum(a: Album)}<AlbumListItem {libraryId} album={a} />{/snippet}
 {#snippet ligneAlbum(a: Album)}<AlbumListRow {libraryId} album={a} />{/snippet}
 {#snippet carteArtiste(a: Artist)}<ArtistListItem {libraryId} artist={a} />{/snippet}
@@ -320,7 +300,7 @@ const sortArrow = (cle: string) => (tri === cle ? (sens === "asc" ? "material-sy
     <div class="relative flex flex-wrap items-end gap-8 pt-3 pb-7">
       <div class="relative w-55 @max-[760px]:w-40 aspect-square shrink-0 rounded-full overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.3)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
         {#if portrait}
-          <ImgZoom path={portrait} alt={artist.name}>
+          <ImgZoom path={portrait} alt={artist.name} class="block w-full h-full" hint>
             <CoverImg path={portrait} alt={artist.name} size="full" class="w-full h-full" />
           </ImgZoom>
         {:else}
@@ -348,9 +328,21 @@ const sortArrow = (cle: string) => (tri === cle ? (sens === "asc" ? "material-sy
             <span class="text-(--rg-mu2)">·</span>
             <span>{listenDuration(duree, $t)}</span>
           {/if}
-          {#if periode}
+          {#if ansSortie.length}
+            {@const lienAn = "hover:text-(--rg-tx) hover:underline underline-offset-4"}
             <span class="text-(--rg-mu2)">·</span>
-            <span>{periode}</span>
+            <span class="inline-flex items-center gap-1.5">
+              <a href={lienAnnee(ansSortie[0])} class={lienAn} title={$t("artist_view.year_link")}>{ansSortie[0]}</a>
+              {#if ansSortie.length > 1}
+                <span>–</span>
+                <a href={lienAnnee(ansSortie.at(-1)!)} class={lienAn} title={$t("artist_view.year_link")}>{ansSortie.at(-1)}</a>
+              {/if}
+              <button type="button" class="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer transition-colors hover:bg-(--rg-s2) hover:text-(--rg-tx)"
+                      aria-label={$t("artist_view.periods")} title={$t("artist_view.periods")} aria-haspopup="menu" aria-expanded={!!periodeMenu}
+                      onclick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); periodeMenu = { x: r.left, y: r.bottom + 6, top: r.top - 6 }; }}>
+                <Icon icon="material-symbols:more-horiz" width="18" />
+              </button>
+            </span>
           {/if}
         </div>
 
@@ -375,7 +367,7 @@ const sortArrow = (cle: string) => (tri === cle ? (sens === "asc" ? "material-sy
     {#if albumsPropres.length > 0}
       <CarouselSection class="mt-3" titre={$t("artist_view.discography")}
                        sousTitre={`${formatNumber(albumsPropres.length)} ${plural(albumsPropres.length, "library_head.albums_one", "library_head.albums_n")}`}
-                       {grille} items={discographie} cle={(a) => a.id} carte={carteDisco} ligne={ligneDisco} reinit={discoParNom} />
+                       {grille} items={discographie} cle={(a) => a.id} carte={carteAlbum} ligne={ligneAlbum} reinit={discoParNom} />
     {/if}
 
     <!-- ─── Tous les titres ─── -->
@@ -446,6 +438,24 @@ const sortArrow = (cle: string) => (tri === cle ? (sens === "asc" ? "material-sy
     {/if}
 </DetailPage>
 
+{#if periodeMenu}
+  {@const ligne = "w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-(--rg-tx) hover:bg-(--rg-s2) dark:hover:bg-[#252b28]"}
+  {@const titre = "px-3.5 pt-1 pb-1.5 text-[10px] uppercase tracking-widest text-(--rg-mu)"}
+  <ContextMenuShell x={periodeMenu.x} y={periodeMenu.y} top={periodeMenu.top} largeur={220} defilant class="w-55" onclose={() => (periodeMenu = null)}>
+    <p class={titre}>{$t("artist_view.decades")}</p>
+    {#each decenniesSortie as d (d)}
+      <a href={lienDecennie(d)} role="menuitem" class={ligne} onclick={() => (periodeMenu = null)}>
+        <Icon icon="material-symbols:calendar-month-outline-rounded" width="16" class="text-(--rg-mu)" />{$t("home.decade_name", { d: shortDecade(d) })}
+      </a>
+    {/each}
+    <p class="{titre} mt-1.5 pt-2.5 border-t border-(--rg-bd)">{$t("artist_view.release_years")}</p>
+    {#each ansSortie as y (y)}
+      <a href={lienAnnee(y)} role="menuitem" class={ligne} onclick={() => (periodeMenu = null)}>
+        <Icon icon="material-symbols:event-outline-rounded" width="16" class="text-(--rg-mu)" />{y}
+      </a>
+    {/each}
+  </ContextMenuShell>
+{/if}
 {#if artistMenu}
   <LibraryItemMenu kind="artist" id={artist.id} title={artist.name} {libraryId} {portrait}
                    x={artistMenu.x} y={artistMenu.y} onclose={() => (artistMenu = null)} />

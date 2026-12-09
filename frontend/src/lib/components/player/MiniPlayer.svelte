@@ -20,7 +20,7 @@
     import type { Lyrics } from "$lib/types/response/tags";
     import { autosaveLyrics } from "$lib/api/lyrics";
     import { CHAINE, dsdLabel, isDsd, minutesSeconds, pipelineMode } from "$lib/utils/audioChain";
-    import { activeLine, LYRICS_SOURCES, parseLrc } from "$lib/utils/lrc";
+    import { activeLine, LYRICS_SOURCES, lyricsFileShown, parseLrc } from "$lib/utils/lrc";
     import { motion } from "$lib/utils/motion";
 
     let {
@@ -397,7 +397,7 @@
                     </div>
                     {#if etat === "ready" && track}
                         <span class="shrink-0 h-6.5 flex items-center px-4 text-[10px] text-(--lc-mu2) border-t border-(--lc-trait)">
-                            {lignes.length > 0 ? $t("mini.lyrics_synced") : $t("mini.lyrics_plain")}{#if lyrics && LYRICS_SOURCES[lyrics.source]} · {$t(LYRICS_SOURCES[lyrics.source])}{/if}
+                            {lignes.length > 0 ? $t("mini.lyrics_synced") : $t("mini.lyrics_plain")}{#if lyrics && lyricsFileShown(lyrics, false)} · {$t("mini.src_file").replace("{ext}", `.${lyricsFileShown(lyrics, false)}`)}{:else if lyrics && LYRICS_SOURCES[lyrics.source]} · {$t(LYRICS_SOURCES[lyrics.source])}{/if}
                         </span>
                     {/if}
                 {/if}

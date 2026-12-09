@@ -1,5 +1,10 @@
 use std::path::Path;
 
+/// Extension des paroles ligne à ligne posées à côté du morceau.
+pub const LRC_EXT: &str = "lrc";
+/// Extension des paroles mot à mot posées à côté du morceau.
+pub const LYRICSFILE_EXT: &str = "lyricsfile.yaml";
+
 /// Cherche un fichier `.lrc` à côté du fichier audio.
 /// Exemple : `Nirvana - Smells Like Teen Spirit.flac` → cherche
 /// `Nirvana - Smells Like Teen Spirit.lrc` dans le même dossier.
@@ -8,7 +13,7 @@ use std::path::Path;
 /// `None` si pas de fichier sidecar trouvé ou s'il est vide.
 pub fn read_sidecar_lrc(audio_path: &str) -> Option<String> {
     let path = Path::new(audio_path);
-    let lrc_path = path.with_extension("lrc");
+    let lrc_path = path.with_extension(LRC_EXT);
 
     if !lrc_path.exists() {
         return None;
@@ -22,7 +27,7 @@ pub fn read_sidecar_lrc(audio_path: &str) -> Option<String> {
 
 /// Chemin du Lyricsfile d'un fichier audio : `Titre.flac` → `Titre.lyricsfile.yaml`.
 pub fn lyricsfile_path(audio_path: &str) -> std::path::PathBuf {
-    Path::new(audio_path).with_extension("lyricsfile.yaml")
+    Path::new(audio_path).with_extension(LYRICSFILE_EXT)
 }
 
 /// Lyricsfile posé à côté du fichier audio, s'il n'est pas vide.

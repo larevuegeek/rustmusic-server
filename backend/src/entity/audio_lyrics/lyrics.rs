@@ -33,6 +33,15 @@ pub struct Lyrics {
     #[sqlx(skip)]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub word_lines: Vec<Line>,
+    /// Fichier posé à côté du morceau d'où sortent les lignes, par son extension
+    /// (`lrc`, `lyricsfile.yaml`) ; rien quand elles viennent d'ailleurs (tags, LRCLIB…).
+    #[sqlx(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines_file: Option<String>,
+    /// Même chose pour les mots (`word_lines`).
+    #[sqlx(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words_file: Option<String>,
 }
 
 /// Fichiers écrits à côté du morceau par « Enregistrer les paroles ».

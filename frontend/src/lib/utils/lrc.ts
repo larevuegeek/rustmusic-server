@@ -24,6 +24,12 @@ export function activeWord(words: { start_ms: number }[], ms: number): number {
     return words.findLastIndex((w) => w.start_ms <= ms);
 }
 
+/** Fichier réellement lu (son extension) : celui des mots quand ils s'affichent, sinon
+ *  celui des lignes ; `null` quand les paroles ne viennent pas d'un fichier à côté. */
+export function lyricsFileShown(l: { lines_file?: string; words_file?: string }, words: boolean): string | null {
+    return (words ? l.words_file ?? l.lines_file : l.lines_file) ?? null;
+}
+
 /** Libellé de la source des paroles (clés de la 0.4). */
 export const LYRICS_SOURCES: Record<string, string> = {
     embedded: "mini.src_embedded",

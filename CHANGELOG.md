@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.9] - 2026-12-09
+
+### Added
+
+- Lyrics panel: download the lyrics as a text file (`Artist - Title.txt`, without
+  timestamps) and print them. Before printing, a window sets the text size, alignment,
+  one or two columns, and whether to show the title and artist, the album and year, and
+  the cover, with a preview of the page. The choices are kept for the next time.
+- Artist portrait, album cover and track cover on detail pages: a magnifier on hover, and
+  the full-screen view now zooms (mouse wheel around the pointer, pinch, double-click,
+  − / + / fit buttons, + - 0 keys) and pans by dragging. The player cover gets the same
+  viewer.
+- Artist page: the first and last release years open their page in Years, and a "…" next
+  to them lists the decades and every release year of the artist, each leading to its page.
+- Home, "Now playing" / last played card: the artist, album and year under the title open
+  their pages.
+
+### Fixed
+
+- Artist page: clicking an album in the Discography opens the album page; it only unfolded
+  the album further down in "All tracks", which looked like nothing happened.
+- Play count: a track now counts as played once it reaches the threshold chosen in
+  Playback → "Count a track as played", even if it is skipped afterwards (it only counted
+  when played to the very end). Open statistics pages update after each counted play.
+- ListenBrainz and Last.fm keep their own rule (half the track or 4 minutes), as the
+  setting says; they followed the play count threshold.
+- Lyrics: the badge names the file actually read, `.lyricsfile.yaml` for word-by-word
+  lyrics, instead of always saying ".lrc file" (`GET /tags/lyrics` gives `lines_file` and
+  `words_file`). The mini player does the same.
+
 ## [0.5.8] - 2026-12-08
 
 ### Added
@@ -359,7 +389,8 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.8...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.9...HEAD
+[0.5.9]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.8...v0.5.9
 [0.5.8]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.7...v0.5.8
 [0.5.7]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.6...v0.5.7
 [0.5.6]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.5...v0.5.6

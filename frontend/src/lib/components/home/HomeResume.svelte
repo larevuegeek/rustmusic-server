@@ -13,7 +13,9 @@
   import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
   import BlurredCover from "$lib/components/ui/image/BlurredCover.svelte";
   import InstallDisc from "$lib/components/install/InstallDisc.svelte";
-  import type { TrackListRow } from "$lib/types/response/library";
+  import type { TrackListRow, TrackLocation } from "$lib/types/response/library";
+  import { albumLink, artistLink, locateOne } from "$lib/utils/trackLocation";
+  import { decadeOf, isDated } from "$lib/utils/period";
 
   let { onajouter, peutAjouter = true, libraryId = null, ancreRecents = false, totalTitres = 0 }: {
     onajouter: () => void;
@@ -61,6 +63,25 @@
       };
     }
     return null;
+  });
+
+  // Artiste, album et année mènent à leur page : le morceau retrouvé par son chemin.
+  let lieu = $state<TrackLocation | null>(null);
+  const cheminFiche = $derived(fiche?.path ?? null);
+  $effect(() => {
+    const p = cheminFiche;
+    lieu = null;
+    if (p) void locateOne(p).then((l) => { if (cheminFiche === p) lieu = l; });
+  });
+  const liensFiche = $derived.by(() => {
+    if (!fiche) return [];
+    const lib = lieu?.library_id ?? libraryId;
+    const an = Number(fiche.annee);
+    return [
+      { texte: fiche.artiste, href: artistLink(lieu) },
+      { texte: fiche.album, href: albumLink(lieu) },
+      { texte: fiche.annee, href: lib && isDated(an) ? `/library/${lib}/years/${decadeOf(an)}?annee=${an}` : null },
+    ].filter((l) => l.texte);
   });
 
   // La position vivante n'est lue que dans le gabarit : jamais dans un effet.
@@ -261,8 +282,11 @@
     </h2>
 
     <p class="text-[16px] @5xl:text-[18px] @7xl:text-[19px] text-[#3d403c] dark:text-white/85 truncate"
-       title={[fiche.artiste, fiche.album, fiche.annee].filter(Boolean).join(" · ")}>
-      {[fiche.artiste, fiche.album, fiche.annee].filter(Boolean).join(" · ")}
+       title={liensFiche.map((l) => l.texte).join(" · ")}>
+      {#each liensFiche as l, i (i)}
+        {#if i}<span class="opacity-60"> · </span>{/if}
+        {#if l.href}<a href={l.href} class="hover:underline underline-offset-4 hover:text-black dark:hover:text-white">{l.texte}</a>{:else}<span>{l.texte}</span>{/if}
+      {/each}
     </p>
 
     {#if fiche.duree > 0}

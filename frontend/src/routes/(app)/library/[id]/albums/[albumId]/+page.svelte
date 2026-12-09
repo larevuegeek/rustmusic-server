@@ -314,7 +314,7 @@ const albumType = $derived(album && ["single", "ep", "compilation"].includes(alb
   <div class="relative flex flex-wrap items-end gap-8 pt-3 pb-7">
     <div class="relative w-58 @max-[760px]:w-45 aspect-square shrink-0 rounded-[14px] overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.3)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
       {#if album.cover_url}
-        <ImgZoom path={album.cover_url} alt={album.title}>
+        <ImgZoom path={album.cover_url} alt={album.title} class="block w-full h-full" hint>
           <CoverImg path={album.cover_url} alt={album.title} size="full" class="w-full h-full" />
         </ImgZoom>
       {:else}

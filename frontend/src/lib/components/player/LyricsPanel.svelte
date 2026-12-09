@@ -11,10 +11,14 @@
     import { player, playerTime } from "$lib/stores/player/player.store";
     import { lyricsPanelOpened, closeLyricsPanel } from "$lib/stores/ui/panels.store";
     import type { Lyrics } from "$lib/types/response/tags";
-    import { activeLine, activeWord, LYRICS_SOURCES, parseLrc } from "$lib/utils/lrc";
+    import { activeLine, activeWord, LYRICS_SOURCES, lyricsFileShown, parseLrc } from "$lib/utils/lrc";
     import { autosaveLyrics, saveLyrics, type LyricsSaved } from "$lib/api/lyrics";
     import { settingsStore } from "$lib/stores/settings/settings.store";
     import { toasts } from "$lib/stores/ui/popin/toast/toast.store";
+    import { popinStore } from "$lib/stores/ui/popin/popin.store";
+    import { coverUrl } from "$lib/utils/cover";
+    import { downloadText, lyricsFileName, lyricsText } from "$lib/utils/lyricsExport";
+    import LyricsPrintPopin from "$lib/components/player/LyricsPrintPopin.svelte";
 
     type Status = "idle" | "loading" | "ready" | "empty" | "error";
 
@@ -30,6 +34,8 @@
     // Mot à mot (Lyricsfile) quand il y en a et que le profil ne l'a pas coupé
     const wordLines = $derived(lyrics?.word_lines ?? []);
     const wordMode = $derived(wordLines.length > 0 && $settingsStore.lyrics_word_sync !== "false");
+    // Fichier posé à côté réellement lu, nommé dans le badge (« fichier .lyricsfile.yaml »).
+    const fichierLu = $derived(lyrics ? lyricsFileShown(lyrics, wordMode) : null);
     const lines = $derived(wordMode ? wordLines.map((l) => ({ time: l.start_ms / 1000, text: l.text })) : parseLrc(lyrics?.synced));
     const activeIndex = $derived(lines.length > 0 ? activeLine(lines, $playerTime.position) : -1);
 
@@ -150,6 +156,25 @@
         isSaving = false;
     }
 
+    // Texte brut dans le dossier de téléchargement ; page à imprimer après réglage.
+    function handleDownload() {
+        if (!lyrics || !track) return;
+        downloadText(lyricsFileName(track.artist, track.title), lyricsText(lyrics) + "\n");
+    }
+
+    function handlePrint() {
+        if (!lyrics || !track) return;
+        const data = {
+            text: lyricsText(lyrics),
+            title: track.title,
+            artist: track.artist,
+            album: track.album,
+            year: track.year,
+            cover: coverUrl(track.thumbnail_path, "full"),
+        };
+        popinStore.open($t("lyrics.print_title"), LyricsPrintPopin, { data }, { size: "lg", icon: "lucide:printer" });
+    }
+
     // Fichiers écrits : ce sont eux qui servent désormais. L'enregistrement d'office
     // reste discret, sauf en cas d'échec.
     let autosaveWarned = false;
@@ -161,7 +186,13 @@
             toasts.push({ type: "error", title: $t("lyrics.save_failed"), message: saved.error });
             return;
         }
-        if (saved.written.length && path === pathFile && lyrics) lyrics = { ...lyrics, source: "sidecar" };
+        if (saved.written.length && path === pathFile && lyrics) {
+            // Ce sont désormais les fichiers écrits qui servent : le badge les nomme.
+            const ecrit = (ext: string) => saved.written.some((n) => n.endsWith(`.${ext}`));
+            const words_file = ecrit("lyricsfile.yaml") ? "lyricsfile.yaml" : undefined;
+            const lines_file = ecrit("lrc") ? "lrc" : words_file ?? lyrics.lines_file;
+            lyrics = { ...lyrics, source: "sidecar", lines_file, words_file };
+        }
         if (quiet) return;
         toasts.push(saved.written.length
             ? { type: "success", title: $t("lyrics.saved"), message: saved.written.join(", ") }
@@ -223,7 +254,7 @@
                         {:else if lines.length > 0}
                             <span class="px-1.5 py-px rounded bg-emerald-500/20 text-emerald-300 font-medium">{$t("lyrics.synced")}</span>
                         {/if}
-                        <span>{LYRICS_SOURCES[lyrics.source] ? $t(LYRICS_SOURCES[lyrics.source]) : lyrics.source}</span>
+                        <span>{fichierLu ? $t("mini.src_file").replace("{ext}", `.${fichierLu}`) : LYRICS_SOURCES[lyrics.source] ? $t(LYRICS_SOURCES[lyrics.source]) : lyrics.source}</span>
                     </div>
                 {/if}
             </div>
@@ -261,6 +292,26 @@
                     title={$t("lyrics.save_hint")}
                 >
                     <Icon icon={isSaving ? "lucide:loader-2" : "lucide:save"} width={14} class={isSaving ? "animate-spin" : ""} />
+                </button>
+            {/if}
+            {#if status === "ready"}
+                <button
+                    type="button"
+                    class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                    onclick={handleDownload}
+                    aria-label={$t("lyrics.download")}
+                    title={$t("lyrics.download_hint")}
+                >
+                    <Icon icon="lucide:download" width={14} />
+                </button>
+                <button
+                    type="button"
+                    class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                    onclick={handlePrint}
+                    aria-label={$t("lyrics.print")}
+                    title={$t("lyrics.print_hint")}
+                >
+                    <Icon icon="lucide:printer" width={14} />
                 </button>
             {/if}
             {#if status === "ready" || status === "empty"}

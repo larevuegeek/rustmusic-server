@@ -42,10 +42,33 @@ pub async fn get_lyrics(
 }
 
 fn with_words(mut lyrics: Lyrics) -> Lyrics {
-    if let Some(file) = lyrics.lyricsfile.as_deref().and_then(lyricsfile::parse).filter(|f| f.has_words()) {
+    let file = lyrics.lyricsfile.as_deref().and_then(lyricsfile::parse);
+    (lyrics.lines_file, lyrics.words_file) = files_used(&lyrics, file.as_ref());
+    if let Some(file) = file.filter(|f| f.has_words()) {
         lyrics.word_lines = file.lines;
     }
     lyrics
+}
+
+/// Fichiers posés à côté du morceau d'où sortent les lignes puis les mots, par leur
+/// extension. Seules des paroles lues avec le fichier en ont : leur Lyricsfile est alors
+/// celui posé à côté (celui de LRCLIB reste en `source=lrclib`).
+fn files_used(lyrics: &Lyrics, file: Option<&lyricsfile::Lyricsfile>) -> (Option<String>, Option<String>) {
+    use crate::core::audio_lyrics::sidecar::{LRC_EXT, LYRICSFILE_EXT};
+    if !matches!(lyrics.source, LyricsSource::Sidecar | LyricsSource::Embedded) {
+        return (None, None);
+    }
+    // Lignes tirées du Lyricsfile, faute de `.lrc` (voir `local_lyrics::with_lyricsfile`).
+    let from_yaml = file.is_some_and(|f| match &lyrics.synced {
+        Some(synced) => f.to_lrc().as_ref() == Some(synced),
+        None => f.lines.is_empty() && f.plain.is_some() && f.plain == lyrics.plain,
+    });
+    let lines = match lyrics.source {
+        LyricsSource::Sidecar => Some(if from_yaml { LYRICSFILE_EXT } else { LRC_EXT }),
+        _ => None,
+    };
+    let words = file.filter(|f| f.has_words()).map(|_| LYRICSFILE_EXT);
+    (lines.map(Into::into), words.map(Into::into))
 }
 
 /// Lyricsfile de LRCLIB : gardé seulement s'il apporte les mots, le reste est déjà
@@ -201,8 +224,9 @@ pub async fn save_lyrics(
 /// (extension, contenu) des fichiers à écrire. Sans mots, le Lyricsfile cède la
 /// place au `.lrc` ; un `.lrc` sans horodatage garde le texte brut.
 fn files_to_save(lyrics: &Lyrics, format: SaveFormat) -> Vec<(&'static str, String)> {
-    let lrc = lyrics.synced.clone().or_else(|| lyrics.plain.clone()).filter(|t| !t.trim().is_empty()).map(|t| ("lrc", t));
-    let yaml = word_synced(lyrics.lyricsfile.clone()).map(|y| ("lyricsfile.yaml", y));
+    use crate::core::audio_lyrics::sidecar::{LRC_EXT, LYRICSFILE_EXT};
+    let lrc = lyrics.synced.clone().or_else(|| lyrics.plain.clone()).filter(|t| !t.trim().is_empty()).map(|t| (LRC_EXT, t));
+    let yaml = word_synced(lyrics.lyricsfile.clone()).map(|y| (LYRICSFILE_EXT, y));
     match format {
         SaveFormat::Lrc => lrc.into_iter().collect(),
         SaveFormat::Lyricsfile => yaml.or(lrc).into_iter().collect(),
@@ -251,7 +275,28 @@ mod tests {
             lrclib_id: None,
             lyricsfile: yaml.map(Into::into),
             word_lines: Vec::new(),
+            lines_file: None,
+            words_file: None,
         }
+    }
+
+    fn files(source: LyricsSource, synced: Option<&str>, yaml: Option<&str>) -> (Option<String>, Option<String>) {
+        let l = with_words(Lyrics { source, ..lyrics(synced, yaml) });
+        (l.lines_file, l.words_file)
+    }
+
+    #[test]
+    fn the_badge_names_the_file_actually_read() {
+        let (lrc, yaml) = (Some("lrc".to_string()), Some("lyricsfile.yaml".to_string()));
+        // `.lrc` pour les lignes, `.lyricsfile.yaml` pour les mots.
+        assert_eq!(files(LyricsSource::Sidecar, Some("[00:00.00]Autre"), Some(WORDS)), (lrc.clone(), yaml.clone()));
+        // Lignes tirées du Lyricsfile, faute de `.lrc`.
+        assert_eq!(files(LyricsSource::Sidecar, Some("[00:00.00]Un deux"), Some(WORDS)), (yaml.clone(), yaml.clone()));
+        assert_eq!(files(LyricsSource::Sidecar, Some("[00:00.00]Un deux"), None), (lrc, None));
+        // Lignes des tags, mots du Lyricsfile posé à côté.
+        assert_eq!(files(LyricsSource::Embedded, Some("[00:00.00]Autre"), Some(WORDS)), (None, yaml));
+        // Le Lyricsfile de LRCLIB n'est pas un fichier à côté du morceau.
+        assert_eq!(files(LyricsSource::Lrclib, Some("[00:00.00]Un deux"), Some(WORDS)), (None, None));
     }
 
     fn extensions(lyrics: &Lyrics, format: SaveFormat) -> Vec<&'static str> {
