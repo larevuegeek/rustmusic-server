@@ -1,6 +1,7 @@
 <script lang="ts">
 // Page d'un genre (0.4) : mosaïque et chiffres, puis ses albums, ses morceaux ou ses
-// artistes (`?vue=`), comme une période.
+// artistes (`?vue=`), comme une période. Les filtres de titres venus de la page Genres
+// (`?decades=&tiers=&formats=`) resserrent tout, chiffres compris, et se retirent en pastilles.
 import { page } from "$app/state";
 import { goto } from "$app/navigation";
 import Icon from "@iconify/svelte";
@@ -21,14 +22,43 @@ import ChipLink from "$lib/components/ui/link/ChipLink.svelte";
 import ViewModeSwitch from "$lib/components/ui/input/ViewModeSwitch.svelte";
 import SelectionToggle from "$lib/components/ui/selection/SelectionToggle.svelte";
 import CollectionContextMenu from "$lib/components/ui/contextmenu/CollectionContextMenu.svelte";
+import InheritedFilters from "$lib/components/library/filters/InheritedFilters.svelte";
 import CollectionBrowser, { type TriAlbums } from "$lib/components/library/common/CollectionBrowser.svelte";
 import type { ArtistListRow as Artist } from "$lib/types/response/library";
+import { shortDecade } from "$lib/utils/period";
+import { BEFORE, FIRST_DECADE, narrowsTracks, readFilters, trackKept, writeFilters, type GenreFilters } from "$lib/utils/genreFilter";
 
 let { data } = $props();
 
 const libraryId = $derived(data.library.id);
 const genre = $derived(data.genre);
-const tracks = $derived(data.tracks);
+// ─── Filtres venus de la page Genres ───
+const venus = $derived(readFilters(page.url.searchParams));
+const resserre = $derived(narrowsTracks(venus));
+const anneeAlbum = $derived(new Map(data.allAlbums.map((a) => [a.id, a.year])));
+const tracks = $derived(
+  resserre ? data.tracks.filter((x) => trackKept(x, venus, x.album_id ? anneeAlbum.get(x.album_id) : null)) : data.tracks,
+);
+const albumsGardes = $derived(new Set(tracks.map((x) => x.album_id)));
+function changerVenus(f: GenreFilters) {
+  const url = new URL(page.url.href);
+  writeFilters(url.searchParams, f);
+  goto(url.pathname + url.search, { replaceState: true, noScroll: true, keepFocus: true });
+}
+const pastillesVenues = $derived([
+  ...venus.decades.map((d) => ({
+    cle: `d${d}`,
+    label: d === BEFORE ? $t("genres_view.before", { d: FIRST_DECADE }) : $t("home.decade_name", { d: shortDecade(d) }),
+    sans: { ...venus, decades: venus.decades.filter((x) => x !== d) },
+  })),
+  ...venus.tiers.map((q) => ({ cle: q, label: $t(`quality_view.tier_${q}`), sans: { ...venus, tiers: venus.tiers.filter((x) => x !== q) } })),
+  ...venus.formats.map((f) => ({ cle: `f${f}`, label: f, sans: { ...venus, formats: venus.formats.filter((x) => x !== f) } })),
+]);
+// Retour à la liste avec les mêmes filtres (taille comprise, transmise par le lien).
+const retour = $derived.by(() => {
+  const q = writeFilters(new URLSearchParams(), venus).toString();
+  return `/library/${libraryId}/genres${q ? `?${q}` : ""}`;
+});
 
 let defilement = $state<HTMLDivElement | null>(null);
 
@@ -43,7 +73,7 @@ $effect(() => {
 const byTitle = (x: string, y: string) => comparerNaturel.compare(sortKey(x), sortKey(y));
 const albums = $derived(
   data.allAlbums
-    .filter((a) => a.genre?.toLowerCase() === genre.toLowerCase())
+    .filter((a) => a.genre?.toLowerCase() === genre.toLowerCase() && (!resserre || albumsGardes.has(a.id)))
     .sort((x, y) => (y.year ?? 0) - (x.year ?? 0) || byTitle(x.title, y.title)),
 );
 // La vue vit dans l'adresse : elle se partage et survit au retour. Sans album, on montre les morceaux.
@@ -116,10 +146,10 @@ let menu = $state<{ x: number; y: number } | null>(null);
 {/snippet}
 
 {#if data.erreur}
-  <PageState icon="material-symbols:sell-outline-rounded" message={$t("genre_view.error")} lien={{ href: `/library/${libraryId}/genres`, label: $t("genre_view.back") }} />
+  <PageState icon="material-symbols:sell-outline-rounded" message={$t("genre_view.error")} lien={{ href: retour, label: $t("genre_view.back") }} />
 
 {:else}
-<DetailPage bind:defilement image={pochettes[0] ?? null} retourHref={`/library/${libraryId}/genres`} retourLabel={$t("genre_view.back")}
+<DetailPage bind:defilement image={pochettes[0] ?? null} retourHref={retour} retourLabel={$t("genre_view.back")}
             playLabel={$t("artist_view.play_all")} onplay={() => handleTracksPlay(tries, false, libraryId)}>
   {#snippet mini()}
     {@render mosaique("w-8.5 h-8.5 rounded-[7px]!", 16)}
@@ -157,6 +187,9 @@ let menu = $state<{ x: number; y: number } | null>(null);
             <span>{periode}</span>
           {/if}
         </div>
+
+        <InheritedFilters pills={pastillesVenues.map((p) => ({ cle: p.cle, label: p.label, retirer: () => changerVenus(p.sans) }))}
+                          wholeLabel={$t("genre_view.whole_genre")} onwhole={() => changerVenus({ ...venus, decades: [], tiers: [], formats: [] })} />
 
         <div class="flex flex-wrap items-center gap-2.5 mt-2">
           <PlayButton label={$t("artist_view.play_all")} disabled={!tracks.length} onclick={() => handleTracksPlay(tries, false, libraryId)} />

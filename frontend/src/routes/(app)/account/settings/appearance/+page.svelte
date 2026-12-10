@@ -21,9 +21,16 @@
   import type { LibraryTabKey } from "$lib/config/libraryTabs";
   import { BUTTON_ZONES, isButtonChecked, isButtonShown, toggleShown, type ButtonEntry } from "$lib/config/shownButtons";
   import { shellSettings } from "$lib/stores/ui/shellSettings.store";
+  import { HISTORY_SIZES, historySize, parseHistory, serializeHistory } from "$lib/utils/searchHistory";
 
   // `!== 'false'` : sans réglage en base, le défaut est « visible ».
   const visible = (cle: SettingKey) => $settingsStore[cle] !== "false";
+
+  // ─── Recherches récentes : en garder moins retire les plus anciennes ; « Désactivé » les efface ───
+  function tailleHistorique(v: string) {
+    const n = Number(v);
+    settingsStore.setMany({ search_history_size: v, search_history: n === 0 ? "[]" : serializeHistory(parseHistory($settingsStore.search_history).slice(0, n)) });
+  }
 
   // ─── Thème : celui du serveur (system / light / dark / contrast) lu à la façon de la 0.4 ───
   const themes: { valeur: "auto" | "light" | "dark"; labelKey: string }[] = [
@@ -254,6 +261,31 @@
       {/each}
     </div>
   </OptionBlock>
+</OptionGroup>
+
+<!-- ─── Recherche : les éléments récemment ouverts, proposés quand le champ est vide ─── -->
+<OptionGroup foldKey="settings.search_group" title={$t("settings.search_group")} hint={$t("settings.search_group_hint")}>
+  <OptionItem title={$t("settings.search_history")} desc={$t("settings.search_history_desc")} keywords="recherche historique récentes recent search">
+    <SegmentedControl
+      value={String(historySize($settingsStore.search_history_size))}
+      options={HISTORY_SIZES.map((n) => ({ value: String(n), label: n === 0 ? $t("settings.search_history_off") : String(n) }))}
+      label={$t("settings.search_history")}
+      onchange={tailleHistorique}
+    />
+  </OptionItem>
+  {#if historySize($settingsStore.search_history_size) > 0}
+    <OptionItem title={$t("settings.search_history_view")} desc={$t("settings.search_history_view_desc")} keywords="recherche historique liste vignettes">
+      <SegmentedControl
+        value={$settingsStore.search_history_view === "tiles" ? "tiles" : "list"}
+        options={[
+          { value: "list", label: $t("settings.search_view_list") },
+          { value: "tiles", label: $t("settings.search_view_tiles") },
+        ]}
+        label={$t("settings.search_history_view")}
+        onchange={(v) => settingsStore.set("search_history_view", v)}
+      />
+    </OptionItem>
+  {/if}
 </OptionGroup>
 
 <!-- ─── Mini-lecteur ─── -->

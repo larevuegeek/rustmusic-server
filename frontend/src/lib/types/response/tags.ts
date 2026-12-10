@@ -96,6 +96,10 @@ export type Lyrics = {
     /** Fichiers posés à côté du morceau d'où sortent les lignes et les mots, par leur extension. */
     lines_file?: string;
     words_file?: string;
+    /** Mots venus de LRCLIB, lignes du fichier (#70). */
+    words_online?: boolean;
+    /** Paroles du fichier sans mots, LRCLIB pas encore consulté : demander `POST /api/tags/lyrics/words`. */
+    words_lookup?: boolean;
 };
 
 export type MetadataSource = "deezer" | "musicbrainz";

@@ -21,6 +21,8 @@
   import { tagWorkshop } from "$lib/stores/library/tagWorkshop.store";
   import { readStored } from "$lib/utils/storage";
   import type { TagField } from "$lib/types/response/tags";
+  import type { LibraryDir } from "$lib/types/response/library";
+  import { GUESS_FIELDS, guessTagsFromPath } from "$lib/utils/pathTags";
 
   let { data } = $props();
 
@@ -107,6 +109,32 @@
   const tracksLabel = (n: number) => plural(n, $t("workshop.track_one"), $t("workshop.track_many"));
   const filesLabel = (n: number) => plural(n, $t("workshop.file_one"), $t("workshop.file_many"));
 
+  // ─── Suggestions tirées des noms de fichiers et de dossiers ───
+  // Les racines de la bibliothèque ne sont pas des noms d'artiste : on les écarte.
+  let roots = $state<string[]>([]);
+  $effect(() => {
+    const id = libraryId;
+    sendJson<LibraryDir[]>(`/api/libraries/${id}/dirs`).then(({ result }) => (roots = (result?.data ?? []).map((d) => d.path)));
+  });
+  const guesses = $derived(new Map(rows.map((r) => [r.path, guessTagsFromPath(r.path, roots)])));
+  /** Ce que propose le chemin pour une cellule vide. */
+  const suggestion = (r: Row, f: TagField) => (r.values[f].trim() === "" ? (guesses.get(r.path)?.[f as (typeof GUESS_FIELDS)[number]] ?? "") : "");
+  const guessable = (r: Row) => GUESS_FIELDS.some((f) => suggestion(r, f) !== "");
+
+  function fillFromPath() {
+    const avant = snapshot();
+    let v = 0;
+    const touched = scope.filter((r) => {
+      const fields = GUESS_FIELDS.filter((f) => suggestion(r, f) !== "");
+      for (const f of fields) r.values[f] = suggestion(r, f);
+      v += fields.length;
+      return fields.length > 0;
+    });
+    if (v === 0) return say($t("workshop.nothing_to_guess"));
+    remember(avant);
+    say($t("workshop.completed", { v, n: filesLabel(touched.length) }), true);
+  }
+
   // ─── Points à vérifier ───
   const FEAT = /\s(feat\.?|ft\.?|featuring)\s/i;
   const empty = (r: Row, f: TagField) => r.values[f].trim() === "";
@@ -116,6 +144,7 @@
   const shownRows = $derived(onlyIssues ? rows.filter((r) => !r.readable || hasIssue(r)) : rows);
   const issueCount = $derived(editable.filter(hasIssue).length);
   const issues = $derived([
+    { key: "guessable", n: editable.filter((r) => incomplete(r) && guessable(r)).length, action: "from_path" },
     { key: "essential", n: editable.filter(incomplete).length, action: "online" },
     { key: "genre", n: editable.filter((r) => empty(r, "genre")).length, action: "online" },
     { key: "album_artist", n: editable.filter((r) => empty(r, "album_artist")).length, action: "fill_album_artist" },
@@ -196,6 +225,7 @@
   function runIssue(action: string) {
     if (action === "online") panel = "match";
     else if (action === "clean") clean();
+    else if (action === "from_path") fillFromPath();
     else fillAlbumArtist();
   }
 
@@ -400,6 +430,8 @@
           <Menu bind:open={tagsOpen} align="left" class="w-84">
             <MenuAction icon="material-symbols:cloud-download-outline-rounded" title={$t("workshop.complete_online")} description={$t("workshop.desc_online")}
                         onclick={() => { tagsOpen = false; panel = panel === "match" ? null : "match"; }} />
+            <MenuAction icon="material-symbols:auto-awesome-outline-rounded" title={$t("workshop.from_path")} description={$t("workshop.desc_from_path")}
+                        onclick={() => { tagsOpen = false; fillFromPath(); }} />
             <MenuAction icon="material-symbols:auto-fix-normal-outline-rounded" title={$t("clean.short")} description={$t("workshop.desc_clean")}
                         onclick={() => { tagsOpen = false; clean(); }} />
             <!-- Les règles du nettoyage, à cocher avant de le lancer. -->
@@ -452,7 +484,7 @@
                 {#if isAdmin}
                   <button type="button" onclick={() => { issuesOpen = false; runIssue(issue.action); }}
                           class="h-7 px-2.5 rounded-md flex items-center gap-1 text-[12.5px] font-bold cursor-pointer text-(--rg-gtx) hover:bg-(--rg-gbg)">
-                    <Icon icon={issue.action === "online" ? "material-symbols:cloud-download-outline-rounded" : "material-symbols:auto-fix-normal-outline-rounded"} width="15" />
+                    <Icon icon={issue.action === "online" ? "material-symbols:cloud-download-outline-rounded" : issue.action === "from_path" ? "material-symbols:auto-awesome-outline-rounded" : "material-symbols:auto-fix-normal-outline-rounded"} width="15" />
                     {$t(`workshop.fix_${issue.action}`)}
                   </button>
                 {/if}
@@ -563,12 +595,15 @@
                   {:else}
                     {@const change = row.values[col].trim() !== row.original[col].trim()}
                     {@const manque = (col === "title" || col === "artist" || col === "album") && row.values[col].trim() === ""}
+                    {@const propose = row.writable && row.readable ? suggestion(row, col) : ""}
+                    <!-- Cellule vide : le chemin propose une valeur, Entrée l'accepte. -->
                     <input bind:value={row.values[col]} disabled={!row.writable || !row.readable} onfocus={focusCell} onblur={blurCell}
-                           placeholder={manque ? $t("workshop.missing") : ""}
-                           title={change ? `${$t("workshop.before")} : ${row.original[col] || $t("workshop.was_empty")}` : undefined}
+                           onkeydown={(e) => { if (e.key === "Enter" && propose) { e.preventDefault(); row.values[col] = propose; } }}
+                           placeholder={propose || (manque ? $t("workshop.missing") : "")}
+                           title={propose ? $t("workshop.suggestion_hint") : change ? `${$t("workshop.before")} : ${row.original[col] || $t("workshop.was_empty")}` : undefined}
                            class="w-full h-8 px-2 rounded-md border border-transparent bg-transparent outline-none transition-colors
                                   focus:bg-(--rg-carte) focus:border-(--rg-gbd) focus:ring-0
-                                  placeholder:text-red-500/70 dark:placeholder:text-red-400/70
+                                  {propose ? 'placeholder:italic placeholder:text-(--rg-gtx)/60' : 'placeholder:text-red-500/70 dark:placeholder:text-red-400/70'}
                                   {NARROW.has(col) ? 'tabular-nums text-center' : ''}
                                   {change ? 'text-(--rg-am) font-semibold' : 'text-(--rg-tx)'}" />
                   {/if}

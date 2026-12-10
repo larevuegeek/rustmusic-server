@@ -6,10 +6,10 @@
 
     import { t } from "$lib/i18n/i18n";
     import Titlebar from "$lib/components/header/Titlebar.svelte";
-    import LyricsPanel from "$lib/components/player/LyricsPanel.svelte";
     import MiniPlayer from "$lib/components/player/MiniPlayer.svelte";
     import Player from "$lib/components/player/Player.svelte";
-    import QueuePanel from "$lib/components/player/QueuePanel.svelte";
+    import SidePanel from "$lib/components/player/SidePanel.svelte";
+    import NowPlayingStage from "$lib/components/player/NowPlayingStage.svelte";
     import Sidebar from "$lib/components/sidebar/Sidebar.svelte";
     import Popin from "$lib/components/ui/popin/Popin.svelte";
     import Toast from "$lib/components/ui/toast/Toast.svelte";
@@ -130,8 +130,8 @@
     </div>
 
     <Player />
-    <QueuePanel />
-    <LyricsPanel />
+    <SidePanel />
+    <NowPlayingStage />
 </div>
 
 {#if miniDansOnglet}

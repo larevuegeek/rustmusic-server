@@ -1,29 +1,36 @@
 <script lang="ts">
-// Artistes de la bibliothèque (0.4) : rayon Artistes / Compositeurs, recherche, filtre « sans portrait »,
-// tri retenu, grille ou liste, sélection multiple et rail A–Z.
+// Artistes de la bibliothèque (0.4) : rayon Artistes / Compositeurs, recherche, panneau Filtres
+// (taille, genres, décennies, qualité, formats, sans portrait), tri retenu, grille ou liste,
+// sélection multiple et rail A–Z.
 import Icon from "@iconify/svelte";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import { t, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
+import { sendJson } from "$lib/api/json";
+import { shortDecade } from "$lib/utils/period";
+import { BEFORE, FIRST_DECADE } from "$lib/utils/genreFilter";
+import {
+  artistMatches, countFilters, filtersQuery, listPills, narrowsArtistTracks, readListFilters, writeListFilters, NO_FILTERS, type ListFilters,
+} from "$lib/utils/listFilters";
 import { readLocal, writeLocal } from "$lib/utils/storage";
 import { sortKey, sortLetter, comparerNaturel } from "$lib/utils/sortKey";
 import { debounced } from "$lib/utils/debounced.svelte";
 import { viewMode } from "$lib/stores/library/viewMode.store";
 import EmptyResult from "$lib/components/ui/feedback/EmptyResult.svelte";
 import SearchField from "$lib/components/ui/input/SearchField.svelte";
-import TextButton from "$lib/components/ui/button/TextButton.svelte";
 import MenuSelect from "$lib/components/ui/menu/MenuSelect.svelte";
 import ViewModeSwitch from "$lib/components/ui/input/ViewModeSwitch.svelte";
-import ModeSwitch from "$lib/components/ui/input/ModeSwitch.svelte";
-import FilterChip from "$lib/components/ui/input/FilterChip.svelte";
+import TitleTabs from "$lib/components/ui/input/TitleTabs.svelte";
+import FilterBar from "$lib/components/library/filters/FilterBar.svelte";
+import ArtistFilterPanel from "$lib/components/library/artist/ArtistFilterPanel.svelte";
 import SelectionToggle from "$lib/components/ui/selection/SelectionToggle.svelte";
 import AlphabetNav from "$lib/components/ui/alphabet/AlphabetNav.svelte";
 import ArtistListItem from "$lib/components/library/artist/ArtistListItem.svelte";
 import ArtistListRow from "$lib/components/library/artist/ArtistListRow.svelte";
 import ComposerListItem from "$lib/components/library/composer/ComposerListItem.svelte";
 import ComposerListRow from "$lib/components/library/composer/ComposerListRow.svelte";
-import type { ArtistListRow as Artist, ComposerView } from "$lib/types/response/library";
+import type { ArtistFacets, ArtistListRow as Artist, ComposerView } from "$lib/types/response/library";
 
 let { data } = $props();
 
@@ -51,12 +58,24 @@ $effect(() => writeLocal(CLE_TRI, tri));
 // ─── Filtres ───
 let recherche = $state("");
 const cherche = debounced(() => recherche);
-let sansPortrait = $state(false);
-const filtresActifs = $derived(!!recherche.trim() || sansPortrait);
+// Dans l'adresse, comme Albums et Genres : ils survivent au retour depuis une fiche, qui les reprend.
+const filtresListe = $derived(readListFilters(page.url.searchParams));
+function appliquer(f: ListFilters) {
+  const url = new URL(page.url.href);
+  writeListFilters(url.searchParams, f);
+  goto(url.pathname + url.search, { replaceState: true, noScroll: true, keepFocus: true });
+}
+let panneau = $state(false);
+const nomDecennie = (d: number) => (d === BEFORE ? $t("genres_view.before", { d: FIRST_DECADE }) : $t("home.decade_name", { d: shortDecade(d) }));
+const pastilles = $derived(listPills(filtresListe, appliquer, $t, nomDecennie, (n) => $t("filters.pill_min_albums", { n })));
+const nbFiltres = $derived(countFilters(filtresListe));
+const filtresActifs = $derived(!!recherche.trim() || nbFiltres > 0);
 function clearFilters() {
   recherche = "";
-  sansPortrait = false;
+  appliquer(NO_FILTERS);
 }
+// La fiche d'un artiste reprend les filtres de ses titres (pas la taille ni le portrait).
+const suiteFiltres = $derived(filtersQuery({ ...filtresListe, min: 1, flags: filtresListe.flags.filter((x) => x !== "no_portrait") }));
 
 // ─── Tous les artistes, artistes d'album ou compositeurs : l'adresse (`?mode=…`, aussi atteinte
 // par /composers), sinon le dernier choix ───
@@ -68,9 +87,13 @@ const liste = $derived(parCompositeur ? compositeurs : parAlbum ? artistesAlbum 
 // Le choix n'a de sens que si les listes diffèrent.
 const montrerRayons = $derived(compositeurs.length > 0 || artistesAlbum.length !== artistes.length);
 function setTab(v: string) {
-  if (v !== mode) clearFilters();
   writeLocal(CLE_MODE, v);
   const url = new URL(page.url.href);
+  // Un autre rayon repart sans filtre (une seule navigation, l'adresse garde le rayon).
+  if (v !== mode) {
+    recherche = "";
+    writeListFilters(url.searchParams, NO_FILTERS);
+  }
   url.searchParams.set("mode", v);
   goto(url.pathname + url.search, { replaceState: true, noScroll: true, keepFocus: true });
 }
@@ -90,9 +113,32 @@ const tries = $derived(
     .sort(TRI_FN[tri]),
 );
 
+// ─── Combinaisons des titres de chaque artiste : lues au premier besoin (panneau ouvert ou
+// filtre de titres dans l'adresse), relues avec la liste (scan terminé) ───
+// `raw` : la liste gardée telle quelle, pour la comparer (un état profond la remplacerait par un proxy).
+let facettes = $state.raw<{ pour: unknown; f: ArtistFacets } | null>(null);
+const facets = $derived(facettes?.pour === artistes ? facettes.f : null);
+let demande: unknown = null;
+const besoinFacettes = $derived(!parCompositeur && (panneau || narrowsArtistTracks(filtresListe)));
+$effect(() => {
+  const pour = artistes;
+  if (!besoinFacettes || facets || demande === pour) return;
+  demande = pour;
+  sendJson<ArtistFacets>(`/api/libraries/${libraryId}/artists/facets`).then(({ result }) => {
+    if (demande === pour) facettes = { pour, f: result?.data ?? { genres: [], artists: {} } };
+  });
+});
+// Filtres de titres sans leurs combinaisons : on attend plutôt que de tout montrer.
+const attente = $derived(!parCompositeur && narrowsArtistTracks(filtresListe) && !facets);
+
 const filtres = $derived.by(() => {
   const q = cherche.valeur.trim().toLowerCase();
-  return tries.filter((e) => (!q || e.nom.includes(q)) && (!sansPortrait || !e.a.thumbnail_path));
+  if (attente) return [];
+  return tries.filter((e) => {
+    if (q && !e.nom.includes(q)) return false;
+    const id = parCompositeur ? undefined : (e.a as Artist).id;
+    return artistMatches(e.a, filtresListe, facets && id ? { list: facets.artists[id], genres: facets.genres } : undefined);
+  });
 });
 const visibles = $derived(filtres.map((e) => e.a));
 const visiblesArtistes = $derived(parCompositeur ? [] : (visibles as Artist[]));
@@ -127,27 +173,28 @@ function goToLetter(l: string) {
 {:else}
   <div class="flex flex-col h-full">
     <!-- ─── Outils : une ligne si la place le permet ; sinon recherche + vue en haut, filtres dessous ─── -->
-    <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
+    <div class="@container relative z-20 shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
+      {#if montrerRayons}
+        <!-- Les rayons en titres, comme une rubrique, au-dessus des outils. -->
+        <TitleTabs class="mb-5" label={$t("composers_view.mode_label")} value={parCompositeur ? "composers" : parAlbum ? "album_artists" : "artists"} onchange={setTab}
+                   options={[
+                     { value: "artists", label: $t("composers_view.mode_artists"), count: formatNumber(artistes.length) },
+                     { value: "album_artists", label: $t("composers_view.mode_album_artists"), count: formatNumber(artistesAlbum.length) },
+                     ...(compositeurs.length ? [{ value: "composers", label: $t("composers_view.mode_composers"), count: formatNumber(compositeurs.length) }] : []),
+                   ]} />
+      {/if}
       <div class="flex flex-wrap items-center gap-2.5">
-        {#if montrerRayons}
-          <ModeSwitch class="order-0" label={$t("composers_view.mode_label")} value={parCompositeur ? "composers" : parAlbum ? "album_artists" : "artists"} onchange={setTab} labelClass="@max-4xl:hidden"
-                      options={[
-                        { value: "artists", label: $t("composers_view.mode_artists"), icon: "material-symbols:artist-outline-rounded", count: formatNumber(artistes.length) },
-                        { value: "album_artists", label: $t("composers_view.mode_album_artists"), icon: "material-symbols:album-outline-rounded", count: formatNumber(artistesAlbum.length) },
-                        ...(compositeurs.length ? [{ value: "composers", label: $t("composers_view.mode_composers"), icon: "material-symbols:stylus-note-rounded", count: formatNumber(compositeurs.length) }] : []),
-                      ]} />
-        {/if}
         <SearchField bind:value={recherche} class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36"
                      placeholder={parCompositeur ? $t("composers_view.filter", { n: formatNumber(compositeurs.length) }) : $t("artists_view.filter", { n: formatNumber(liste.length) })}
                      clearLabel={$t("artists_view.clear_filters")} />
 
         <div class="order-2 @max-2xl:order-4 @max-2xl:basis-full flex flex-wrap items-center gap-2.5">
-          <FilterChip icon="material-symbols:no-accounts-outline-rounded" pressed={sansPortrait} title={$t("artists_view.no_portrait")} onclick={() => (sansPortrait = !sansPortrait)}>
-            <span class="@max-6xl:hidden">{$t("artists_view.no_portrait")}</span>
-          </FilterChip>
-          {#if filtresActifs}
-            <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={$t("artists_view.clear_filters")} labelClass="@max-3xl:hidden" onclick={clearFilters} />
-          {/if}
+          <FilterBar bind:open={panneau} count={nbFiltres} pills={pastilles} clearable={filtresActifs} onclear={clearFilters}>
+            {#snippet panel()}
+              <ArtistFilterPanel artists={liste} {facets} trackFilters={!parCompositeur} filters={filtresListe}
+                                 onclose={() => (panneau = false)} onapply={(f) => { appliquer(f); panneau = false; }} />
+            {/snippet}
+          </FilterBar>
         </div>
 
         <span class="order-3 flex-1 @max-6xl:hidden"></span>
@@ -163,7 +210,11 @@ function goToLetter(l: string) {
     <!-- ─── Artistes ─── -->
     <div class="flex-1 relative min-h-0">
       <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16" bind:this={defilement}>
-        {#if visibles.length === 0}
+        {#if attente}
+          <div class="flex items-center justify-center py-20 text-(--rg-mu)">
+            <Icon icon="material-symbols:progress-activity" width="26" class="animate-spin" />
+          </div>
+        {:else if visibles.length === 0}
           <EmptyResult message={$t("artists_view.no_match")} effacerLabel={$t("artists_view.clear_filters")} oneffacer={filtresActifs ? clearFilters : null} />
         {:else if $viewMode === "grid"}
           <div class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-7 pt-3">
@@ -176,7 +227,7 @@ function goToLetter(l: string) {
             {#each visiblesArtistes as artist, i (artist.id)}
               <div class="relative min-w-0">
                 {#if isLetterStart(i)}<span class="absolute -top-3 left-0 h-0 scroll-mt-4" data-letter={sortLetter(artist.name)}></span>{/if}
-                <ArtistListItem {artist} {libraryId} />
+                <ArtistListItem {artist} {libraryId} query={suiteFiltres} />
               </div>
             {/each}
           </div>
@@ -188,7 +239,7 @@ function goToLetter(l: string) {
             {/each}
             {#each visiblesArtistes as artist, i (artist.id)}
               {#if isLetterStart(i)}<span class="h-0 scroll-mt-4" data-letter={sortLetter(artist.name)}></span>{/if}
-              <ArtistListRow {artist} {libraryId} />
+              <ArtistListRow {artist} {libraryId} query={suiteFiltres} />
             {/each}
           </div>
         {/if}

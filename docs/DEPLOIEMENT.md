@@ -145,6 +145,27 @@ server {
 
 `Host` doit être conservé : la protection CSRF compare l'origine de la page à l'hôte.
 
+## Mot de passe perdu
+
+D'abord **Mot de passe oublié** sur la page de connexion : un lien part par email
+(Réglages › Email). Sans envoi d'emails, ou sans accès à l'adresse, la ligne de
+commande pose un mot de passe temporaire, à changer à la connexion suivante ; le
+compte est débloqué et ses appareils déconnectés :
+
+```sh
+rustmusic-server reset-password            # liste les comptes
+rustmusic-server reset-password david      # identifiant ou email
+```
+
+Elle écrit dans la base du serveur, qui peut tourner pendant ce temps : lancez-la
+avec le même `DB_NAME` et le même utilisateur que lui.
+
+- **Docker** : `docker exec -it --user 1000:1000 rustmusic rustmusic-server reset-password david`
+  (`PUID:PGID` du conteneur).
+- **Service Linux** : `sudo -u rustmusic env DB_NAME=/var/lib/rustmusic/rustmusic-server.db rustmusic-server reset-password david`.
+- **Service Windows** : en PowerShell administrateur,
+  `$env:DB_NAME="C:\ProgramData\RustMusic\rustmusic-server.db"; .\rustmusic-server.exe reset-password david`.
+
 ## Sauvegarder
 
 **Réglages › Sauvegardes** prend une copie cohérente de la base à chaud (les dix plus

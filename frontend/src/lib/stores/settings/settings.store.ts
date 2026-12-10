@@ -39,6 +39,8 @@ const DEFAULTS = {
     lyrics_save_format: "lrc",
     /** 'true' | 'false' — mot à mot quand le Lyricsfile le permet, sinon ligne à ligne. */
     lyrics_word_sync: "true",
+    /** 'true' | 'false' — seulement des paroles synchronisées : un texte sans horodatage ne s'affiche pas. */
+    lyrics_synced_only: "false",
 
     // ─── Apparence ───
     /** '#rrggbb' ; vide = vert d'origine. */
@@ -116,6 +118,18 @@ const DEFAULTS = {
     theme: "",
     /** 'normal' | 'high' ; vide = le choix de ce navigateur. */
     contrast: "",
+
+    // ─── Panneaux File et Paroles ───
+    /** 'true' | 'false' — le panneau « En cours » occupe la gauche (sinon le fond flouté seul). */
+    now_playing_stage: "true",
+
+    // ─── Recherche ───
+    /** Recherches récentes : éléments ouverts depuis la recherche, en JSON (voir `searchHistory`). */
+    search_history: "[]",
+    /** '0' | '5' | '10' | '20' — nombre gardé ; '0' = pas d'historique. */
+    search_history_size: "5",
+    /** 'list' | 'tiles' — présentation dans la liste de la recherche. */
+    search_history_view: "list",
 
     // ─── Raccourcis ───
     /** JSON des raccourcis modifiés ; vide = touches par défaut. */

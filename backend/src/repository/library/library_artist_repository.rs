@@ -117,6 +117,40 @@ impl LibraryArtistRepository {
         Ok(artists)
     }
 
+    /// Titres de chaque artiste par (genre tel qu'écrit, décennie — 0 avant 1960 —, rang de
+    /// qualité, format) : le panneau Filtres de la vue Artistes. Mêmes rattachements que la
+    /// liste (artiste principal et tous les artistes d'un titre).
+    pub async fn find_artist_combos(
+        pool: &sqlx::SqlitePool,
+        library_id: i64,
+    ) -> Result<Vec<(String, Option<String>, Option<i64>, Option<i64>, Option<String>, i64)>, sqlx::Error> {
+        let rank = crate::repository::library::library_album_repository::LibraryAlbumRepository::TRACK_QUALITY_RANK;
+        let year = "COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER))";
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "WITH links AS (
+                 SELECT lt.artist_id AS artist_id, lt.id AS track_id
+                 FROM library_tracks lt WHERE lt.library_id = ?1 AND lt.artist_id IS NOT NULL
+                 UNION
+                 SELECT lta.artist_id, lta.library_track_id
+                 FROM library_track_artists lta WHERE lta.library_id = ?1
+             )
+             SELECT k.artist_id,
+                    NULLIF(TRIM(lc.genre), '') AS genre,
+                    CASE WHEN {year} >= 1960 THEN ({year} / 10) * 10 WHEN {year} >= 1900 THEN 0 END AS decade,
+                    {rank} AS rank,
+                    UPPER(NULLIF(lc.audio_format, '')) AS format,
+                    COUNT(*) AS tracks
+             FROM links k
+             INNER JOIN library_tracks lt ON lt.id = k.track_id
+             LEFT JOIN library_cache lc ON lc.id = lt.cache_id
+             LEFT JOIN library_albums la ON la.id = lt.library_album_id
+             GROUP BY 1, 2, 3, 4, 5"
+        )))
+        .bind(library_id)
+        .fetch_all(pool)
+        .await
+    }
+
     /// Artistes similaires : même genre, même library, excluant l'artiste donné.
     /// Les artistes sont tirés au sort d'abord, leurs comptes ne sont faits que pour eux :
     /// sur 21 000 albums, compter pour tout le genre avant le tirage prenait des secondes.

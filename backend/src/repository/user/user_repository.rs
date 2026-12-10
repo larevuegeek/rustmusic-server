@@ -118,6 +118,49 @@ impl UserRepository {
             .await
     }
 
+    /// Les comptes, pour la commande `reset-password` (pas d'`AppState` hors du
+    /// serveur) : id, username, email, actif, administrateur.
+    pub async fn list_for_cli(pool: &sqlx::SqlitePool) -> Result<Vec<(String, String, Option<String>, bool, bool)>, sqlx::Error> {
+        sqlx::query_as(
+            r#"
+            SELECT u.id, u.username, u.email, u.is_active,
+                   EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+                          WHERE ur.user_id = u.id AND r.code = 'admin')
+            FROM users u
+            ORDER BY u.username COLLATE NOCASE
+            "#,
+        )
+        .fetch_all(pool)
+        .await
+    }
+
+    /// Mot de passe temporaire posé en ligne de commande : verrouillage levé,
+    /// et à changer dès la prochaine connexion.
+    pub async fn set_temporary_password(
+        conn: &mut sqlx::SqliteConnection,
+        id: &str,
+        password_hash: &str,
+    ) -> Result<(), sqlx::Error> {
+
+        sqlx::query(
+            r#"
+            UPDATE users
+            SET password_hash = ?,
+                failed_login_count = 0,
+                locked_until = NULL,
+                must_change_password = 1,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            "#,
+        )
+        .bind(password_hash)
+        .bind(id)
+        .execute(conn)
+        .await?;
+
+        Ok(())
+    }
+
     /// Nouveau mot de passe : il lève aussi un éventuel verrouillage, le
     /// propriétaire vient de prouver qu'il contrôle son adresse email.
     pub async fn update_password(

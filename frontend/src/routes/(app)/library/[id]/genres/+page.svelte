@@ -1,17 +1,18 @@
 <script lang="ts">
-// Genres (0.4) : cartes ou lignes, filtres « Principaux » et « Sans genre », tri retenu,
-// rail A–Z, et « Mix aléatoire » dans l'en-tête de la bibliothèque.
+// Genres (0.4) : cartes ou lignes, recherche en liste (plusieurs genres), panneau Filtres
+// (taille, décennies, qualité, formats, sans genre ; dans l'adresse), tri retenu, rail A–Z, et « Mix aléatoire »
+// dans l'en-tête de la bibliothèque.
 import { onDestroy } from "svelte";
 import Icon from "@iconify/svelte";
 import { t, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import EmptyResult from "$lib/components/ui/feedback/EmptyResult.svelte";
-import SearchField from "$lib/components/ui/input/SearchField.svelte";
-import TextButton from "$lib/components/ui/button/TextButton.svelte";
 import MenuSelect from "$lib/components/ui/menu/MenuSelect.svelte";
 import ViewModeSwitch from "$lib/components/ui/input/ViewModeSwitch.svelte";
 import SelectionToggle from "$lib/components/ui/selection/SelectionToggle.svelte";
-import FilterChip from "$lib/components/ui/input/FilterChip.svelte";
+import GenreSearch from "$lib/components/library/genre/GenreSearch.svelte";
+import GenreFilterPanel from "$lib/components/library/genre/GenreFilterPanel.svelte";
+import FilterBar from "$lib/components/library/filters/FilterBar.svelte";
 import AlphabetNav from "$lib/components/ui/alphabet/AlphabetNav.svelte";
 import GenreCard from "$lib/components/library/genre/GenreCard.svelte";
 import GenreListRow from "$lib/components/library/genre/GenreListRow.svelte";
@@ -20,6 +21,10 @@ import { viewMode } from "$lib/stores/library/viewMode.store";
 import { handleRandomMix } from "$lib/actions/library/PlayAction";
 import { sortKey, sortLetter, comparerNaturel } from "$lib/utils/sortKey";
 import { readLocal, writeLocal } from "$lib/utils/storage";
+import { shortDecade } from "$lib/utils/period";
+import { activeFilters, BEFORE, FIRST_DECADE, readFilters, writeFilters, type GenreFilters } from "$lib/utils/genreFilter";
+import { page } from "$app/state";
+import { goto } from "$app/navigation";
 import type { GenreView } from "$lib/types/response/library";
 
 let { data } = $props();
@@ -56,20 +61,56 @@ const triLu = readLocal(CLE_TRI, "tracks");
 let tri = $state<Tri>(TRIS.some((x) => x.cle === triLu) ? (triLu as Tri) : "tracks");
 $effect(() => writeLocal(CLE_TRI, tri));
 
-// ─── Filtres ───
+// ─── Recherche et filtres ───
 let recherche = $state("");
-let principaux = $state(false);
-let voirSansGenre = $state(false);
-const filtresActifs = $derived(!!recherche.trim() || principaux || voirSansGenre);
+let choisis = $state<string[]>([]);
+// Les filtres vivent dans l'adresse : ils survivent au retour depuis la fiche d'un genre,
+// et le chargement y lit les filtres de titres pour demander les chiffres filtrés.
+const filtres = $derived(readFilters(page.url.searchParams));
+const voirSansGenre = $derived(page.url.searchParams.get("untagged") === "1");
+function appliquer(f: GenreFilters, sans: boolean) {
+  const url = new URL(page.url.href);
+  writeFilters(url.searchParams, f);
+  if (sans) url.searchParams.set("untagged", "1");
+  else url.searchParams.delete("untagged");
+  goto(url.pathname + url.search, { replaceState: true, noScroll: true, keepFocus: true });
+}
+let panneau = $state(false);
+const nbFiltres = $derived(activeFilters(filtres) + (voirSansGenre ? 1 : 0));
+const filtresActifs = $derived(!!recherche.trim() || choisis.length > 0 || nbFiltres > 0);
 function clearFilters() {
   recherche = "";
-  principaux = voirSansGenre = false;
+  choisis = [];
+  appliquer({ min: 1, decades: [], tiers: [], formats: [] }, false);
 }
 
 const totalTitres = $derived(data.library.total_tracks || genres.reduce((s, g) => s + g.total_tracks, 0));
-// « Principaux » : au moins 3 % des titres (et 50 au minimum).
-const seuil = $derived(Math.max(50, totalTitres * 0.03));
-const maxTitres = $derived(Math.max(1, ...genres.map((g) => g.total_tracks)));
+
+// Les filtres appliqués, en pastilles qui se retirent une à une.
+const pastilles = $derived([
+  ...(filtres.min > 1
+    ? [{ cle: "min", label: $t("genres_view.pill_min", { n: formatNumber(filtres.min) }), retirer: () => appliquer({ ...filtres, min: 1 }, voirSansGenre) }]
+    : []),
+  ...filtres.decades.map((d) => ({
+    cle: `d${d}`,
+    label: d === BEFORE ? $t("genres_view.before", { d: FIRST_DECADE }) : $t("home.decade_name", { d: shortDecade(d) }),
+    retirer: () => appliquer({ ...filtres, decades: filtres.decades.filter((x) => x !== d) }, voirSansGenre),
+  })),
+  ...filtres.tiers.map((q) => ({ cle: q, label: $t(`quality_view.tier_${q}`), retirer: () => appliquer({ ...filtres, tiers: filtres.tiers.filter((x) => x !== q) }, voirSansGenre) })),
+  ...filtres.formats.map((f) => ({ cle: `f${f}`, label: f, retirer: () => appliquer({ ...filtres, formats: filtres.formats.filter((x) => x !== f) }, voirSansGenre) })),
+  ...(voirSansGenre ? [{ cle: "untagged", label: $t("genres_view.untagged"), retirer: () => appliquer(filtres, false) }] : []),
+]);
+
+// Avec des filtres de titres, les genres comptés par le serveur sur les seuls titres retenus.
+const base = $derived(data.filtered ?? genres);
+const maxTitres = $derived(Math.max(1, ...base.map((g) => g.total_tracks)));
+// La fiche d'un genre reçoit les filtres : elle applique ceux des titres, et son lien de
+// retour les rend tous (taille comprise).
+const suiteFiltres = $derived.by(() => {
+  const q = writeFilters(new URLSearchParams(), filtres).toString();
+  return q ? `?${q}` : "";
+});
+const lienGenre = (g: GenreView) => `/library/${libraryId}/genres/${encodeURIComponent(g.name)}${suiteFiltres}`;
 
 const byName = (x: GenreView, y: GenreView) => comparerNaturel.compare(sortKey(x.name), sortKey(y.name));
 const TRI_FN: Record<Tri, (x: GenreView, y: GenreView) => number> = {
@@ -81,9 +122,11 @@ const TRI_FN: Record<Tri, (x: GenreView, y: GenreView) => number> = {
 
 const visibles = $derived.by(() => {
   if (voirSansGenre) return [];
+  // Genres cochés dans la recherche : eux seuls ; sinon le texte tapé filtre, comme avant.
+  const pris = new Set(choisis);
   const q = recherche.trim().toLowerCase();
-  return genres
-    .filter((g) => (!q || `${g.name} ${artistsOf(g)}`.toLowerCase().includes(q)) && (!principaux || g.total_tracks >= seuil))
+  return base
+    .filter((g) => (pris.size ? pris.has(g.name) : !q || `${g.name} ${artistsOf(g)}`.toLowerCase().includes(q)) && g.total_tracks >= filtres.min)
     .sort(TRI_FN[tri]);
 });
 
@@ -117,6 +160,7 @@ function goToLetter(l: string) {
 const lienSansGenre = $derived(`/library/${libraryId}/albums?genre=__sans__`);
 </script>
 
+
 {#if genres.length === 0}
   <div class="flex flex-col items-center justify-center py-20 px-6 text-center">
     <div class="w-16 h-16 mb-5 rounded-2xl border flex items-center justify-center bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-g)">
@@ -129,23 +173,19 @@ const lienSansGenre = $derived(`/library/${libraryId}/albums?genre=__sans__`);
 {:else}
   <div class="flex flex-col h-full">
     <!-- ─── Outils : une ligne si la place le permet ; sinon recherche + vue en haut, filtres dessous ─── -->
-    <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
+    <div class="@container relative z-20 shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
       <div class="flex flex-wrap items-center gap-2.5">
-        <SearchField bind:value={recherche} class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36" placeholder={$t("genres_view.filter", { n: formatNumber(genres.length) })} clearLabel={$t("genres_view.clear_filters")} />
+        <GenreSearch {genres} bind:query={recherche} bind:picked={choisis} class="order-1 w-100 @max-6xl:w-auto @max-6xl:flex-1 min-w-36"
+                     placeholder={$t("genres_view.filter", { n: formatNumber(genres.length) })} />
 
         <div class="order-2 @max-6xl:order-4 @max-6xl:basis-full flex flex-wrap items-center gap-2.5">
-          <FilterChip icon="material-symbols:trending-up-rounded" pressed={principaux} title={$t("genres_view.main")} onclick={() => { principaux = !principaux; voirSansGenre = false; }}>
-            <span class="@max-xl:hidden">{$t("genres_view.main")}</span>
-          </FilterChip>
-          {#if sansGenre.total_albums > 0}
-            <FilterChip icon="material-symbols:label-off-outline-rounded" pressed={voirSansGenre} title={$t("genres_view.untagged_hint")} onclick={() => { voirSansGenre = !voirSansGenre; principaux = false; }}>
-              <span class="@max-xl:hidden">{$t("genres_view.untagged")}</span>
-              <span class="text-[11px] font-medium text-(--rg-mu2)">{formatNumber(sansGenre.total_albums)}</span>
-            </FilterChip>
-          {/if}
-          {#if filtresActifs}
-            <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={$t("genres_view.clear_filters")} labelClass="@max-3xl:hidden" onclick={clearFilters} />
-          {/if}
+          <FilterBar bind:open={panneau} count={nbFiltres} pills={pastilles} clearable={filtresActifs} onclear={clearFilters}>
+            {#snippet panel()}
+              <GenreFilterPanel {genres} filters={filtres} untagged={voirSansGenre} untaggedAlbums={sansGenre.total_albums}
+                                onclose={() => (panneau = false)}
+                                onapply={(f, sans) => { appliquer(f, sans); panneau = false; }} />
+            {/snippet}
+          </FilterBar>
         </div>
 
         <span class="order-3 flex-1 @max-6xl:hidden"></span>
@@ -180,7 +220,7 @@ const lienSansGenre = $derived(`/library/${libraryId}/albums?genre=__sans__`);
             {#each visibles as genre, i (genre.name)}
               <div class="relative min-w-0">
                 {#if isLetterStart(i)}<span class="absolute -top-3 left-0 h-0 scroll-mt-4" data-letter={sortLetter(genre.name)}></span>{/if}
-                <GenreCard {libraryId} {genre} artistes={artistsOf(genre)} />
+                <GenreCard {libraryId} {genre} lien={lienGenre(genre)} artistes={artistsOf(genre)} />
               </div>
             {/each}
           </div>
@@ -188,7 +228,7 @@ const lienSansGenre = $derived(`/library/${libraryId}/albums?genre=__sans__`);
           <div class="flex flex-col pt-2">
             {#each visibles as genre, i (genre.name)}
               {#if isLetterStart(i)}<span class="h-0 scroll-mt-4" data-letter={sortLetter(genre.name)}></span>{/if}
-              <GenreListRow {libraryId} {genre} artistes={artistsOf(genre)}
+              <GenreListRow {libraryId} {genre} lien={lienGenre(genre)} artistes={artistsOf(genre)}
                             part={(genre.total_tracks / Math.max(1, totalTitres)) * 100} barre={(genre.total_tracks / maxTitres) * 100} />
             {/each}
           </div>

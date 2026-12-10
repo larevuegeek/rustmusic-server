@@ -9,6 +9,8 @@ use crate::{entity::library::library_track::{LibraryTrack, LibraryTrackCreate, T
 /// Filtres de l'onglet Morceaux au-delà de la recherche texte.
 #[derive(Default)]
 pub struct TrackFilters<'a> {
+    /// Condition des filtres du panneau (service `track_facets`), déjà construite.
+    pub facets: Option<String>,
     /// « hires » ou « lossless » (qui inclut le Hi-Res).
     pub quality: Option<&'a str>,
     /// Seulement les titres aimés du profil de la bibliothèque.
@@ -64,6 +66,9 @@ fn filter_clauses(filter: Option<&str>, missing_cover: bool, extra: &TrackFilter
     if extra.genre.is_some() {
         cover_clause.push_str(" AND LOWER(lc.genre) = LOWER(?)");
     }
+    if let Some(c) = &extra.facets {
+        cover_clause.push_str(&format!(" AND ({c})"));
+    }
     if extra.years.is_some() {
         cover_clause.push_str(" AND COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER)) BETWEEN ? AND ?");
     }
@@ -100,6 +105,18 @@ fn count_joins(clauses: &[&str]) -> String {
         joins.push_str(" LEFT JOIN artists a ON a.id = lt.artist_id");
     }
     joins
+}
+
+/// Une combinaison de titres (voir `find_track_combos`).
+#[derive(sqlx::FromRow, Debug)]
+pub struct TrackComboRow {
+    pub genre: Option<String>,
+    pub decade: Option<i64>,
+    pub rank: Option<i64>,
+    pub format: Option<String>,
+    pub favorite: Option<bool>,
+    pub no_cover: Option<bool>,
+    pub tracks: i64,
 }
 
 /// Ce que la bibliothèque sait d'un fichier, retrouvé par son chemin.
@@ -383,6 +400,39 @@ impl LibraryTrackRepository {
             position += n;
         }
         Ok(letters)
+    }
+
+    /// Combinaisons des titres pour le panneau Filtres de l'onglet Morceaux : genre (tel
+    /// qu'écrit), décennie (0 = avant 1960), rang de qualité, format, aimé, sans pochette,
+    /// nombre de titres. Seule la recherche texte s'applique : le panneau compte le reste.
+    pub async fn find_track_combos(pool: &SqlitePool, library_id: i64, filter: Option<&str>) -> Result<Vec<TrackComboRow>, sqlx::Error> {
+        let (filter_clause, _, like_pattern) = filter_clauses(filter, false, &TrackFilters::default());
+        let rank = crate::repository::library::library_album_repository::LibraryAlbumRepository::TRACK_QUALITY_RANK;
+        let year = "COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER))";
+        let sql = format!(
+            r#"SELECT NULLIF(TRIM(lc.genre), '') AS genre,
+                      CASE WHEN {year} >= 1960 THEN ({year} / 10) * 10 WHEN {year} >= 1900 THEN 0 END AS decade,
+                      {rank} AS rank,
+                      UPPER(NULLIF(lc.audio_format, '')) AS format,
+                      lf.path IN (SELECT tl.path FROM track_liked tl WHERE tl.profil_id = (SELECT l.profil_id FROM library l WHERE l.id = lt.library_id)) AS favorite,
+                      (lc.thumbnail_path IS NULL OR lc.thumbnail_path = '') AS no_cover,
+                      COUNT(*) AS tracks
+               FROM library_tracks lt
+               INNER JOIN library_files lf ON lf.id = lt.file_id
+               LEFT JOIN library_cache lc ON lc.id = lt.cache_id
+               LEFT JOIN library_albums la ON la.id = lt.library_album_id
+               {}
+               WHERE lt.library_id = ?
+               {}
+               GROUP BY 1, 2, 3, 4, 5, 6"#,
+            if filter_clause.contains("a.name") { "LEFT JOIN artists a ON a.id = lt.artist_id" } else { "" },
+            filter_clause
+        );
+        let mut query = sqlx::query_as::<_, TrackComboRow>(sqlx::AssertSqlSafe(sql)).bind(library_id);
+        if let Some(ref pat) = like_pattern {
+            query = query.bind(pat).bind(pat).bind(pat);
+        }
+        query.fetch_all(pool).await
     }
 
     /// Tracks paginés avec filtre et tri dynamique
@@ -843,10 +893,16 @@ impl LibraryTrackRepository {
                 lc.artist AS subtitle,
                 lc.thumbnail_path AS thumbnail_path,
                 lf.path AS path,
-                lt.library_id AS library_id
+                lt.library_id AS library_id,
+                lat.id AS artist_id, a.name AS artist,
+                la.id AS album_id, la.title AS album,
+                COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER)) AS year
             FROM library_tracks lt
             LEFT JOIN library_cache lc ON lt.cache_id = lc.id
             LEFT JOIN library_files lf ON lt.file_id = lf.id
+            LEFT JOIN library_albums la ON la.id = lt.library_album_id
+            LEFT JOIN artists a ON a.id = lt.artist_id
+            LEFT JOIN library_artists lat ON lat.artist_id = a.id AND lat.library_id = lt.library_id
             WHERE (LOWER(lt.title) LIKE ?1
                OR LOWER(COALESCE(lc.artist, '')) LIKE ?1)
               AND lt.library_id IN (SELECT id FROM library WHERE profil_id = ?3)
@@ -1336,6 +1392,10 @@ mod tests {
         assert!(tier.contains("library_cache lc") && !tier.contains("library_albums"));
         let years = joins(None, false, TrackFilters { years: Some((1990, 1999)), ..Default::default() });
         assert!(years.contains("library_cache lc") && years.contains("library_albums la"));
+        // Filtres du panneau : décennies et formats lisent le cache et l'album.
+        let facets = crate::service::library::track_facets::TrackFacets::parse(Some("1990"), None, Some("FLAC")).condition();
+        let panel = joins(None, false, TrackFilters { facets, ..Default::default() });
+        assert!(panel.contains("library_cache lc") && panel.contains("library_albums la"));
         // Un niveau inconnu de la liste n'ajoute rien.
         assert_eq!(joins(None, false, TrackFilters { tier: Some("x' OR 1"), ..Default::default() }), "");
     }

@@ -395,7 +395,7 @@ async fn call(state: &AppState, caller: &Caller, method: &str, params: &Params) 
         "getGenres" => {
             let mut genres: BTreeMap<String, (i64, i64)> = BTreeMap::new();
             for library in caller.scope(params) {
-                for genre in genre_mix::get_genres(pool, library).await.map_err(db)? {
+                for genre in genre_mix::get_genres(pool, library, &genre_mix::GenreFilter::default()).await.map_err(db)? {
                     let entry = genres.entry(genre.name).or_default();
                     entry.0 += genre.total_tracks;
                     entry.1 += genre.total_albums;

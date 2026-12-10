@@ -17,6 +17,7 @@
     import TextField from "$lib/components/ui/input/TextField.svelte";
     import TogglePill from "$lib/components/ui/input/TogglePill.svelte";
     import ToggleSwitch from "$lib/components/ui/input/ToggleSwitch.svelte";
+    import SelectField from "$lib/components/ui/input/SelectField.svelte";
     import GhostButton from "$lib/components/ui/button/GhostButton.svelte";
     import Badge from "$lib/components/ui/text/Badge.svelte";
 
@@ -100,6 +101,14 @@
     }
 
     // ─── Échelles (code couleur de la 0.4) ───
+    // Pause plus longue : la carte est rendue au système ; 0 : jamais.
+    const delaisPause = $derived(
+        [0, 5, 15, 30, 60, 300].map((s) => ({
+            value: String(s),
+            label: s === 0 ? $t("settings.output_release_never") : s < 60 ? `${s} s` : `${s / 60} min`,
+        })),
+    );
+
     const qualites = $derived([
         { value: "VeryHigh", label: $t("ui.tres_haute_qualite"), level: 4, tone: "green" as const },
         { value: "High", label: $t("ui.haute_qualite"), level: 3, tone: "amber" as const },
@@ -193,6 +202,10 @@
                 </div>
             {/if}
         </OptionBlock>
+        <OptionItem title={$t("settings.output_release")} desc={$t("settings.output_release_desc")} keywords="pause veille libérer rendre carte dac release">
+            <SelectField value={String(settings.release_after_pause_s)} options={delaisPause} label={$t("settings.output_release")}
+                         onchange={(v) => Number(v) !== settings?.release_after_pause_s && save({ release_after_pause_s: Number(v) })} />
+        </OptionItem>
     </OptionGroup>
 
     <!-- ─── Qualité du rééchantillonnage (quand le DAC n'accepte pas la fréquence du fichier) ─── -->

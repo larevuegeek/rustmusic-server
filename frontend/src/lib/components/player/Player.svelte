@@ -34,6 +34,7 @@
     import { settingsStore } from "$lib/stores/settings/settings.store";
     import { hiddenButtons } from "$lib/config/shownButtons";
     import PlayerPlaylistButton from "$lib/components/player/PlayerPlaylistButton.svelte";
+    import TrackFixPopin from "$lib/components/tags/TrackFixPopin.svelte";
     import { eventToBinding, findAction, resolveShortcuts, type ShortcutAction } from "$lib/config/shortcuts";
     import { CHAINE, TEINTE, dsdLabel, isDsd, isTranscoded, minutesSeconds, pipelineMode, readableRate } from "$lib/utils/audioChain";
     import { dateToYear } from "$lib/utils/date";
@@ -75,6 +76,15 @@
     // Le genre suit l'année (« 2012 · Rock ») et ouvre sa page, comme l'année (#61).
     const genre = $derived(track?.genre?.trim() || null);
     const genreLink = $derived(genre && lib ? `/library/${lib}/genres/${encodeURIComponent(genre)}` : null);
+
+    // Sans artiste ni album dans ses tags, l'import le range sous « Unknown Artist » / « Unknown ».
+    const sansTags = $derived(
+        isAdmin && !!lib && !!track?.path && (!track.artist?.trim() || track.artist === "Unknown Artist" || !track.album?.trim() || track.album === "Unknown"),
+    );
+    function corrigerTags() {
+        if (!track || !lib) return;
+        popinStore.open($t("track_fix.title"), TrackFixPopin, { path: track.path, libraryId: lib, thumbnail: track.thumbnail_path }, { size: "lg", icon: "material-symbols:edit-note-outline-rounded", flush: true });
+    }
 
     // ─── Ligne d'état ───
     const dsd = $derived(isDsd(track?.audio_format));
@@ -253,6 +263,13 @@
                                         <span class="shrink-0 text-(--lc-mu)">·</span>
                                         {@render info(track.album, "text-(--lc-mu)", albumLink)}
                                     {/if}
+                                    {#if sansTags}
+                                        <!-- Tags absents : un crayon ouvre la correction, suggestions du dossier à l'appui. -->
+                                        <button type="button" onclick={corrigerTags} title={$t("track_fix.open")} aria-label={$t("track_fix.open")}
+                                                class="shrink-0 ml-0.5 w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors text-amber-500 dark:text-amber-400 hover:bg-amber-500/15">
+                                            <Icon icon="material-symbols:edit-outline-rounded" width="16" />
+                                        </button>
+                                    {/if}
                                 </span>
                                 {#if annee || genre}
                                     <span class="flex items-center gap-1 min-w-0 text-xs font-medium text-(--lc-mu) whitespace-nowrap">
@@ -300,7 +317,9 @@
 
                 <!-- Commandes et progression -->
                 <div class="justify-self-center w-full max-w-155 flex flex-col items-center gap-1.5 min-w-0 max-lg:max-w-none max-lg:col-span-2 max-lg:row-start-2">
-                    <div class="flex items-center gap-1.5">
+                    <!-- Trois colonnes : la lecture reste au milieu de la barre de progression, même avec plus de boutons d'un côté. -->
+                    <div class="w-full grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
+                      <div class="flex items-center justify-end gap-1.5 min-w-0">
                         <button type="button" class="{ib} {$player.shuffle ? actif : ''} max-sm:hidden" title={$t("player.shuffle")} aria-label={$t("player.shuffle")} aria-pressed={$player.shuffle}
                                 onclick={() => player.toggleShuffle()}>
                             <Icon icon="material-symbols-light:shuffle-rounded" width="22" />
@@ -312,6 +331,7 @@
                         <button type="button" class={gros} title={$t("player.prev")} aria-label={$t("player.prev")} onclick={() => player.previous()}>
                             <Icon icon="material-symbols-light:skip-previous-rounded" width="32" />
                         </button>
+                      </div>
                         <button
                             type="button"
                             class="lecteur-lecture relative w-12.5 h-12.5 mx-2 shrink-0 flex items-center justify-center rounded-full cursor-pointer
@@ -324,6 +344,7 @@
                             <Icon icon={isPlaying ? "material-symbols-light:pause-rounded" : "material-symbols-light:play-arrow-rounded"} width="32" />
                             <LoadingRing actif={enAttente} />
                         </button>
+                      <div class="flex items-center justify-start gap-1.5 min-w-0">
                         <button type="button" class={gros} title={$t("player.next")} aria-label={$t("player.next")} onclick={() => player.next()}>
                             <Icon icon="material-symbols-light:skip-next-rounded" width="32" />
                         </button>
@@ -339,6 +360,7 @@
                                 title={$t("player.stop")} aria-label={$t("player.stop")} onclick={() => player.stop()}>
                             <Icon icon="material-symbols-light:stop-outline-rounded" width="22" />
                         </button>
+                      </div>
                     </div>
                     <div class="flex items-center gap-3 w-full font-mono text-[11px] tabular-nums text-(--lc-mu)">
                         <span class="min-w-9 text-right">{minutesSeconds(position)}</span>

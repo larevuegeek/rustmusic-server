@@ -8,6 +8,8 @@
   import { actionsMix } from "$lib/actions/mix/MixAction";
   import { gridColumns } from "$lib/utils/grid";
   import { fit, tier } from "$lib/config/homeLayout";
+  import { settingsStore } from "$lib/stores/settings/settings.store";
+  import { isButtonShown } from "$lib/config/shownButtons";
   import MixCard from "$lib/components/mix/MixCard.svelte";
   import type { AlbumListRow, GenreMix } from "$lib/types/response/library";
   import type { Playlist } from "$lib/types/response/playlist";
@@ -22,6 +24,8 @@
   // 130 px (décennies), une ligne.
   let largeur = $state(0);
   const palier = $derived(tier(largeur || 1200));
+  // Apparence › Boutons affichés › Accueil : sous-titres des sections.
+  const sousTitres = $derived(isButtonShown($settingsStore, "home_subtitles"));
   const nPourVous = $derived(palier <= 1 ? 4 : fit(largeur, 210, 20));
   const colonnes = $derived(
     palier === 1 ? (bloc === "decades" ? 4 : 3) : fit(largeur, bloc === "decades" ? 130 : 150, 18),
@@ -41,7 +45,7 @@
   <div class="flex items-baseline justify-between gap-4">
     <h2 class="min-w-0 truncate text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">{$t("home.for_you")}</h2>
     <div class="shrink-0 flex items-center gap-4">
-      {#if palier >= 2}
+      {#if palier >= 2 && sousTitres}
         <span class="text-sm text-neutral-500 dark:text-[#9aa39e] whitespace-nowrap">{$t("home.for_you_desc")}</span>
       {/if}
       <button type="button" onclick={() => renew(libraryId)} title={$t("home.new_mixes")}
@@ -77,7 +81,7 @@
     <h2 class="min-w-0 truncate text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
       {bloc === "decades" ? $t("home.decades") : $t("mix_view.yours")}
     </h2>
-    {#if palier >= 2}
+    {#if palier >= 2 && sousTitres}
       <span class="flex-1 min-w-0 truncate text-sm text-neutral-500 dark:text-[#9aa39e]">
         {bloc === "decades" ? $t("home.decades_desc") : $t("mix_view.yours_desc")}
       </span>

@@ -14,7 +14,7 @@ use crate::service::library::{catalog, composer, folder_browse, genre_mix, libra
 use crate::service::playlist::sidebar_covers;
 use crate::request::playlist::playback::PathsRequest;
 use crate::request::library::library::{
-    AlbumMixRequest, AlbumTracksRequest, AlbumsQuery, GenreQuery, LimitQuery, MixQuery, NameQuery, PagingQuery, PathQuery, PlayedRequest, RatingRequest,
+    AlbumMixRequest, AlbumTracksRequest, AlbumsQuery, GenreQuery, GenresQuery, LimitQuery, MixQuery, NameQuery, PagingQuery, PathQuery, PlayedRequest, RatingRequest,
     SearchQuery, TracksQuery, YearsQuery,
 };
 use crate::security::guard::{ActiveProfil, ensure_album, ensure_artist, ensure_library, ensure_path, ensure_track};
@@ -133,6 +133,14 @@ impl BrowseController {
         )
     }
 
+    /// Combinaisons des titres (genre, décennie, niveau, format, aimé, pochette) : le
+    /// panneau Filtres de l'onglet Morceaux compte chaque choix sans charger la liste.
+    #[karbon::get("/{id}/tracks/facets")]
+    async fn track_facets(State(state): State<AppState>, profil: ActiveProfil, Path(id): Path<i64>, Query(q): Query<TracksQuery>) -> Reply {
+        ensure_library(&state, &profil, id).await?;
+        json(catalog::get_track_combos(state.db.pool(), id, &q).await)
+    }
+
     #[karbon::get("/{id}/tracks/{track_id}")]
     async fn track(State(state): State<AppState>, profil: ActiveProfil, Path((id, track_id)): Path<(i64, String)>) -> Reply {
         same_library(ensure_track(&state, &profil, &track_id).await?, id)?;
@@ -180,6 +188,13 @@ impl BrowseController {
         json(catalog::get_artists(state.db.pool(), id).await)
     }
 
+    /// Titres de chaque artiste par genre, décennie, niveau et format (panneau Filtres).
+    #[karbon::get("/{id}/artists/facets")]
+    async fn artist_facets(State(state): State<AppState>, profil: ActiveProfil, Path(id): Path<i64>) -> Reply {
+        ensure_library(&state, &profil, id).await?;
+        json(catalog::get_artist_facets(state.db.pool(), id).await)
+    }
+
     /// Fiche d'un artiste (artiste global ou lien de bibliothèque).
     #[karbon::get("/{id}/artists/{artist_id}")]
     async fn artist(State(state): State<AppState>, profil: ActiveProfil, Path((id, artist_id)): Path<(i64, String)>) -> Reply {
@@ -208,10 +223,13 @@ impl BrowseController {
 
     // ─── Genres, années, compositeurs ───
 
+    /// Les genres ; `decades`, `tiers`, `formats` : compteurs, pochettes et artistes des
+    /// seuls titres retenus.
     #[karbon::get("/{id}/genres")]
-    async fn genres(State(state): State<AppState>, profil: ActiveProfil, Path(id): Path<i64>) -> Reply {
+    async fn genres(State(state): State<AppState>, profil: ActiveProfil, Path(id): Path<i64>, Query(q): Query<GenresQuery>) -> Reply {
         ensure_library(&state, &profil, id).await?;
-        json(genre_mix::get_genres(state.db.pool(), id).await)
+        let filter = genre_mix::GenreFilter::parse(q.decades.as_deref(), q.tiers.as_deref(), q.formats.as_deref());
+        json(genre_mix::get_genres(state.db.pool(), id, &filter).await)
     }
 
     #[karbon::get("/{id}/genre-tracks")]

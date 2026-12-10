@@ -38,7 +38,16 @@ use crate::security::guard::InstallToken;
 fn main() -> anyhow::Result<()> {
     //Réglage de l'allocateur avant le premier thread (cf. app::platform::memory)
     crate::app::platform::memory::limit_allocator_arenas();
-    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(serve())
+    let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+
+    //`rustmusic-server reset-password [compte]` : la seule commande ; tout autre
+    //argument est ignoré, comme avant, et le serveur démarre
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some(crate::bootstrap::reset_password::COMMAND) {
+        return runtime.block_on(crate::bootstrap::reset_password::run(args.get(1).map(String::as_str)));
+    }
+
+    runtime.block_on(serve())
 }
 
 async fn serve() -> anyhow::Result<()> {

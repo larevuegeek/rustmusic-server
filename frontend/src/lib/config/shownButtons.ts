@@ -5,7 +5,7 @@
 import type { ProfilSettings, SettingKey } from "$lib/stores/settings/settings.store";
 
 export type ButtonKey =
-  | "home_customize" | "home_add_music"
+  | "home_customize" | "home_add_music" | "home_subtitles"
   | "topbar_sidebar" | "topbar_history" | "topbar_search" | "topbar_sleep" | "topbar_mini" | "topbar_whats_new" | "topbar_theme" | "topbar_profile"
   | "expanded_open" | "expanded_footer" | "expanded_settings" | "expanded_folders" | "expanded_rescan"
   | "collapsed_library" | "collapsed_folders" | "collapsed_rescan" | "collapsed_profile"
@@ -30,6 +30,8 @@ export const BUTTON_ZONES: ButtonZone[] = [
   { titre: "nav.home", icone: "material-symbols:home-outline-rounded", boutons: [
     { cle: "home_customize", label: "home.customize" },
     { cle: "home_add_music", label: "home.add_music" },
+    // Pas un bouton : la phrase sous le titre des sections (Pour vous, Décennies, Playlists…).
+    { cle: "home_subtitles", label: "settings.button_home_subtitles" },
   ] },
   { titre: "settings.buttons_topbar", icone: "material-symbols:top-panel-open-outline-rounded", boutons: [
     { cle: "topbar_sidebar", label: "sidebar.collapse" },

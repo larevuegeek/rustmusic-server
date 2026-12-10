@@ -6,6 +6,7 @@
 //! s'appliquent à chaud.
 
 use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::Duration;
 
 use karbon_audio::dsp::EqualizerSettings;
 use karbon_audio::output::{OutputDevice, OutputOptions, list_output_devices};
@@ -36,6 +37,9 @@ pub struct LocalOutputSettings {
     pub buffer_seconds: f32,
     /// Morceaux suivants lus en mémoire avant leur tour (Mo ; 0 : jamais) — NAS.
     pub preload_mb: u32,
+    /// Pause plus longue que ce délai (s ; 0 : jamais) : la carte est rendue au système
+    /// (autres applications, veille du DAC) ; la reprise la rouvre à la position entendue.
+    pub release_after_pause_s: u32,
 }
 
 impl Default for LocalOutputSettings {
@@ -53,9 +57,13 @@ impl Default for LocalOutputSettings {
             volume: 1.0,
             buffer_seconds: profile.buffer_seconds,
             preload_mb: u32::try_from(profile.preload_bytes >> 20).unwrap_or(512),
+            release_after_pause_s: RELEASE_AFTER_PAUSE_S,
         }
     }
 }
+
+/// Pause courte : reprise instantanée ; au-delà, la sortie est rendue au système.
+const RELEASE_AFTER_PAUSE_S: u32 = 15;
 
 /// Profil de la machine, détecté une fois (processeur, virtualisation sous Linux).
 fn machine_profile() -> QualityProfile {
@@ -73,6 +81,7 @@ impl LocalOutputSettings {
             volume: self.volume.clamp(0.0, 1.0),
             buffer_seconds: self.buffer_seconds.clamp(2.0, 60.0),
             preload_bytes: u64::from(self.preload_mb.min(4096)) << 20,
+            release_after_pause: (self.release_after_pause_s > 0).then(|| Duration::from_secs(u64::from(self.release_after_pause_s.min(3600)))),
             ..PlayerOptions::default()
         }
     }
@@ -111,7 +120,8 @@ impl LocalOutputService {
             || previous.buffer_ms != settings.buffer_ms
             || previous.resampler_quality != settings.resampler_quality
             || previous.buffer_seconds != settings.buffer_seconds
-            || previous.preload_mb != settings.preload_mb;
+            || previous.preload_mb != settings.preload_mb
+            || previous.release_after_pause_s != settings.release_after_pause_s;
         if output_changed {
             // Nouvelle sortie : le lecteur est recréé à la prochaine commande
             if let Some(player) = slot.take() {

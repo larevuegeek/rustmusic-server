@@ -2,7 +2,7 @@
 
 use sqlx::SqlitePool;
 
-use crate::entity::library::genre_view::GenreView;
+use crate::entity::library::genre_view::{GenreCombo, GenreView};
 use crate::query::track::track_list_row::TrackListRow;
 use crate::repository::library::library_genre_repository::LibraryGenreRepository;
 use crate::repository::library::library_track_repository::LibraryTrackRepository;
@@ -97,22 +97,54 @@ pub async fn get_mix_genres(pool: &SqlitePool, library_id: i64) -> Result<Vec<Ge
     Ok(lines.into_iter().map(|(name, tracks_count, artists)| GenreMix { name, tracks_count, artists }).collect())
 }
 
+pub use super::track_facets::{TrackFacets as GenreFilter, tier_of_rank};
+
+/// Les genres de la bibliothèque. Avec un filtre, albums, titres, pochettes et artistes ne
+/// comptent que les titres retenus ; décennies, niveaux, formats et `combos` restent ceux de
+/// tout le genre (le panneau Filtres en a besoin pour proposer ses choix).
 pub async fn get_genres(
     pool: &SqlitePool,
     library_id: i64,
+    filter: &GenreFilter,
 ) -> Result<Vec<GenreView>, String> {
-    let rows = LibraryGenreRepository::find_all_genres(pool, library_id)
+    let condition = filter.condition();
+    let condition = condition.as_deref();
+    let rows = LibraryGenreRepository::find_all_genres(pool, library_id, condition)
         .await
         .map_err(|e| format!("Lecture des genres impossible : {}", e))?;
 
     // Pochettes et artistes phares en deux requêtes pour tous les genres, plutôt qu'une par genre.
     let mut covers: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
-    for (genre, cover) in LibraryGenreRepository::find_all_covers(pool, library_id).await {
+    for (genre, cover) in LibraryGenreRepository::find_all_covers(pool, library_id, condition).await {
         covers.entry(genre).or_default().push(cover);
     }
     let mut artists: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
-    for (genre, name) in LibraryGenreRepository::find_top_artists(pool, library_id).await {
+    for (genre, name) in LibraryGenreRepository::find_top_artists(pool, library_id, condition).await {
         artists.entry(genre).or_default().push(name);
+    }
+
+    // Décennies, qualités et formats, pour les filtres de la page Genres.
+    type Facets = (
+        std::collections::BTreeSet<i64>,
+        std::collections::BTreeSet<&'static str>,
+        std::collections::BTreeSet<String>,
+        Vec<GenreCombo>,
+    );
+    let mut periods: std::collections::HashMap<String, Facets> = std::collections::HashMap::new();
+    for (genre, decade, rank, format, tracks) in LibraryGenreRepository::find_genre_facets(pool, library_id).await {
+        let entry = periods.entry(genre).or_default();
+        let decade = decade.filter(|d| *d >= 1900);
+        let tier = rank.and_then(tier_of_rank);
+        if let Some(d) = decade {
+            entry.0.insert(d);
+        }
+        if let Some(t) = tier {
+            entry.1.insert(t);
+        }
+        if let Some(f) = &format {
+            entry.2.insert(f.clone());
+        }
+        entry.3.push((decade, tier, format, tracks));
     }
 
     let mut genres = Vec::with_capacity(rows.len());
@@ -121,7 +153,19 @@ pub async fn get_genres(
         let k = name.to_ascii_lowercase();
         let covers = covers.remove(&k).unwrap_or_default();
         let top_artists = artists.remove(&k).unwrap_or_default();
-        genres.push(GenreView { name, total_albums, total_tracks, covers, top_artists, last_played_at });
+        let (decades, tiers, formats, combos) = periods.remove(&k).unwrap_or_default();
+        genres.push(GenreView {
+            name,
+            total_albums,
+            total_tracks,
+            covers,
+            top_artists,
+            last_played_at,
+            decades: decades.into_iter().collect(),
+            tiers: tiers.into_iter().collect(),
+            formats: formats.into_iter().collect(),
+            combos,
+        });
     }
 
     Ok(genres)

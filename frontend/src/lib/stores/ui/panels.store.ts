@@ -20,6 +20,17 @@ export function toggleLyricsPanel() {
 }
 export const closeLyricsPanel = () => lyricsPanelOpened.set(false);
 
+/** Les deux sont les onglets d'un même panneau (#71) : passer de l'un à l'autre sans le fermer. */
+export type PanelTab = "queue" | "lyrics";
+export function showPanel(tab: PanelTab) {
+    queuePanelOpened.set(tab === "queue");
+    lyricsPanelOpened.set(tab === "lyrics");
+}
+export function closePanels() {
+    queuePanelOpened.set(false);
+    lyricsPanelOpened.set(false);
+}
+
 /** Télécommande de la lecture sur le serveur : sa carte son, ou l'appareil réseau choisi. */
 export type ServerTarget = "local" | "network";
 export const serverPanel = writable<ServerTarget | null>(null);

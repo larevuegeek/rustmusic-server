@@ -26,7 +26,7 @@ export const settingsSections: SettingsSection[] = [
     cles: [
       "play_on_start", "single_click_play", "resume_playback", "listen_threshold", "stream_quality", "gapless", "prevent_sleep",
       "system_media_controls", "show_notifications",
-      "lyrics_autosave", "lyrics_save_format", "lyrics_word_sync",
+      "lyrics_autosave", "lyrics_save_format", "lyrics_word_sync", "lyrics_synced_only",
     ],
   },
   {
@@ -41,6 +41,8 @@ export const settingsSections: SettingsSection[] = [
       "home_order", "home_hidden", "home_sizes", "home_heights", "hidden_buttons",
       "show_sleep_timer", "show_whats_new_button", "show_theme_toggle",
       "mini_volume_layout", "blurred_backgrounds", "visual_effects",
+      // L'historique lui-même n'est pas un réglage : « Rétablir » ne l'efface pas.
+      "search_history_size", "search_history_view", "now_playing_stage",
     ],
   },
   {

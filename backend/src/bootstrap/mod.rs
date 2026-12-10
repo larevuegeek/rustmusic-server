@@ -1,4 +1,5 @@
 mod database_setup;
+pub mod reset_password;
 mod server_bundle;
 mod server_config;
 mod web_assets;

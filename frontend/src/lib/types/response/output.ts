@@ -30,6 +30,8 @@ export type LocalOutputSettings = {
     volume: number;
     buffer_seconds: number;
     preload_mb: number;
+    /** Pause plus longue (s) : la carte est rendue ; 0 : jamais. */
+    release_after_pause_s: number;
 };
 
 /** Conteneur d'un échantillon envoyé à la carte son (karbon-audio `HardwareSample`). */

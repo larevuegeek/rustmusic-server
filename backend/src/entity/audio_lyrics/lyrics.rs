@@ -42,6 +42,24 @@ pub struct Lyrics {
     #[sqlx(skip)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub words_file: Option<String>,
+    /// Lyricsfile mot à mot de LRCLIB, pour des paroles lues dans les fichiers qui n'en
+    /// ont pas (#70) ; leurs lignes restent celles du fichier.
+    #[sqlx(default)]
+    #[serde(skip_serializing, default)]
+    pub online_words: Option<String>,
+    /// LRCLIB consulté pour ces mots (trouvés ou non) : pas à chaque écoute.
+    #[sqlx(default)]
+    #[serde(skip_serializing, default)]
+    pub online_words_checked_at: Option<i64>,
+    /// Les mots (`word_lines`) viennent de LRCLIB, les lignes du fichier.
+    #[sqlx(skip)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub words_online: bool,
+    /// Paroles du fichier sans mots, LRCLIB pas encore consulté : le navigateur demande
+    /// les mots à part (`POST /api/tags/lyrics/words`), sans retarder l'affichage.
+    #[sqlx(skip)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub words_lookup: bool,
 }
 
 /// Fichiers écrits à côté du morceau par « Enregistrer les paroles ».

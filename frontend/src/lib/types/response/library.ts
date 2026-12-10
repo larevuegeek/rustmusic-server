@@ -118,6 +118,26 @@ export type TrackArtistRow = {
     name: string;
 };
 
+/** Une combinaison de titres du panneau Filtres de l'onglet Morceaux (`GET /tracks/facets`). */
+export type TrackCombo = {
+    genre: string | null;
+    /** 1990…, 0 = avant 1960. */
+    decade: number | null;
+    tier: "dsd" | "hires" | "cd" | "high" | "standard" | null;
+    format: string | null;
+    favorite: boolean;
+    no_cover: boolean;
+    tracks: number;
+};
+
+/** Panneau Filtres de la vue Artistes (`GET /artists/facets`) : les genres, puis les titres de
+ *  chaque artiste par (genre — index dans `genres` —, décennie, niveau, format, titres). */
+export type ArtistFacets = {
+    genres: string[];
+    artists: Record<string, ArtistCombo[]>;
+};
+export type ArtistCombo = [number | null, number | null, "dsd" | "hires" | "cd" | "high" | "standard" | null, string | null, number];
+
 export type PaginatedTracks = {
     tracks: TrackListRow[];
     total: number;
@@ -173,6 +193,14 @@ export type GenreView = {
     covers: string[];
     top_artists: string[];
     last_played_at: string | null;
+    /** Décennies où le genre a des titres (1990, 2000…). */
+    decades?: number[];
+    /** Niveaux de qualité de ses titres (filtres de la page Genres). */
+    tiers?: ("dsd" | "hires" | "cd" | "high" | "standard")[];
+    /** Formats de ses fichiers (FLAC, MP3…). */
+    formats?: string[];
+    /** Ses titres par (décennie, niveau, format, titres) : le compte exact d'une combinaison de filtres. */
+    combos?: [number | null, "dsd" | "hires" | "cd" | "high" | "standard" | null, string | null, number][];
 };
 
 // GET /api/libraries/{id}/mix-genres : un genre assez varié pour faire un mix
@@ -232,6 +260,12 @@ export type SearchResult = {
     thumbnail_path: string | null;
     path: string | null;
     library_id: number | null;
+    /** Morceau ou album : l'artiste (identifiant de sa page), l'album et l'année, pour les liens. */
+    artist_id?: string | null;
+    artist?: string | null;
+    album_id?: string | null;
+    album?: string | null;
+    year?: number | null;
 };
 
 export type LibraryPin = {

@@ -11,7 +11,8 @@ import { groupKey, toggleGroupSelection } from "$lib/utils/selectionGroups";
 import { listenDuration } from "$lib/utils/date";
 import type { ArtistListRow } from "$lib/types/response/library";
 
-let { libraryId, artist }: { libraryId: number; artist: ArtistListRow } = $props();
+// `query` : les filtres de la liste, que la fiche reprend.
+let { libraryId, artist, query = "" }: { libraryId: number; artist: ArtistListRow; query?: string } = $props();
 
 let menu = $state<{ x: number; y: number } | null>(null);
 const portrait = $derived(artist.thumbnail_path ?? null);
@@ -47,7 +48,7 @@ const chiffre = "text-right text-[13px] tabular-nums whitespace-nowrap text-(--r
              ? 'grid-cols-[20px_56px_minmax(0,1fr)_90px_90px_90px_110px] max-[900px]:grid-cols-[20px_48px_minmax(0,1fr)_80px_40px] before:left-28'
              : 'grid-cols-[56px_minmax(0,1fr)_90px_90px_90px_110px] max-[900px]:grid-cols-[48px_minmax(0,1fr)_80px_40px] before:left-19'}
            {isSelected ? 'bg-(--rg-creux-on)' : 'hover:bg-(--rg-carte)'}"
-    href={`/library/${libraryId}/artists/${artist.id}`}
+    href={`/library/${libraryId}/artists/${artist.id}${query}`}
     onclick={handleCardClick}
     oncontextmenu={(e) => { e.preventDefault(); menu = { x: e.clientX, y: e.clientY }; }}
 >

@@ -7,6 +7,107 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.10] - 2026-12-10
+
+### Added
+
+- Queue and Lyrics: a Now Playing pane takes the left of the screen instead of the blurred
+  background alone (#81). Large cover, title, then artist (in the cover's colour), album and
+  year as links, the player controls in the same order, progress, volume and the audio
+  quality strip. It slides in from the left as the panel slides in from the right; a click in
+  the empty space closes both, like the blurred background. The panels then start straight
+  at their content, without the Now Playing card. A button in the panel header shows or
+  hides it (kept per profile); below 1,024 px wide there is no room, and the blurred
+  background stays.
+- Queue and Lyrics are now the two tabs of one panel (#71): same width, same blurred
+  album background, a centred Queue | Lyrics switcher at the top to go from one to the
+  other without closing, and the close button beside it. Each tab has its own tool row
+  (icon in a rounded square, title, then its tools: Clear for the queue; translation, word
+  by word, save, download, print and search again for the lyrics). The player's Queue and
+  Lyrics buttons open the right tab. "Play queue" becomes "Queue"; the pause button of the
+  queue header is gone (the player already has one), and the Now Playing cover no longer
+  zooms on hover.
+- Lyrics: word-by-word timings from LRCLIB for lyrics read from the files (tags or `.lrc`)
+  that have none (#70). The file's lines show at once; LRCLIB is asked once per track,
+  in the background, and only words of the same song are kept (at least 60 % of the
+  file's lines found in LRCLIB's). The Words / Lines toggle then appears, the badge says
+  LRCLIB for the words and the file for the lines, and the save button writes only the
+  `.lyricsfile.yaml` next to the existing lyrics. With automatic saving on and a format
+  that keeps words, it is written by itself. "Search again" asks LRCLIB anew.
+- Settings › General › Lyrics: "Synced lyrics only". Text without timestamps is neither
+  shown nor offered for saving; the panel says why.
+- `POST /api/tags/lyrics/words`: word-by-word timings from LRCLIB for lyrics read from the
+  files; `GET /api/tags/lyrics` carries `words_online` and `words_lookup`.
+- Search: recent searches (#80). With the field empty, the search shows the last tracks,
+  albums, artists, composers and playlists actually opened from it (not the typed text),
+  with their cover or portrait, and links to the artist, album and year. A cross removes
+  one, "Clear all" empties the list; arrows browse, Enter opens, Delete removes. Settings ›
+  Appearance › Search: how many to keep (off, 5, 10 or 20; "Off" clears the history) and
+  the layout (list, or a row of tiles). The history belongs to the profile.
+- Search: track and album suggestions link to their artist, album and year.
+- `GET /api/libraries/search`: tracks and albums carry `artist_id`, `artist`, `album_id`,
+  `album` and `year`. A profile setting can now hold 8,192 characters (2,048 before).
+- Player: a pencil appears next to a track without artist or album ("Unknown Artist",
+  "Unknown") for administrators. It opens a window with the fields already filled from the
+  file and folder names ("Midnight Oil\1997 - 20.000 Watt R.S.L\04 - White Skin Black
+  Heart.mp3" gives artist, year, album, track 4 and title). The other incomplete tracks of
+  the same folder can be fixed at the same time: they get the artist, album, year and genre,
+  and each keeps the title and number of its own file name. "Open the folder in the
+  workshop" hands everything to the tag workshop.
+- Tag workshop: empty cells show in green italics what the file name and its folders
+  suggest; Enter accepts it. "Complete from file names" (Tags menu, and a line of the points
+  to check) fills every empty cell at once, with undo. The library root folders are never
+  taken for an artist.
+- Genres: the search becomes a list. Typing shows the matching genres with their covers,
+  tracks and albums; clicking one adds it as a pill in the field and the list stays open to
+  pick more (arrow keys and Enter work too). Enter without a choice filters on the text as
+  before.
+- Genres: a Filters panel replaces the "Main" and "Untagged" chips. A slider hides small
+  genres (1 to 1,000 tracks, stopping at the largest genre) and names the ones it hides;
+  decades as chips, quality as the five cards of the Quality tab (DSD, Hi-Res, CD, High
+  quality, Standard), the formats present (FLAC, MP3…), and "Only albums without a genre".
+  The number of genres kept updates live and the green button applies; applied filters
+  show as pills that can be removed one by one. Decades, quality and formats narrow the
+  tracks, not just the list: with "1960s", each card counts only its albums and tracks of
+  the sixties and shows their covers and artists, and the genre's page opens filtered the
+  same way (pills to remove each filter, "Show the whole genre"). Filters live in the
+  address, so they survive going back. `GET /genres` gives each genre's `decades`,
+  `tiers`, `formats` and `combos`, and accepts `decades`, `tiers` and `formats` to count
+  only the matching tracks.
+- The same Filters panel in Albums, Tracks, Artists and Years, adapted to each view, in
+  place of the Genre / Year / Quality menus and the filter chips. Albums: no cover and no
+  genre as two switches on top, genres as a checklist with a search, decades, type (album,
+  single, EP, compilation), quality, formats. Tracks: genres,
+  decades, quality, formats, favorites, no cover, no genre ("Lossless" goes: the quality
+  cards cover it). Artists: a slider hides small artists (in albums), then the genres,
+  decades, quality and formats of their tracks, and no portrait; an artist's page opens
+  filtered the same way (pills, "Show the whole artist"). Years: genres, quality, formats,
+  and a decade or year page keeps them. Each choice shows its count and the number kept
+  updates live. Filters live in the address (older links with `?genre=`, `?annee=` still
+  work). `GET /tracks` accepts `genres`, `decades`, `tiers`, `formats` and `untagged`;
+  `GET /tracks/facets` and `GET /artists/facets` give the panels their counts.
+- Home section subtitles can be hidden: the line next to the title of the For you,
+  Decades, Your mixes and Playlists sections. In Customize, a button in each of these
+  blocks' size bar hides or shows them all; the same setting is in Appearance → Shown
+  buttons → Home ("Section subtitles").
+- `rustmusic-server reset-password <user or e-mail>`: sets a temporary password to change
+  at the next sign-in, unlocks the account and signs out its devices, for when the reset
+  e-mail cannot arrive. Without an argument it lists the accounts. Works while the server
+  runs, and in Docker through `docker exec`.
+
+### Changed
+
+- Artists: All artists, Album artists and Composers become large title tabs above the
+  toolbar (the active one bright with its count in green, the others dimmed), in place of
+  the framed switch with icons.
+- Player: the play button sits in the middle of the progress bar, whatever buttons are
+  shown on each side.
+- Server sound card: a pause longer than 15 s releases the output (other applications get
+  the card back, even in exclusive mode, and the DAC can sleep). A shorter pause resumes
+  instantly as before; after a long one, the output reopens and playback goes on from the
+  position heard. Settings › Server output › Output mode: "Release the card while paused"
+  (never, 5 s, 15 s, 30 s, 1 min or 5 min). Engine: karbon-audio 0.3.5.
+
 ## [0.5.9] - 2026-12-09
 
 ### Added
@@ -389,7 +490,8 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.9...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.10...HEAD
+[0.5.10]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.9...v0.5.10
 [0.5.9]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.8...v0.5.9
 [0.5.8]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.7...v0.5.8
 [0.5.7]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.6...v0.5.7

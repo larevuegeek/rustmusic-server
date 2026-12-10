@@ -3,19 +3,20 @@
 // défilement (fenêtre glissante), rail A–Z sur le tri par titre, colonnes au choix.
 import { onDestroy, tick } from "svelte";
 import Icon from "@iconify/svelte";
+import { page } from "$app/state";
+import { goto } from "$app/navigation";
 import { t, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import { sendJson } from "$lib/api/json";
 import EmptyResult from "$lib/components/ui/feedback/EmptyResult.svelte";
 import SearchField from "$lib/components/ui/input/SearchField.svelte";
-import TextButton from "$lib/components/ui/button/TextButton.svelte";
 import ToolbarButton from "$lib/components/ui/button/ToolbarButton.svelte";
 import MenuSelect from "$lib/components/ui/menu/MenuSelect.svelte";
 import MenuItem from "$lib/components/ui/menu/MenuItem.svelte";
 import SelectionToggle from "$lib/components/ui/selection/SelectionToggle.svelte";
 import SegmentedControl from "$lib/components/ui/input/SegmentedControl.svelte";
-import FilterChip from "$lib/components/ui/input/FilterChip.svelte";
-import FacetFilters from "$lib/components/library/common/FacetFilters.svelte";
+import FilterBar from "$lib/components/library/filters/FilterBar.svelte";
+import TrackFilterPanel from "$lib/components/library/track/TrackFilterPanel.svelte";
 import AlphabetNav from "$lib/components/ui/alphabet/AlphabetNav.svelte";
 import TrackColumnsButton from "$lib/components/library/track/TrackColumnsButton.svelte";
 import LibraryTrackTable from "$lib/components/library/track/LibraryTrackTable.svelte";
@@ -26,9 +27,10 @@ import { trackPrefs } from "$lib/stores/library/trackColumns.store";
 import { handleTracksPlay } from "$lib/actions/library/PlayAction";
 import { shownKeys, resolveColumns, readWidths, resetTagCache, type SortDir } from "$lib/config/trackColumns";
 import { readStored } from "$lib/utils/storage";
-import { yearChoices, yearRange, type Facet, type YearGroup } from "$lib/utils/facets";
-import { QUALITY_TIERS, type QualityTierKey } from "$lib/utils/quality";
-import type { AlbumListRow, GenreView, LetterOffset, PaginatedTracks, TrackListRow } from "$lib/types/response/library";
+import { shortDecade } from "$lib/utils/period";
+import { BEFORE, FIRST_DECADE } from "$lib/utils/genreFilter";
+import { countFilters, filtersQuery, hasFlag, listPills, readListFilters, writeListFilters, type ListFilters } from "$lib/utils/listFilters";
+import type { LetterOffset, PaginatedTracks, TrackListRow } from "$lib/types/response/library";
 
 let { data } = $props();
 const libraryId = $derived(data.library.id);
@@ -65,39 +67,24 @@ $effect(() => {
   const minuterie = setTimeout(() => (rechercheEnvoyee = q.length >= 2 ? q : ""), 300);
   return () => clearTimeout(minuterie);
 });
-let sansPerte = $state(false);
-let favoris = $state(false);
-let sansPochette = $state(false);
-let genre = $state<string | null>(null);
-// `1991`, ou une décennie `1990s`.
-let annee = $state<string | null>(null);
-let qualite = $state<QualityTierKey | null>(null);
+// Panneau Filtres : dans l'adresse, comme Albums et Genres (ils survivent au retour).
+const filtresListe = $derived(readListFilters(page.url.searchParams));
+// Une clé par jeu de filtres : la liste ne se recharge que s'ils changent vraiment.
+const cleFiltres = $derived(filtersQuery(filtresListe));
+function appliquer(f: ListFilters) {
+  const url = new URL(page.url.href);
+  writeListFilters(url.searchParams, f);
+  goto(url.pathname + url.search, { replaceState: true, noScroll: true, keepFocus: true });
+}
+let panneau = $state(false);
+const nomDecennie = (d: number) => (d === BEFORE ? $t("genres_view.before", { d: FIRST_DECADE }) : $t("home.decade_name", { d: shortDecade(d) }));
+const pastilles = $derived(listPills(filtresListe, appliquer, $t, nomDecennie));
+const nbFiltres = $derived(countFilters(filtresListe));
 
-const filtresActifs = $derived(!!recherche.trim() || sansPerte || favoris || sansPochette || !!genre || !!annee || !!qualite);
+const filtresActifs = $derived(!!recherche.trim() || nbFiltres > 0);
 function clearFilters() {
   recherche = "";
-  sansPerte = favoris = sansPochette = false;
-  genre = annee = qualite = null;
-}
-
-function changeFacet(f: Facet, v: string | null) {
-  if (f === "genre") genre = v;
-  else if (f === "annee") annee = v;
-  else qualite = v as QualityTierKey | null;
-}
-
-// Choix des menus, chargés à la première ouverture : genres (en titres), années des albums.
-let genres = $state<[string, number][] | null>(null);
-let annees = $state<YearGroup[] | null>(null);
-const niveaux: [QualityTierKey, null][] = QUALITY_TIERS.map((x) => [x.key, null]);
-async function loadChoices(f: Facet) {
-  if (f === "genre" && genres === null) {
-    const { result } = await sendJson<GenreView[]>(`/api/libraries/${libraryId}/genres`);
-    genres = (result?.data ?? []).sort((a, b) => b.total_tracks - a.total_tracks).map((g) => [g.name, g.total_tracks]);
-  } else if (f === "annee" && annees === null) {
-    const { result } = await sendJson<AlbumListRow[]>(`/api/libraries/${libraryId}/albums`);
-    annees = yearChoices((result?.data ?? []).map((a) => a.year));
-  }
+  appliquer(readListFilters(new URLSearchParams()));
 }
 
 // ─── Colonnes : celles du profil, habillées pour la maquette ───
@@ -120,17 +107,17 @@ let jeton = 0;
 
 function filterParams(): URLSearchParams {
   const q = new URLSearchParams({ sort_dir: sens });
+  const f = filtresListe;
   if (rechercheEnvoyee) q.set("filter", rechercheEnvoyee);
-  if (sansPochette) q.set("missing_cover", "true");
-  if (sansPerte) q.set("quality", "lossless");
-  if (favoris) q.set("favorites", "true");
-  if (genre) q.set("genre", genre);
-  if (qualite) q.set("tier", qualite);
-  const plage = yearRange(annee);
-  if (plage) {
-    q.set("year_from", String(plage.from));
-    q.set("year_to", String(plage.to));
-  }
+  if (f.genres.length) q.set("genres", f.genres.join("|"));
+  if (f.decades.length) q.set("decades", f.decades.join(","));
+  if (f.tiers.length) q.set("tiers", f.tiers.join(","));
+  if (f.formats.length) q.set("formats", f.formats.join(","));
+  // Une année précise, venue d'un ancien lien (`?annee=1991`).
+  if (f.year) q.set("year_from", String(f.year));
+  if (hasFlag(f, "favorites")) q.set("favorites", "true");
+  if (hasFlag(f, "no_cover")) q.set("missing_cover", "true");
+  if (hasFlag(f, "untagged")) q.set("untagged", "true");
   return q;
 }
 
@@ -249,7 +236,7 @@ function goToLetter(l: string) {
 // Tout changement de bibliothèque, de tri, de filtre, ou un scan terminé, repart du début.
 const scanEnCours = $derived($libraryStore.isImporting);
 $effect(() => {
-  void [libraryId, tri, sens, rechercheEnvoyee, sansPerte, favoris, sansPochette, genre, annee, qualite, scanEnCours];
+  void [libraryId, tri, sens, rechercheEnvoyee, cleFiltres, scanEnCours];
   load(0);
   loadLetters();
 });
@@ -274,7 +261,7 @@ async function playAll(melanger = false) {
 // « Tout sélectionner » : toute la liste filtrée, pas seulement le lot chargé.
 $effect(() => {
   const n = Math.max(total, PAGE);
-  void [tri, sens, rechercheEnvoyee, sansPerte, favoris, sansPochette, genre, annee, qualite];
+  void [tri, sens, rechercheEnvoyee, cleFiltres];
   return selectionStore.provideAll(async () => {
     const r = await fetchPage(0, Math.min(n, 1000));
     return r.tracks.map((x) => ({ id: x.id, track: x }));
@@ -291,21 +278,17 @@ onDestroy(() => libraryHeader.update((h) => ({ ...h, action: null })));
 
 <div class="flex flex-col h-full">
   <!-- ─── Outils : une ligne si la place le permet ; sinon recherche + vue en haut, filtres dessous ─── -->
-  <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
+  <div class="@container relative z-20 shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
     <div class="flex flex-wrap items-center gap-2.5">
       <SearchField bind:value={recherche} class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36" placeholder={$t("tracks_view.search")} clearLabel={$t("tracks_view.clear_filters")} />
 
       <div class="order-2 @max-6xl:order-4 @max-6xl:basis-full flex flex-wrap items-center gap-2.5">
-        <!-- Années : celles des albums, sans leurs nombres (des albums, pas des titres). -->
-        <FacetFilters {genres} years={annees} tiers={niveaux} nombresAnnees={false}
-                      {genre} {annee} {qualite} onchange={changeFacet} onopen={loadChoices} />
-        <!-- Très étroit : l'icône seule, le libellé reste en info-bulle. -->
-        <FilterChip icon="material-symbols:graphic-eq-rounded" pressed={sansPerte} title={$t("tracks_view.lossless")} onclick={() => (sansPerte = !sansPerte)}><span class="@max-xl:hidden">{$t("tracks_view.lossless")}</span></FilterChip>
-        <FilterChip icon="material-symbols:favorite-outline-rounded" pressed={favoris} title={$t("tracks_view.favorites")} onclick={() => (favoris = !favoris)}><span class="@max-xl:hidden">{$t("tracks_view.favorites")}</span></FilterChip>
-        <FilterChip icon="material-symbols:hide-image-outline-rounded" pressed={sansPochette} title={$t("tracks_view.no_cover")} onclick={() => (sansPochette = !sansPochette)}><span class="@max-xl:hidden">{$t("tracks_view.no_cover")}</span></FilterChip>
-        {#if filtresActifs}
-          <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={$t("tracks_view.clear_filters")} labelClass="@max-3xl:hidden" onclick={clearFilters} />
-        {/if}
+        <FilterBar bind:open={panneau} count={nbFiltres} pills={pastilles} clearable={filtresActifs} onclear={clearFilters}>
+          {#snippet panel()}
+            <TrackFilterPanel {libraryId} search={rechercheEnvoyee} filters={filtresListe}
+                              onclose={() => (panneau = false)} onapply={(f) => { appliquer(f); panneau = false; }} />
+          {/snippet}
+        </FilterBar>
       </div>
 
       <span class="order-3 flex-1 @max-6xl:hidden"></span>

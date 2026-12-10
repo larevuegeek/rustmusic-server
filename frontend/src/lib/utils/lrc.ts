@@ -26,9 +26,14 @@ export function activeWord(words: { start_ms: number }[], ms: number): number {
 
 /** Fichier réellement lu (son extension) : celui des mots quand ils s'affichent, sinon
  *  celui des lignes ; `null` quand les paroles ne viennent pas d'un fichier à côté. */
-export function lyricsFileShown(l: { lines_file?: string; words_file?: string }, words: boolean): string | null {
+export function lyricsFileShown(l: { lines_file?: string; words_file?: string; words_online?: boolean }, words: boolean): string | null {
+    // Mots de LRCLIB sur les lignes du fichier : aucun fichier à nommer pour eux.
+    if (words && l.words_online) return null;
     return (words ? l.words_file ?? l.lines_file : l.lines_file) ?? null;
 }
+
+/** Source affichée : LRCLIB pour des mots venus de là, sur des lignes du fichier. */
+export const lyricsSourceShown = (l: { source: string; words_online?: boolean }, words: boolean) => (words && l.words_online ? "lrclib" : l.source);
 
 /** Libellé de la source des paroles (clés de la 0.4). */
 export const LYRICS_SOURCES: Record<string, string> = {

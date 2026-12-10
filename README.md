@@ -123,6 +123,8 @@ Environment variables, all optional:
 
 Everything else (libraries, users, outputs, DLNA, conversion cache, online services, e-mail) is set from the web interface. The full list is in [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md).
 
+Lost password and no e-mail set up? `rustmusic-server reset-password <user>` prints a temporary password to change at the next sign-in (in Docker: `docker exec -it --user 1000:1000 rustmusic rustmusic-server reset-password <user>`). Run it without a user to list the accounts.
+
 ## Documentation
 
 The detailed guides are written in French:

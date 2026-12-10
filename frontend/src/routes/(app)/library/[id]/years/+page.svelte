@@ -1,7 +1,14 @@
 <script lang="ts">
 // Années (0.4) : un déroulé par décennie (la plus récente d'abord), une année ou toute la
-// décennie, et son mix.
+// décennie, et son mix. Panneau Filtres (genres, qualité, formats ; dans l'adresse) : il
+// resserre albums et chiffres, et la page d'une période s'ouvre avec les mêmes filtres.
 import { onDestroy } from "svelte";
+import { page } from "$app/state";
+import { goto } from "$app/navigation";
+import FilterBar from "$lib/components/library/filters/FilterBar.svelte";
+import EmptyResult from "$lib/components/ui/feedback/EmptyResult.svelte";
+import AlbumFilterPanel from "$lib/components/library/album/AlbumFilterPanel.svelte";
+import { albumMatches, countFilters, listPills, readListFilters, writeListFilters, type ListFilters } from "$lib/utils/listFilters";
 import Icon from "@iconify/svelte";
 import { t, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
@@ -30,7 +37,25 @@ $effect(() => writeLocal(CLE_ORDRE, recentes ? "recent" : "ancien"));
 
 type Decennie = { d: number; albums: AlbumListRow[]; parAnnee: Map<number, AlbumListRow[]>; titres: number; artistes: number };
 
-const albums = $derived(data.albums);
+// ─── Filtres (dans l'adresse) ───
+const filtres = $derived(readListFilters(page.url.searchParams));
+function appliquer(f: ListFilters) {
+  const url = new URL(page.url.href);
+  writeListFilters(url.searchParams, f);
+  goto(url.pathname + url.search, { replaceState: true, noScroll: true, keepFocus: true });
+}
+let panneau = $state(false);
+const nbFiltres = $derived(countFilters(filtres));
+const pastilles = $derived(listPills(filtres, appliquer, $t, (d) => String(d)));
+// La page d'une période reçoit les filtres (et l'année choisie).
+function lienPeriode(d: number, annee: number | null): string {
+  const p = writeListFilters(new URLSearchParams(), filtres);
+  if (annee != null) p.set("annee", String(annee));
+  const q = p.toString();
+  return `/library/${libraryId}/years/${d}${q ? `?${q}` : ""}`;
+}
+
+const albums = $derived(nbFiltres ? data.albums.filter((a) => albumMatches(a, filtres)) : data.albums);
 const sansAnnee = $derived(albums.filter((a) => !isDated(a.year)).length);
 
 // Regroupé une fois ; l'ordre se pose à part.
@@ -116,7 +141,7 @@ const teinteVive = "bg-[oklch(0.8_0.09_var(--h))] dark:bg-[oklch(0.42_0.1_var(--
 const iconeTeinte = "bg-[oklch(0.93_0.04_var(--h))] text-[oklch(0.55_0.16_var(--h))] dark:bg-[oklch(0.3_0.08_var(--h))] dark:text-[oklch(0.8_0.14_var(--h))]";
 </script>
 
-{#if decennies.length === 0}
+{#if decennies.length === 0 && !nbFiltres}
   <div class="flex flex-col items-center justify-center py-20 px-6 text-center">
     <div class="w-16 h-16 mb-5 rounded-2xl border flex items-center justify-center bg-(--rg-gbg) border-(--rg-gbd) text-(--rg-g)">
       <Icon icon="material-symbols:calendar-month-outline-rounded" width="30" />
@@ -128,8 +153,14 @@ const iconeTeinte = "bg-[oklch(0.93_0.04_var(--h))] text-[oklch(0.55_0.16_var(--
 {:else}
   <div class="flex flex-col h-full">
     <!-- ─── Outils : index des décennies, ordre ─── -->
-    <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
+    <div class="@container relative z-20 shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
       <div class="flex flex-wrap items-center gap-2.5">
+        <FilterBar bind:open={panneau} count={nbFiltres} pills={pastilles} clearable={nbFiltres > 0} onclear={() => appliquer(readListFilters(new URLSearchParams()))}>
+          {#snippet panel()}
+            <AlbumFilterPanel albums={data.albums} filters={filtres} decades={false} flags={["untagged"]}
+                              onclose={() => (panneau = false)} onapply={(f) => { appliquer(f); panneau = false; }} />
+          {/snippet}
+        </FilterBar>
         <nav class="flex flex-wrap items-center gap-1.5" aria-label={$t("years_view.jump")}>
           {#each decennies as dec (dec.d)}
             <button
@@ -161,11 +192,14 @@ const iconeTeinte = "bg-[oklch(0.93_0.04_var(--h))] text-[oklch(0.55_0.16_var(--
     <!-- ─── Le déroulé ─── -->
     <div class="flex-1 relative min-h-0">
       <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16" bind:this={defilement}>
+        {#if decennies.length === 0}
+          <EmptyResult message={$t("albums_view.no_match")} effacerLabel={$t("genres_view.clear_filters")} oneffacer={() => appliquer(readListFilters(new URLSearchParams()))} />
+        {/if}
         {#each decennies as dec (dec.d)}
           {@const annee = choix[dec.d] ?? null}
           {@const liste = selection(dec)}
           {@const nom = $t("home.decade_name", { d: shortDecade(dec.d) })}
-          {@const lien = `/library/${libraryId}/years/${dec.d}${annee == null ? "" : `?annee=${annee}`}`}
+          {@const lien = lienPeriode(dec.d, annee)}
           <section id="decennie-{dec.d}" class="scroll-mt-2 pt-6 pb-9 border-b border-(--rg-line) last:border-b-0" use:mountWhenVisible={dec.d}>
             <!-- En-tête : vignette teintée, nom, chiffres, mix. -->
             <div class="flex flex-wrap items-center gap-x-4 gap-y-3">

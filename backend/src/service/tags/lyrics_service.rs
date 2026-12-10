@@ -33,7 +33,8 @@ async fn find_file_id_by_path(
 /// 6. LRCLIB en ligne
 /// 8. Sinon → marque `source=none` pour ne pas re-spammer
 ///
-/// Un Lyricsfile découpé en mots est rendu lu, dans `word_lines`.
+/// Un Lyricsfile découpé en mots est rendu lu, dans `word_lines`. Des paroles du fichier
+/// sans mots prennent ceux déjà trouvés sur LRCLIB (`lookup_words`), sinon le signalent.
 pub async fn get_lyrics(
     pool: &SqlitePool,
     path: String,
@@ -46,8 +47,91 @@ fn with_words(mut lyrics: Lyrics) -> Lyrics {
     (lyrics.lines_file, lyrics.words_file) = files_used(&lyrics, file.as_ref());
     if let Some(file) = file.filter(|f| f.has_words()) {
         lyrics.word_lines = file.lines;
+    } else if from_files(&lyrics) {
+        match lyrics.online_words.as_deref().and_then(lyricsfile::parse).filter(|f| f.has_words()) {
+            Some(online) => {
+                lyrics.word_lines = online.lines;
+                lyrics.words_online = true;
+            }
+            None => lyrics.words_lookup = lyrics.online_words_checked_at.is_none(),
+        }
     }
     lyrics
+}
+
+/// Paroles lues dans les fichiers du morceau : tags, `.lrc`, `.lyricsfile.yaml`.
+fn from_files(lyrics: &Lyrics) -> bool {
+    matches!(lyrics.source, LyricsSource::Sidecar | LyricsSource::Embedded)
+}
+
+/// Mot à mot de LRCLIB pour des paroles du fichier qui n'en ont pas (#70) : le texte et
+/// les lignes restent ceux du fichier. Cherché une fois par morceau, trouvé ou non ;
+/// LRCLIB injoignable, rien n'est noté (ce sera pour une prochaine écoute). Des mots
+/// d'une autre version du morceau, au texte trop différent, sont écartés.
+pub async fn lookup_words(
+    pool: &SqlitePool,
+    path: String,
+) -> Result<Option<Lyrics>, CommandError> {
+    let Some(lyrics) = load_lyrics(pool, path.clone()).await? else {
+        return Ok(None);
+    };
+    if !with_words(lyrics.clone()).words_lookup {
+        return Ok(Some(with_words(lyrics)));
+    }
+
+    let track = track_of(pool, &path).await?;
+    let artist = track.artist.unwrap_or_default();
+    let found = if artist.is_empty() || track.title.is_empty() {
+        None
+    } else {
+        let duration = track.duration.unwrap_or(0.0).round() as u32;
+        match lrclib_client::fetch_lyrics(&artist, &track.title, track.album.as_deref(), duration).await {
+            Ok(resp) => resp.and_then(|r| word_synced(r.lyricsfile)).filter(|yaml| same_song(&lyrics, yaml)),
+            Err(e) => {
+                tracing::warn!("LRCLIB (mots) injoignable pour {} : {}", path, e);
+                return Ok(Some(Lyrics { words_lookup: false, ..with_words(lyrics) }));
+            }
+        }
+    };
+
+    LyricsRepository::set_online_words(pool, &lyrics.track_id, found.as_deref())
+        .await
+        .map_err(|e| format!("DB error : {}", e))?;
+    let checked = Some(chrono::Utc::now().timestamp());
+    Ok(Some(with_words(Lyrics { online_words: found, online_words_checked_at: checked, ..lyrics })))
+}
+
+/// Les mots de LRCLIB vont avec les lignes du fichier : au moins 60 % de ces lignes se
+/// retrouvent dans celles de LRCLIB, à la casse, la ponctuation et aux espaces près.
+fn same_song(lyrics: &Lyrics, yaml: &str) -> bool {
+    let Some(file) = lyricsfile::parse(yaml) else {
+        return false;
+    };
+    let online: std::collections::HashSet<String> = file.lines.iter().map(|l| comparable(&l.text)).filter(|t| !t.is_empty()).collect();
+    let local: Vec<String> = lyrics
+        .synced
+        .as_deref()
+        .or(lyrics.plain.as_deref())
+        .unwrap_or_default()
+        .lines()
+        .map(|l| comparable(without_tags(l)))
+        .filter(|t| !t.is_empty())
+        .collect();
+    let hits = local.iter().filter(|l| online.contains(*l)).count();
+    !local.is_empty() && hits * 10 >= local.len() * 6
+}
+
+/// Ligne LRC sans ses balises de tête (`[00:12.34]`, `[ar:…]`).
+fn without_tags(line: &str) -> &str {
+    let mut rest = line.trim_start();
+    while let (true, Some(end)) = (rest.starts_with('['), rest.find(']')) {
+        rest = rest[end + 1..].trim_start();
+    }
+    rest
+}
+
+fn comparable(text: &str) -> String {
+    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
 /// Fichiers posés à côté du morceau d'où sortent les lignes puis les mots, par leur
@@ -211,14 +295,35 @@ pub async fn save_lyrics(
     let lyrics = LyricsRepository::find_by_track_id(pool, &track.id)
         .await
         .map_err(|e| format!("DB error : {}", e))?
-        .filter(|l| l.source == LyricsSource::Lrclib)
+        .filter(|l| l.source == LyricsSource::Lrclib || (from_files(l) && l.online_words.is_some()))
         .ok_or_else(|| CommandError::not_found("lyrics_nothing_to_save", "Pas de paroles de LRCLIB à enregistrer pour ce morceau."))?;
 
-    let files = files_to_save(&lyrics, format);
+    let files = match lyrics.source {
+        LyricsSource::Lrclib => files_to_save(&lyrics, format),
+        _ => online_words_to_save(&lyrics, format),
+    };
     let audio_path = track.path.clone();
-    tokio::task::spawn_blocking(move || write_new(&audio_path, files))
+    let written = tokio::task::spawn_blocking(move || write_new(&audio_path, files))
         .await
-        .map_err(|e| format!("Écriture interrompue : {}", e))?
+        .map_err(|e| format!("Écriture interrompue : {}", e))??;
+
+    // Mots posés à côté de paroles du fichier : relues avec eux au prochain affichage.
+    if lyrics.source != LyricsSource::Lrclib && !written.is_empty() {
+        LyricsRepository::delete_by_track_id(pool, &track.id)
+            .await
+            .map_err(|e| format!("DB delete error : {}", e))?;
+    }
+    Ok(written)
+}
+
+/// Mots de LRCLIB à côté de paroles du fichier : seulement le `.lyricsfile.yaml`, les
+/// lignes sont déjà dans le fichier. Le format « .lrc seul » n'en veut pas.
+fn online_words_to_save(lyrics: &Lyrics, format: SaveFormat) -> Vec<(&'static str, String)> {
+    use crate::core::audio_lyrics::sidecar::LYRICSFILE_EXT;
+    match format {
+        SaveFormat::Lrc => Vec::new(),
+        SaveFormat::Lyricsfile | SaveFormat::Both => word_synced(lyrics.online_words.clone()).map(|y| (LYRICSFILE_EXT, y)).into_iter().collect(),
+    }
 }
 
 /// (extension, contenu) des fichiers à écrire. Sans mots, le Lyricsfile cède la
@@ -277,12 +382,55 @@ mod tests {
             word_lines: Vec::new(),
             lines_file: None,
             words_file: None,
+            online_words: None,
+            online_words_checked_at: None,
+            words_online: false,
+            words_lookup: false,
         }
     }
 
     fn files(source: LyricsSource, synced: Option<&str>, yaml: Option<&str>) -> (Option<String>, Option<String>) {
         let l = with_words(Lyrics { source, ..lyrics(synced, yaml) });
         (l.lines_file, l.words_file)
+    }
+
+    fn local(yaml: Option<&str>, online: Option<&str>, checked: Option<i64>) -> Lyrics {
+        Lyrics { source: LyricsSource::Sidecar, online_words: online.map(Into::into), online_words_checked_at: checked, ..lyrics(Some("[00:00.00]Un deux"), yaml) }
+    }
+
+    #[test]
+    fn file_lines_take_the_words_found_on_lrclib() {
+        let l = with_words(local(None, Some(WORDS), Some(1)));
+        assert!(l.words_online && !l.words_lookup);
+        assert_eq!((l.word_lines.len(), l.lines_file.as_deref(), l.words_file), (1, Some("lrc"), None));
+        // Le Lyricsfile posé à côté passe avant.
+        let l = with_words(local(Some(WORDS), Some(WORDS), Some(1)));
+        assert!(!l.words_online && !l.words_lookup);
+    }
+
+    #[test]
+    fn lrclib_is_asked_once_for_words() {
+        assert!(with_words(local(None, None, None)).words_lookup);
+        assert!(!with_words(local(None, None, Some(1))).words_lookup);
+        // Rien à demander : mots déjà là, ou paroles venues de LRCLIB.
+        assert!(!with_words(local(Some(WORDS), None, None)).words_lookup);
+        assert!(!with_words(lyrics(Some("[00:00.00]Un deux"), None)).words_lookup);
+    }
+
+    #[test]
+    fn words_of_another_version_are_left_out() {
+        let mine = |synced: &str| Lyrics { synced: Some(synced.into()), ..local(None, None, None) };
+        assert!(same_song(&mine("[ar:A]\n[00:00.00][00:10.00] Un, DEUX !"), WORDS));
+        assert!(!same_song(&mine("[00:00.00]Tout autre chose\n[00:02.00]Encore"), WORDS));
+        assert!(!same_song(&mine("[ar:A]"), WORDS));
+    }
+
+    #[test]
+    fn only_the_words_are_written_beside_file_lyrics() {
+        let l = local(None, Some(WORDS), Some(1));
+        assert!(online_words_to_save(&l, SaveFormat::Lrc).is_empty());
+        assert_eq!(online_words_to_save(&l, SaveFormat::Both).iter().map(|f| f.0).collect::<Vec<_>>(), vec!["lyricsfile.yaml"]);
+        assert!(online_words_to_save(&local(None, Some(LINES), Some(1)), SaveFormat::Lyricsfile).is_empty());
     }
 
     #[test]

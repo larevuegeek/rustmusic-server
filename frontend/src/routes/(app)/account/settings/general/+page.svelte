@@ -123,4 +123,7 @@
   <OptionItem title={$t("lyrics.word_sync")} desc={$t("lyrics.word_sync_desc")} keywords="paroles lyrics karaoké mot à mot word sync" onclick={() => settingsStore.toggle("lyrics_word_sync")}>
     <ToggleSwitch checked={$settingsStore.lyrics_word_sync === "true"} label={$t("lyrics.word_sync")} onclick={() => settingsStore.toggle("lyrics_word_sync")} />
   </OptionItem>
+  <OptionItem title={$t("lyrics.synced_only")} desc={$t("lyrics.synced_only_desc")} keywords="paroles lyrics synchronisées synced texte brut plain" onclick={() => settingsStore.toggle("lyrics_synced_only")}>
+    <ToggleSwitch checked={$settingsStore.lyrics_synced_only === "true"} label={$t("lyrics.synced_only")} onclick={() => settingsStore.toggle("lyrics_synced_only")} />
+  </OptionItem>
 </OptionGroup>

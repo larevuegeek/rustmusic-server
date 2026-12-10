@@ -28,4 +28,5 @@ pub mod scan_finish;
 pub mod scan_progress;
 pub mod scan_store;
 pub mod search_service;
+pub mod track_facets;
 pub mod track_store;

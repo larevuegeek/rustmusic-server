@@ -21,7 +21,8 @@ const MAX_SETTINGS: usize = 100;
 
 /// Longueur maximale d'une clé et d'une valeur.
 const MAX_KEY: usize = 64;
-const MAX_VALUE: usize = 2048;
+// L'historique des recherches (20 éléments avec leurs liens) est la plus longue valeur.
+const MAX_VALUE: usize = 8192;
 
 pub struct ProfilSettingsController;
 

@@ -10,7 +10,8 @@ import { selectionStore } from "$lib/stores/library/selection.store";
 import { groupKey, toggleGroupSelection } from "$lib/utils/selectionGroups";
 import type { ArtistListRow } from "$lib/types/response/library";
 
-let { libraryId, artist }: { libraryId: number; artist: ArtistListRow } = $props();
+// `query` : les filtres de la liste, que la fiche reprend.
+let { libraryId, artist, query = "" }: { libraryId: number; artist: ArtistListRow; query?: string } = $props();
 
 let menu = $state<{ x: number; y: number } | null>(null);
 const portrait = $derived(artist.thumbnail_path ?? null);
@@ -36,7 +37,7 @@ function withoutNavigating(e: MouseEvent, action: () => void) {
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <a
-    href={`/library/${libraryId}/artists/${artist.id}`}
+    href={`/library/${libraryId}/artists/${artist.id}${query}`}
     class="card-artist group relative flex flex-col items-center gap-2.5 min-w-0 text-center cursor-pointer"
     onclick={handleCardClick}
     oncontextmenu={(e) => { e.preventDefault(); menu = { x: e.clientX, y: e.clientY }; }}

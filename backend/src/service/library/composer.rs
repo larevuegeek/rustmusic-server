@@ -167,6 +167,7 @@ pub async fn search(pool: &SqlitePool, query: &str, limit: usize, profile_id: i6
                     thumbnail_path: photos.get(&k).cloned(),
                     path: None,
                     library_id: Some(library_id),
+                    ..Default::default()
                 });
             }
         }

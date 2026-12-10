@@ -1,8 +1,8 @@
 <script lang="ts">
-// Albums de la bibliothèque (0.4) : recherche, puces de filtre, genre, année ou décennie,
-// qualité, tri retenu, grille ou liste, sélection multiple et rail A–Z.
+// Albums de la bibliothèque (0.4) : recherche, panneau Filtres (genres, décennies, qualité,
+// formats, compilations, sans pochette, sans genre ; dans l'adresse), tri retenu, grille ou
+// liste, sélection multiple et rail A–Z.
 import Icon from "@iconify/svelte";
-import { untrack } from "svelte";
 import { page } from "$app/state";
 import { goto } from "$app/navigation";
 import { t, lang } from "$lib/i18n/i18n";
@@ -10,9 +10,9 @@ import { formatNumber } from "$lib/utils/format";
 import { sendJson } from "$lib/api/json";
 import { readLocal, writeLocal } from "$lib/utils/storage";
 import { debounced } from "$lib/utils/debounced.svelte";
-import { albumTier, matchesPick, pickLabel, tierByKey, type QualityPick } from "$lib/utils/quality";
-import { genreChoices, matchesGenre, matchesYear, qualityChoices, yearChoices, yearRange, type Facet } from "$lib/utils/facets";
 import { shortDecade } from "$lib/utils/period";
+import { BEFORE, FIRST_DECADE } from "$lib/utils/genreFilter";
+import { albumMatches, countFilters, hasFlag, listPills, readListFilters, writeListFilters, type ListFilters } from "$lib/utils/listFilters";
 import { sortKey, sortLetter, comparerNaturel } from "$lib/utils/sortKey";
 import { libraryStore } from "$lib/stores/library/library.store";
 import { ordreAlbums } from "$lib/stores/library/albumOrder.store";
@@ -20,10 +20,9 @@ import { viewMode } from "$lib/stores/library/viewMode.store";
 import { toasts } from "$lib/stores/ui/popin/toast/toast.store";
 import EmptyResult from "$lib/components/ui/feedback/EmptyResult.svelte";
 import SearchField from "$lib/components/ui/input/SearchField.svelte";
-import FilterChip from "$lib/components/ui/input/FilterChip.svelte";
-import FacetFilters from "$lib/components/library/common/FacetFilters.svelte";
+import FilterBar from "$lib/components/library/filters/FilterBar.svelte";
+import AlbumFilterPanel from "$lib/components/library/album/AlbumFilterPanel.svelte";
 import ViewModeSwitch from "$lib/components/ui/input/ViewModeSwitch.svelte";
-import TextButton from "$lib/components/ui/button/TextButton.svelte";
 import ToolbarButton from "$lib/components/ui/button/ToolbarButton.svelte";
 import MenuSelect from "$lib/components/ui/menu/MenuSelect.svelte";
 import SelectionToggle from "$lib/components/ui/selection/SelectionToggle.svelte";
@@ -53,46 +52,20 @@ $effect(() => writeLocal(CLE_TRI, tri));
 // ─── Filtres ───
 let recherche = $state("");
 const cherche = debounced(() => recherche);
-let compilations = $state(false);
-// `?missing_cover=1` (lien du serveur, menu « Gérer ») ouvre la vue déjà filtrée.
-let sansPochette = $state(untrack(() => page.url.searchParams.get("missing_cover") === "1"));
-// Depuis la vue Genres : `?genre=Rock`, ou `__sans__` pour les albums sans genre.
-let genre = $state<string | null>(untrack(() => page.url.searchParams.get("genre")));
-// L'année vient de l'adresse (?annee=1991, depuis un album ; ?annee=1990s pour une décennie) :
-// elle se partage et survit au retour.
-const annee = $derived(yearRange(page.url.searchParams.get("annee")) ? page.url.searchParams.get("annee") : null);
-const plage = $derived(yearRange(annee));
-
-// Depuis l'onglet Qualité : `?quality=hires&group=24/96`, ou le niveau seul.
-const qualite = $derived.by((): QualityPick | null => {
-  const niveau = tierByKey(page.url.searchParams.get("quality"));
-  return niveau ? { tier: niveau.key, group: page.url.searchParams.get("group") } : null;
-});
-
-/** Change les filtres portés par l'adresse (année, qualité) sans quitter la page. */
-function setParams(change: (p: URLSearchParams) => void) {
+// Les filtres vivent dans l'adresse (anciens liens compris : `?genre=`, `?annee=`,
+// `?missing_cover=1`) : ils se partagent et survivent au retour depuis un album.
+const filtresListe = $derived(readListFilters(page.url.searchParams));
+function appliquer(f: ListFilters) {
   const url = new URL(page.url.href);
-  change(url.searchParams);
+  writeListFilters(url.searchParams, f);
   goto(url.pathname + url.search, { replaceState: true, noScroll: true, keepFocus: true });
 }
-
-function changeFacet(f: Facet, v: string | null) {
-  if (f === "genre") genre = v;
-  else if (f === "annee") setParams((p) => (v ? p.set("annee", v) : p.delete("annee")));
-  // Un niveau choisi au menu remplace un groupe venu de l'onglet Qualité.
-  else setParams((p) => {
-    p.delete("group");
-    if (v) p.set("quality", v);
-    else p.delete("quality");
-  });
-}
+let panneau = $state(false);
+const nomDecennie = (d: number) => (d === BEFORE ? $t("genres_view.before", { d: FIRST_DECADE }) : $t("home.decade_name", { d: shortDecade(d) }));
+const pastilles = $derived(listPills(filtresListe, appliquer, $t, nomDecennie));
+const sansPochette = $derived(hasFlag(filtresListe, "no_cover"));
 
 const albums = $derived(data.albums);
-
-// Les choix des menus : tous les albums, sans tenir compte des autres filtres.
-const genres = $derived(genreChoices(albums));
-const annees = $derived(yearChoices(albums.map((a) => a.year)));
-const niveaux = $derived(qualityChoices(albums.map((a) => albumTier(a).key)));
 
 // Clés calculées une fois par liste et par tri : la frappe ne fait plus que filtrer.
 type Entree = { a: AlbumRow; cle: string; lettre: string; texte: string };
@@ -106,27 +79,17 @@ const tries = $derived(
   albums.map((a) => ({ a, cle: sortKey(a.title), lettre: sortLetter(a.title), texte: `${a.title} ${a.artist ?? ""} ${a.genre ?? ""}`.toLowerCase() })).sort(TRI_FN[tri]),
 );
 
-const sansFormat = $derived($t("quality_view.no_format"));
 const filtres = $derived.by(() => {
   const q = cherche.valeur.trim().toLowerCase();
-  return tries.filter(({ a, texte }) =>
-    (!q || texte.includes(q)) &&
-    (!compilations || a.album_type === "compilation") &&
-    (!sansPochette || !a.cover_url) &&
-    matchesGenre(a.genre, genre) &&
-    matchesYear(a.year, plage) &&
-    (!qualite || matchesPick(a, qualite, sansFormat)));
+  return tries.filter(({ a, texte }) => (!q || texte.includes(q)) && albumMatches(a, filtresListe));
 });
 const visibles = $derived(filtres.map((e) => e.a));
 
-const filtresActifs = $derived(!!recherche.trim() || compilations || sansPochette || !!genre || !!annee || !!qualite);
+const nbFiltres = $derived(countFilters(filtresListe));
+const filtresActifs = $derived(!!recherche.trim() || nbFiltres > 0);
 function clearFilters() {
   recherche = "";
-  compilations = sansPochette = false;
-  genre = null;
-  if (annee || qualite) {
-    setParams((p) => ["annee", "quality", "group"].forEach((k) => p.delete(k)));
-  }
+  appliquer(readListFilters(new URLSearchParams()));
 }
 
 // La page d'un album parcourt ses voisins dans cet ordre.
@@ -180,28 +143,24 @@ function goToLetter(l: string) {
 {:else}
   <div class="flex flex-col h-full">
     <!-- ─── Outils : une ligne si la place le permet ; sinon recherche + vue en haut, filtres dessous ─── -->
-    <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
+    <div class="@container relative z-20 shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
       <div class="flex flex-wrap items-center gap-2.5">
         <SearchField bind:value={recherche} class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36"
                      placeholder={$t("albums_view.filter", { n: formatNumber(albums.length) })} clearLabel={$t("albums_view.clear_filters")} />
 
         <div class="order-2 @max-6xl:order-4 @max-6xl:basis-full flex flex-wrap items-center gap-2.5">
-          <FacetFilters genres={genres} sansGenre years={annees} tiers={niveaux}
-                        {genre} {annee} qualite={qualite?.tier ?? null} onchange={changeFacet}
-                        qualiteLabel={qualite?.group ? pickLabel($t(`quality_view.tier_${qualite.tier}`), qualite.group) : null} />
-          <!-- Très étroit : l'icône seule, le libellé reste en info-bulle. -->
-          <FilterChip icon="material-symbols:library-music-outline-rounded" pressed={compilations} title={$t("albums_view.compilations")} onclick={() => (compilations = !compilations)}><span class="@max-xl:hidden">{$t("albums_view.compilations")}</span></FilterChip>
-          <FilterChip icon="material-symbols:hide-image-outline-rounded" pressed={sansPochette} title={$t("albums_view.no_cover")} onclick={() => (sansPochette = !sansPochette)}><span class="@max-xl:hidden">{$t("albums_view.no_cover")}</span></FilterChip>
-
-          {#if sansPochette && manquantes > 0}
-            <!-- Fonction du serveur : chercher d'un coup les pochettes manquantes sur Deezer. -->
-            <ToolbarButton icon={recherchePochettes ? "material-symbols:progress-activity" : "material-symbols:image-search-rounded"}
-                           label={$t("ui.chercher_les_pochettes")} labelClass="@max-3xl:hidden" disabled={recherchePochettes} onclick={fetchCovers} />
-          {/if}
-
-          {#if filtresActifs}
-            <TextButton icon="material-symbols:filter-alt-off-outline-rounded" label={$t("albums_view.clear_filters")} labelClass="@max-3xl:hidden" onclick={clearFilters} />
-          {/if}
+          <FilterBar bind:open={panneau} count={nbFiltres} pills={pastilles} clearable={filtresActifs} onclear={clearFilters}>
+            {#snippet panel()}
+              <AlbumFilterPanel {albums} filters={filtresListe} onclose={() => (panneau = false)} onapply={(f) => { appliquer(f); panneau = false; }} />
+            {/snippet}
+            {#snippet extra()}
+              {#if sansPochette && manquantes > 0}
+                <!-- Fonction du serveur : chercher d'un coup les pochettes manquantes sur Deezer. -->
+                <ToolbarButton icon={recherchePochettes ? "material-symbols:progress-activity" : "material-symbols:image-search-rounded"}
+                               label={$t("ui.chercher_les_pochettes")} labelClass="@max-3xl:hidden" disabled={recherchePochettes} onclick={fetchCovers} />
+              {/if}
+            {/snippet}
+          </FilterBar>
         </div>
 
         <span class="order-3 flex-1 @max-6xl:hidden"></span>
@@ -219,9 +178,7 @@ function goToLetter(l: string) {
     <div class="flex-1 relative min-h-0">
       <div class="absolute inset-0 overflow-y-auto scrollbar-app pl-4 md:pl-8 pr-10 md:pr-14 pb-16" bind:this={defilement}>
         {#if visibles.length === 0}
-          <EmptyResult message={plage && !recherche && !compilations && !sansPochette && !genre && !qualite
-                         ? $t("library.year_none", { y: plage.decade ? $t("home.decade_name", { d: shortDecade(plage.from) }) : plage.from })
-                         : $t("albums_view.no_match")}
+          <EmptyResult message={filtresListe.year && nbFiltres === 1 && !recherche ? $t("library.year_none", { y: filtresListe.year }) : $t("albums_view.no_match")}
                        effacerLabel={$t("albums_view.clear_filters")} oneffacer={filtresActifs ? clearFilters : null} />
         {:else if $viewMode === "grid"}
           <div class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5 pt-3">

@@ -53,7 +53,7 @@
                         </span>
                     {/if}
                 {:else}
-                    <CoverImg path={track?.thumbnail_path} alt={titre} class="h-full w-full transition-transform duration-700 ease-out group-hover:scale-105" />
+                    <CoverImg path={track?.thumbnail_path} alt={titre} class="h-full w-full" />
                 {/if}
             </div>
 

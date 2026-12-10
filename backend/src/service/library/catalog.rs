@@ -207,7 +207,10 @@ fn resolve_sort(sort_by: Option<&str>) -> (String, Option<String>) {
 /// (`year_from` sans `year_to`) vaut pour elle-même.
 fn track_filters(q: &TracksQuery) -> TrackFilters<'_> {
     let years = q.year_from.map(|from| (from, q.year_to.unwrap_or(from)));
+    let facets = crate::service::library::track_facets::TrackFacets::parse(q.decades.as_deref(), q.tiers.as_deref(), q.formats.as_deref())
+        .with_genres(q.genres.as_deref(), q.untagged.unwrap_or(false));
     TrackFilters {
+        facets: facets.condition(),
         quality: q.quality.as_deref(),
         favorites: q.favorites.unwrap_or(false),
         genre: q.genre.as_deref(),
@@ -257,6 +260,39 @@ pub async fn get_track_letter_offsets(
         pool, library_id, q.sort_dir.as_deref() == Some("desc"), q.filter.as_deref(), q.missing_cover.unwrap_or(false), &extra,
     ).await.map_err(|e| format!("Lecture de l'index alphabétique impossible : {}", e))?;
     Ok(letters.into_iter().map(|(letter, offset)| LetterOffset { letter, offset }).collect())
+}
+
+/// Une combinaison de titres du panneau Filtres de l'onglet Morceaux : le client en tire
+/// les nombres de chaque choix et le nombre retenu, en direct.
+#[derive(Serialize)]
+pub struct TrackCombo {
+    pub genre: Option<String>,
+    /// 1990…, 0 = avant 1960.
+    pub decade: Option<i64>,
+    /// Niveau de l'onglet Qualité (`dsd` … `standard`).
+    pub tier: Option<&'static str>,
+    pub format: Option<String>,
+    pub favorite: bool,
+    pub no_cover: bool,
+    pub tracks: i64,
+}
+
+pub async fn get_track_combos(pool: &SqlitePool, library_id: i64, q: &TracksQuery) -> Result<Vec<TrackCombo>, String> {
+    let rows = LibraryTrackRepository::find_track_combos(pool, library_id, q.filter.as_deref())
+        .await
+        .map_err(|e| format!("Lecture des filtres impossible : {}", e))?;
+    Ok(rows
+        .into_iter()
+        .map(|r| TrackCombo {
+            genre: r.genre,
+            decade: r.decade,
+            tier: r.rank.and_then(crate::service::library::track_facets::tier_of_rank),
+            format: r.format,
+            favorite: r.favorite.unwrap_or(false),
+            no_cover: r.no_cover.unwrap_or(false),
+            tracks: r.tracks,
+        })
+        .collect())
 }
 
 pub async fn get_tracks_by_album(
@@ -334,6 +370,60 @@ pub async fn get_artists(
         .map_err(|e| format!("Lecture des artistes impossible : {}", e))
 }
 
+/// Le panneau Filtres de la vue Artistes : les genres (l'orthographe la plus fréquente),
+/// puis, pour chaque artiste, ses titres par (genre — index dans `genres` —, décennie,
+/// niveau, format, titres). Le client en tire les nombres et la liste filtrée.
+#[derive(Serialize)]
+pub struct ArtistFacets {
+    pub genres: Vec<String>,
+    pub artists: std::collections::HashMap<String, Vec<(Option<usize>, Option<i64>, Option<&'static str>, Option<String>, i64)>>,
+}
+
+pub async fn get_artist_facets(pool: &SqlitePool, library_id: i64) -> Result<ArtistFacets, String> {
+    let rows = LibraryArtistRepository::find_artist_combos(pool, library_id)
+        .await
+        .map_err(|e| format!("Lecture des filtres des artistes impossible : {}", e))?;
+    Ok(artist_facets(rows))
+}
+
+fn artist_facets(rows: Vec<(String, Option<String>, Option<i64>, Option<i64>, Option<String>, i64)>) -> ArtistFacets {
+    use std::collections::HashMap;
+    // Un genre par nom sans la casse ; son nom, l'orthographe qui porte le plus de titres.
+    let mut spellings: HashMap<String, HashMap<String, i64>> = HashMap::new();
+    for (_, genre, _, _, _, n) in &rows {
+        if let Some(g) = genre {
+            *spellings.entry(g.to_lowercase()).or_default().entry(g.clone()).or_default() += n;
+        }
+    }
+    let mut keys: Vec<(String, String)> = spellings
+        .into_iter()
+        .map(|(k, s)| {
+            let name = s.into_iter().max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0))).map(|x| x.0).unwrap_or_default();
+            (k, name)
+        })
+        .collect();
+    keys.sort();
+    let index: HashMap<String, usize> = keys.iter().enumerate().map(|(i, (k, _))| (k.clone(), i)).collect();
+
+    // Deux orthographes d'un même genre chez un artiste : une seule combinaison.
+    let mut merged: HashMap<String, HashMap<(Option<usize>, Option<i64>, Option<&'static str>, Option<String>), i64>> = HashMap::new();
+    for (artist, genre, decade, rank, format, n) in rows {
+        let key = (genre.map(|g| index[&g.to_lowercase()]), decade, rank.and_then(crate::service::library::track_facets::tier_of_rank), format);
+        *merged.entry(artist).or_default().entry(key).or_default() += n;
+    }
+    ArtistFacets {
+        genres: keys.into_iter().map(|(_, name)| name).collect(),
+        artists: merged
+            .into_iter()
+            .map(|(a, combos)| {
+                let mut list: Vec<_> = combos.into_iter().map(|((g, d, t, f), n)| (g, d, t, f, n)).collect();
+                list.sort();
+                (a, list)
+            })
+            .collect(),
+    }
+}
+
 pub async fn get_similar_artists(
     pool: &SqlitePool,
     library_id: i64,
@@ -344,6 +434,22 @@ pub async fn get_similar_artists(
     LibraryArtistRepository::find_similar_artists(pool, library_id, &artist_id, limit)
         .await
         .map_err(|e| format!("Lecture des artistes proches impossible : {}", e))
+}
+
+#[cfg(test)]
+mod tests_artist_facets {
+    use super::artist_facets;
+
+    /// « Rock » et « rock » : un seul genre, nommé par l'orthographe la plus fournie, et une
+    /// seule combinaison chez l'artiste qui a les deux.
+    #[test]
+    fn spellings_of_a_genre_merge() {
+        let row = |a: &str, g: Option<&str>, n| (a.to_string(), g.map(str::to_string), Some(1990), Some(4), Some("FLAC".to_string()), n);
+        let f = artist_facets(vec![row("a1", Some("rock"), 1), row("a1", Some("Rock"), 2), row("a2", Some("Jazz"), 3), row("a2", None, 1)]);
+        assert_eq!(f.genres, ["Jazz", "Rock"]);
+        assert_eq!(f.artists["a1"], [(Some(1), Some(1990), Some("cd"), Some("FLAC".to_string()), 3)]);
+        assert_eq!(f.artists["a2"], [(None, Some(1990), Some("cd"), Some("FLAC".to_string()), 1), (Some(0), Some(1990), Some("cd"), Some("FLAC".to_string()), 3)]);
+    }
 }
 
 #[cfg(test)]

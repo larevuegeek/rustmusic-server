@@ -3,6 +3,8 @@
 // « apparaît sur », puis ses voisins. Les titres arrivent par pages de 500 (« Afficher plus »).
 import Icon from "@iconify/svelte";
 import { untrack } from "svelte";
+import { page } from "$app/state";
+import { goto } from "$app/navigation";
 import { t, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import { sendJson } from "$lib/api/json";
@@ -41,20 +43,40 @@ import AlbumListItem from "$lib/components/library/album/AlbumListItem.svelte";
 import AlbumListRow from "$lib/components/library/album/AlbumListRow.svelte";
 import ArtistListItem from "$lib/components/library/artist/ArtistListItem.svelte";
 import ArtistListRow from "$lib/components/library/artist/ArtistListRow.svelte";
+import InheritedFilters from "$lib/components/library/filters/InheritedFilters.svelte";
+import { albumMatches, countFilters, filtersQuery, listPills, readListFilters, trackMatches, writeListFilters, NO_FILTERS, type ListFilters } from "$lib/utils/listFilters";
+import { BEFORE, FIRST_DECADE } from "$lib/utils/genreFilter";
 import type { AlbumListRow as Album, ArtistListRow as Artist, PaginatedTracks, TrackListRow } from "$lib/types/response/library";
 
 let { data } = $props();
 
 const libraryId = $derived(data.library.id);
 const artist = $derived(data.artist);
-const albums = $derived(data.albums);
+// ─── Filtres reçus de la liste des artistes (genres, décennies, qualité, formats) ───
+const herites = $derived({ ...readListFilters(page.url.searchParams), min: 1, flags: [] } as ListFilters);
+const resserre = $derived(countFilters(herites) > 0);
+function changerHerites(f: ListFilters) {
+  const url = new URL(page.url.href);
+  writeListFilters(url.searchParams, f);
+  goto(url.pathname + url.search, { replaceState: true, noScroll: true, keepFocus: true });
+}
+const nomDecennie = (d: number) => (d === BEFORE ? $t("genres_view.before", { d: FIRST_DECADE }) : $t("home.decade_name", { d: shortDecade(d) }));
+const pastillesHeritees = $derived(listPills(herites, changerHerites, $t, nomDecennie));
+const retour = $derived(`/library/${libraryId}/artists${filtersQuery(herites)}`);
+
+const tousAlbums = $derived(data.albums);
+const albums = $derived(resserre ? tousAlbums.filter((a) => albumMatches(a, herites)) : tousAlbums);
 const isAdmin = $derived(data.me?.user.role === "admin");
 
 let defilement = $state<HTMLDivElement | null>(null);
 
 // ─── Titres : la première page vient du chargement, les suivantes s'y ajoutent ───
 // Les pages suivantes s'ajoutent ; un nouveau chargement repart de la première.
-let tracks = $derived<TrackListRow[]>(data.tracks);
+let charges = $derived<TrackListRow[]>(data.tracks);
+// Les titres affichés : ceux que gardent les filtres reçus (l'année est celle de leur album).
+const tracks = $derived(
+  resserre ? charges.filter((x) => trackMatches(x, herites, x.album_id ? albumsParId.get(x.album_id) : undefined)) : charges,
+);
 let suite = $state(false);
 $effect(() => {
   void data.tracks;
@@ -72,9 +94,9 @@ $effect(() => {
 async function loadMore() {
   if (!artist || suite) return;
   suite = true;
-  const { result } = await sendJson<PaginatedTracks>(`/api/libraries/${libraryId}/artist-tracks/${artist.id}?limit=500&offset=${tracks.length}`);
+  const { result } = await sendJson<PaginatedTracks>(`/api/libraries/${libraryId}/artist-tracks/${artist.id}?limit=500&offset=${charges.length}`);
   suite = false;
-  tracks = [...tracks, ...(result?.data?.tracks ?? [])];
+  charges = [...charges, ...(result?.data?.tracks ?? [])];
 }
 
 // « Various Artists » n'est pas un artiste voisin.
@@ -105,7 +127,7 @@ const albumsPropres = $derived(albums.filter((a) => !a.participation));
 const participations = $derived(albums.filter((a) => a.participation));
 const duree = $derived(artist?.total_duration || tracks.reduce((s, x) => s + (x.duration ?? 0), 0));
 const nbAlbums = $derived(albumsPropres.length);
-const nbTitres = $derived(data.totalTracks || tracks.length);
+const nbTitres = $derived(resserre ? tracks.length : data.totalTracks || tracks.length);
 // Années de sortie et leurs décennies, chacune menant à sa page (Années).
 const ansSortie = $derived([...new Set(albumsPropres.map((a) => a.year ?? 0).filter(isDated))].sort((a, b) => a - b));
 const decenniesSortie = $derived([...new Set(ansSortie.map(decadeOf))]);
@@ -136,7 +158,7 @@ let sens = $state<SortDir>("desc");
 const groupe = $derived(tri === "year" || tri === "album");
 
 type Groupe = { cle: string; album: Album | null; titre: string; annee: number | null; cover: string | null; pistes: TrackListRow[] };
-const albumsParId = $derived(new Map(albums.map((a) => [a.id, a])));
+const albumsParId = $derived(new Map(tousAlbums.map((a) => [a.id, a])));
 const byTitle = (x: string, y: string) => comparerNaturel.compare(sortKey(x), sortKey(y));
 
 const groupes = $derived.by((): Groupe[] => {
@@ -283,10 +305,10 @@ const sortArrow = (cle: string) => (tri === cle ? (sens === "asc" ? "material-sy
 {/snippet}
 
 {#if !artist}
-  <PageState icon="material-symbols:person-outline-rounded" message={$t("artist_view.error")} lien={{ href: `/library/${libraryId}/artists`, label: $t("artist_view.back") }} />
+  <PageState icon="material-symbols:person-outline-rounded" message={$t("artist_view.error")} lien={{ href: retour, label: $t("artist_view.back") }} />
 
 {:else}
-<DetailPage bind:defilement image={imageTeinte} retourHref={`/library/${libraryId}/artists`} retourLabel={$t("artist_view.back")}
+<DetailPage bind:defilement image={imageTeinte} retourHref={retour} retourLabel={$t("artist_view.back")}
             playLabel={$t("artist_view.play_all")} onplay={() => handleTracksPlay(ordreLecture, false, libraryId)}>
   {#snippet mini()}
     <span class="w-8.5 h-8.5 shrink-0 rounded-full overflow-hidden flex items-center justify-center bg-(--rg-s2) text-(--rg-mu)">
@@ -345,6 +367,8 @@ const sortArrow = (cle: string) => (tri === cle ? (sens === "asc" ? "material-sy
             </span>
           {/if}
         </div>
+
+        <InheritedFilters pills={pastillesHeritees} wholeLabel={$t("artist_view.whole_artist")} onwhole={() => changerHerites(NO_FILTERS)} />
 
         <div class="flex flex-wrap items-center gap-2.5 mt-2">
           <PlayButton label={$t("artist_view.play_all")} disabled={!tracks.length} onclick={() => handleTracksPlay(ordreLecture, false, libraryId)} />
@@ -419,10 +443,10 @@ const sortArrow = (cle: string) => (tri === cle ? (sens === "asc" ? "material-sy
       {/if}
 
       <!-- Les titres arrivent par pages : la suite à la demande. -->
-      {#if tracks.length < data.totalTracks}
+      {#if charges.length < data.totalTracks}
         <div class="flex justify-center mt-5">
           <ToolbarButton icon={suite ? "material-symbols:progress-activity" : "material-symbols:expand-more-rounded"} disabled={suite}
-                         label={$t("server.lib_show_more", { n: formatNumber(Math.min(500, data.totalTracks - tracks.length)) })} onclick={loadMore} />
+                         label={$t("server.lib_show_more", { n: formatNumber(Math.min(500, data.totalTracks - charges.length)) })} onclick={loadMore} />
         </div>
       {/if}
     </section>

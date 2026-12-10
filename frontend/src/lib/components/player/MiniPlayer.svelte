@@ -18,7 +18,7 @@
     import { couleurMorceau } from "$lib/stores/player/trackColor.store";
     import { enterMicroPlayer, exitMiniPlayer, microPlayerActive, reportCollapsedHeight, setMiniExpanded } from "$lib/stores/ui/miniPlayer.store";
     import type { Lyrics } from "$lib/types/response/tags";
-    import { autosaveLyrics } from "$lib/api/lyrics";
+    import { autosaveLyrics, shownLyrics } from "$lib/api/lyrics";
     import { CHAINE, dsdLabel, isDsd, minutesSeconds, pipelineMode } from "$lib/utils/audioChain";
     import { activeLine, LYRICS_SOURCES, lyricsFileShown, parseLrc } from "$lib/utils/lrc";
     import { motion } from "$lib/utils/motion";
@@ -111,9 +111,9 @@
         parolesDe = path;
         const { result } = await sendJson<Lyrics | null>(`/api/tags/lyrics?path=${encodeURIComponent(path)}`);
         if (parolesDe !== path) return;
-        lyrics = result?.data ?? null;
+        lyrics = shownLyrics(result?.data ?? null);
         etat = lyrics && (lyrics.synced || lyrics.plain) ? "ready" : "empty";
-        void autosaveLyrics(path, lyrics?.source);
+        void autosaveLyrics(path, lyrics);
     }
 
     $effect(() => {

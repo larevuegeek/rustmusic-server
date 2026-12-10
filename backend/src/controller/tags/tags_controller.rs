@@ -226,6 +226,13 @@ impl TagsController {
         json(lyrics_service::refresh_lyrics(state.db.pool(), payload.path).await)
     }
 
+    /// Mot à mot de LRCLIB pour des paroles du fichier qui n'en ont pas, cherché une fois.
+    #[karbon::post("/lyrics/words")]
+    async fn lyrics_words(State(state): State<AppState>, profil: ActiveProfil, Json(payload): Json<PathQuery>) -> Reply {
+        ensure_path(&state, &profil, &payload.path).await?;
+        json(lyrics_service::lookup_words(state.db.pool(), payload.path).await)
+    }
+
     /// Enregistre à côté du fichier les paroles trouvées sur LRCLIB, sans rien remplacer.
     #[karbon::post("/lyrics/save")]
     async fn lyrics_save(State(state): State<AppState>, profil: ActiveProfil, Json(payload): Json<LyricsSaveRequest>) -> Reply {

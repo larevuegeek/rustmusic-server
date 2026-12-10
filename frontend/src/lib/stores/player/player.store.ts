@@ -622,6 +622,16 @@ export const player = {
         }));
     },
 
+    /** Relit les fiches de ces fichiers (tags corrigés) et les remplace dans la file. */
+    async refreshTracks(paths: string[]) {
+        if (!paths.length) return;
+        const { result } = await sendJson<TrackListRow[]>("/api/playback/tracks", "POST", { paths });
+        const fresh = new Map((result?.data ?? []).map((t) => [t.path, t]));
+        if (!fresh.size) return;
+        state.update((s) => ({ ...s, queue: s.queue.map((t) => (fresh.has(t.path) ? { ...fresh.get(t.path)!, favorite: t.favorite } : t)) }));
+        persistQueue();
+    },
+
     /**
      * Remplace la file par `tracks` et lit à partir de `index` ; `start` :
      * reprise à cette seconde (« Reprendre » de l'accueil), une fois le flux prêt.

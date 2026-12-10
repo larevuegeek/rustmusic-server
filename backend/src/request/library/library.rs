@@ -40,6 +40,23 @@ pub struct TracksQuery {
     /// Une année (`year_from` seule) ou une période (décennie : 1990 à 1999).
     pub year_from: Option<i64>,
     pub year_to: Option<i64>,
+    /// Panneau Filtres : plusieurs genres (`Rock|Jazz`), décennies (`1960,1990` ; 0 = avant
+    /// 1960), niveaux (`cd,hires`) et formats (`FLAC,MP3`), et les titres sans genre.
+    pub genres: Option<String>,
+    pub decades: Option<String>,
+    pub tiers: Option<String>,
+    pub formats: Option<String>,
+    pub untagged: Option<bool>,
+}
+
+/// Filtres de la page Genres (GET /api/libraries/{id}/genres), listes séparées par des
+/// virgules : `decades` (1990… ; 0 = avant 1960), `tiers` (dsd, hires, cd, high,
+/// standard), `formats` (FLAC, MP3…).
+#[derive(Debug, Default, Deserialize)]
+pub struct GenresQuery {
+    pub decades: Option<String>,
+    pub tiers: Option<String>,
+    pub formats: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

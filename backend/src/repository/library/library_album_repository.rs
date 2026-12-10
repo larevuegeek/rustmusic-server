@@ -364,9 +364,11 @@ impl LibraryAlbumRepository {
                 a.name AS subtitle,
                 la.cover_url AS thumbnail_path,
                 NULL AS path,
-                la.library_id AS library_id
+                la.library_id AS library_id,
+                lat.id AS artist_id, a.name AS artist, la.year AS year
             FROM library_albums la
             LEFT JOIN artists a ON la.artist_id = a.id
+            LEFT JOIN library_artists lat ON lat.artist_id = la.artist_id AND lat.library_id = la.library_id
             WHERE LOWER(la.title) LIKE ?1
               AND la.library_id IN (SELECT id FROM library WHERE profil_id = ?3)
             -- Nom exact, puis qui commence par la recherche, puis un mot qui commence

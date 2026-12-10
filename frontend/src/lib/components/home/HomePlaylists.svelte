@@ -5,6 +5,8 @@
   import { goto } from "$app/navigation";
   import { gridColumns } from "$lib/utils/grid";
   import { fit, tier } from "$lib/config/homeLayout";
+  import { settingsStore } from "$lib/stores/settings/settings.store";
+  import { isButtonShown } from "$lib/config/shownButtons";
   import HomeRow from "./HomeRow.svelte";
   import PlaylistCard from "$lib/components/playlist/PlaylistCard.svelte";
   import type { Playlist } from "$lib/types/response/playlist";
@@ -22,6 +24,8 @@
   // 3 colonnes sur deux lignes ; large, une ligne de cartes d'au moins 150 px.
   let largeur = $state(0);
   const palier = $derived(tier(largeur || 1200));
+  // Apparence › Boutons affichés › Accueil : sous-titres des sections.
+  const sousTitres = $derived(isButtonShown($settingsStore, "home_subtitles"));
   const colonnes = $derived(palier === 1 ? 3 : fit(largeur, 150, 18));
   // Le serveur ne date pas ses playlists : l'identifiant, croissant, en tient lieu.
   const affichees = $derived(
@@ -42,7 +46,7 @@
 <section bind:clientWidth={largeur} class="flex flex-col gap-4">
   <div class="flex items-baseline justify-between gap-4">
     <h2 class="min-w-0 truncate text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100">{$t("playlists_view.home_title")}</h2>
-    {#if palier >= 2}
+    {#if palier >= 2 && sousTitres}
       <span class="flex-1 min-w-0 truncate text-sm text-neutral-500 dark:text-[#9aa39e]">{$t("playlists_view.home_desc")}</span>
     {/if}
     <a href="/playlists" class="shrink-0 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">{$t("playlists_view.all")}</a>

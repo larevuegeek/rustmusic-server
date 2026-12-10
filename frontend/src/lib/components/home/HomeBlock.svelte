@@ -1,12 +1,14 @@
 <script lang="ts">
   // Un bloc de la grille de l'accueil, comme RustMusic 0.5.3 (HomeBlock) : en mode
-  // « Personnaliser », poignée à glisser, tailles S M L XL, masquer, poignées de largeur
+  // « Personnaliser », poignée à glisser, tailles S M L XL, sous-titres, masquer, poignées de largeur
   // (bord droit) et de hauteur (bord bas, double-clic : automatique), bulle du geste.
   import Icon from "@iconify/svelte";
   import type { Snippet } from "svelte";
   import { t } from "$lib/i18n/i18n";
   import { SIZES, span as spanOf, type Size } from "$lib/config/homeLayout";
   import type { HomeWidget } from "$lib/config/homeWidgets";
+  import { isButtonShown, toggleShown } from "$lib/config/shownButtons";
+  import { settingsStore } from "$lib/stores/settings/settings.store";
 
   let {
     key,
@@ -57,6 +59,15 @@
     return n === 1 ? $t("home.size_s") : $t("home.size_n").replace("{n}", String(n));
   }
 
+  // Les blocs dont le titre porte une phrase : un bouton l'affiche ou la masque, pour
+  // toutes les sections à la fois (même réglage qu'Apparence › Boutons affichés).
+  const AVEC_SOUS_TITRE: HomeWidget[] = ["for_you", "custom_mixes", "decades", "playlists"];
+  const sousTitres = $derived(isButtonShown($settingsStore, "home_subtitles"));
+  function toggleSousTitres() {
+    const ecrire = toggleShown($settingsStore, "home_subtitles");
+    if (ecrire) settingsStore.set(...ecrire);
+  }
+
   const style = $derived(`grid-column: span ${span} / span ${span};${height ? ` height: ${height}px;` : ""}`);
   const poignee = "absolute z-20 rounded-full transition-opacity bg-accent-500 ring-3 ring-(--c-fond) opacity-50 hover:opacity-100 touch-none";
 </script>
@@ -100,6 +111,14 @@
         {/if}
       {/each}
       <span class="w-px h-4 mx-0.5 bg-(--rg-bd)"></span>
+      {#if AVEC_SOUS_TITRE.includes(key)}
+        {@const bulle = sousTitres ? $t("home.subtitles_hide") : $t("home.subtitles_show")}
+        <button type="button" title={bulle} aria-label={bulle} aria-pressed={sousTitres} onclick={toggleSousTitres}
+                class="w-6.5 h-6.5 flex items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-(--rg-s2)
+                       {sousTitres ? 'text-(--rg-mu) hover:text-(--rg-tx)' : 'text-(--rg-gtx)'}">
+          <Icon icon={sousTitres ? "material-symbols:subtitles-outline-rounded" : "material-symbols:subtitles-off-outline-rounded"} width="15" />
+        </button>
+      {/if}
       <button type="button" title={$t("home.widget_hide")} aria-label={$t("home.widget_hide")} onclick={onhide}
               class="w-6.5 h-6.5 flex items-center justify-center rounded-full cursor-pointer transition-colors text-(--rg-mu) hover:text-(--rg-tx) hover:bg-(--rg-s2)">
         <Icon icon="material-symbols:visibility-off-outline-rounded" width="15" />
