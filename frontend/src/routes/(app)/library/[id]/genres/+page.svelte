@@ -103,6 +103,8 @@ const pastilles = $derived([
 
 // Avec des filtres de titres, les genres comptés par le serveur sur les seuls titres retenus.
 const base = $derived(data.filtered ?? genres);
+// Le nombre du champ suit les filtres, pas la recherche.
+const filtrables = $derived(base.filter((g) => g.total_tracks >= filtres.min).length);
 const maxTitres = $derived(Math.max(1, ...base.map((g) => g.total_tracks)));
 // La fiche d'un genre reçoit les filtres : elle applique ceux des titres, et son lien de
 // retour les rend tous (taille comprise).
@@ -175,8 +177,8 @@ const lienSansGenre = $derived(`/library/${libraryId}/albums?genre=__sans__`);
     <!-- ─── Outils : une ligne si la place le permet ; sinon recherche + vue en haut, filtres dessous ─── -->
     <div class="@container relative z-20 shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
       <div class="flex flex-wrap items-center gap-2.5">
-        <GenreSearch {genres} bind:query={recherche} bind:picked={choisis} class="order-1 w-100 @max-6xl:w-auto @max-6xl:flex-1 min-w-36"
-                     placeholder={$t("genres_view.filter", { n: formatNumber(genres.length) })} />
+        <GenreSearch {genres} bind:query={recherche} bind:picked={choisis} class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36"
+                     placeholder={$t("genres_view.filter", { n: formatNumber(filtrables) })} />
 
         <div class="order-2 @max-6xl:order-4 @max-6xl:basis-full flex flex-wrap items-center gap-2.5">
           <FilterBar bind:open={panneau} count={nbFiltres} pills={pastilles} clearable={filtresActifs} onclear={clearFilters}>
@@ -204,7 +206,7 @@ const lienSansGenre = $derived(`/library/${libraryId}/albums?genre=__sans__`);
         {#if voirSansGenre}
           <!-- Le pseudo-genre seul : il mène aux albums sans genre. -->
           {#if $viewMode === "grid"}
-            <div class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] max-[900px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4.5 gap-y-5.5 pt-3">
+            <div class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5 pt-3">
               <GenreCard {libraryId} genre={sansGenre} nom={$t("genres_view.untagged")} lien={lienSansGenre} artistes={$t("genres_view.untagged_hint")} special />
             </div>
           {:else}
@@ -216,7 +218,7 @@ const lienSansGenre = $derived(`/library/${libraryId}/albums?genre=__sans__`);
         {:else if visibles.length === 0}
           <EmptyResult message={$t("genres_view.no_match")} effacerLabel={$t("genres_view.clear_filters")} oneffacer={filtresActifs ? clearFilters : null} />
         {:else if $viewMode === "grid"}
-          <div class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] max-[900px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4.5 gap-y-5.5 pt-3">
+          <div class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5 pt-3">
             {#each visibles as genre, i (genre.name)}
               <div class="relative min-w-0">
                 {#if isLetterStart(i)}<span class="absolute -top-3 left-0 h-0 scroll-mt-4" data-letter={sortLetter(genre.name)}></span>{/if}

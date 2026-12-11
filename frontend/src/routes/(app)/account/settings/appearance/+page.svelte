@@ -5,6 +5,7 @@
   import Icon from "@iconify/svelte";
   import { settingsStore, type SettingKey } from "$lib/stores/settings/settings.store";
   import { highContrast, theme } from "$lib/stores/ui/theme.store";
+  import { setStage, stageEnabled, stageFade, stageOnCover } from "$lib/stores/ui/nowPlayingStage.store";
   import { t } from "$lib/i18n/i18n";
   import OptionGroup from "$lib/components/ui/input/OptionGroup.svelte";
   import OptionItem from "$lib/components/ui/input/OptionItem.svelte";
@@ -19,7 +20,7 @@
   import LibraryLayoutPreview from "$lib/components/settings/LibraryLayoutPreview.svelte";
   import { ONGLETS_CHOISISSABLES, readPlacement, readTabs, toggleTab as basculerOnglet, type PlacementOnglets } from "$lib/config/libraryLayout";
   import type { LibraryTabKey } from "$lib/config/libraryTabs";
-  import { BUTTON_ZONES, isButtonChecked, isButtonShown, toggleShown, type ButtonEntry } from "$lib/config/shownButtons";
+  import { BUTTON_ZONES, isButtonChecked, isButtonShown, toggleShown, type ButtonEntry, type ButtonZone } from "$lib/config/shownButtons";
   import { shellSettings } from "$lib/stores/ui/shellSettings.store";
   import { HISTORY_SIZES, historySize, parseHistory, serializeHistory } from "$lib/utils/searchHistory";
 
@@ -78,11 +79,15 @@
     const ecrire = toggleShown($settingsStore, b.cle);
     if (ecrire) settingsStore.set(...ecrire);
   }
+  /** Masqué, le bouton de la barre latérale part dans la barre elle-même (#89). */
+  function descZone(zone: ButtonZone): string | undefined {
+    if (zone.titre === "settings.buttons_topbar" && !isButtonShown($settingsStore, "topbar_sidebar")) return $t("settings.button_sidebar_moved");
+    return zone.etat === etatBarre ? $t("settings.buttons_current_state") : undefined;
+  }
   /** Bulle d'une pastille : bouton imposé, contenu dans un bouton masqué, ou gardé quand la barre est repliée. */
   function bulle(b: ButtonEntry): string | undefined {
     if (b.locked) return $t(b.locked);
     if (b.within && !isButtonShown($settingsStore, b.within)) return $t("settings.button_within_hidden");
-    if (b.cle === "topbar_sidebar") return $t("settings.button_sidebar_forced");
     return undefined;
   }
 
@@ -212,7 +217,7 @@
 <!-- ─── Boutons affichés : une ligne par zone de l'écran, une pastille par bouton ─── -->
 <OptionGroup foldKey="settings.buttons_group" title={$t("settings.buttons_group")} hint={$t("settings.buttons_group_hint")}>
   {#each BUTTON_ZONES as zone (zone.titre)}
-    <OptionItem title={$t(zone.titre)} desc={zone.etat === etatBarre ? $t("settings.buttons_current_state") : undefined} empile
+    <OptionItem title={$t(zone.titre)} desc={descZone(zone)} empile
                 keywords={zone.boutons.map((b) => $t(b.label)).join(" ")}>
       {#snippet lead()}
         <span class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center bg-(--rg-s2) text-(--rg-mu)">
@@ -227,6 +232,20 @@
         {/each}
       </div>
     </OptionItem>
+    <!-- Alignement de la recherche, juste sous la barre du haut (#88). -->
+    {#if zone.titre === "settings.buttons_topbar"}
+      <OptionItem title={$t("settings.top_search_align")} desc={$t("settings.top_search_align_desc")} keywords="recherche search centrer center gauche left aligner align">
+        <SegmentedControl
+          value={$settingsStore.top_search_align === "left" ? "left" : "center"}
+          options={[
+            { value: "center", label: $t("settings.top_search_center"), icon: "lucide:align-center" },
+            { value: "left", label: $t("settings.top_search_left"), icon: "lucide:align-left" },
+          ]}
+          label={$t("settings.top_search_align")}
+          onchange={(v) => settingsStore.set("top_search_align", v)}
+        />
+      </OptionItem>
+    {/if}
   {/each}
 </OptionGroup>
 
@@ -286,6 +305,43 @@
       />
     </OptionItem>
   {/if}
+</OptionGroup>
+
+<!-- ─── Lecteur : le panneau « En cours » à côté de la file et des paroles ─── -->
+<OptionGroup foldKey="settings.player_group" title={$t("settings.player_group")} hint={$t("settings.player_group_hint")}>
+  <OptionItem title={$t("settings.now_playing_pane")} desc={$t("settings.now_playing_pane_desc")} keywords="en cours now playing file queue paroles lyrics flou blur">
+    <SegmentedControl
+      value={$stageEnabled ? "stage" : "blur"}
+      options={[
+        { value: "stage", label: $t("settings.now_playing_pane_stage") },
+        { value: "blur", label: $t("settings.now_playing_pane_blur") },
+      ]}
+      label={$t("settings.now_playing_pane")}
+      onchange={(v) => setStage(v === "stage")}
+    />
+  </OptionItem>
+  <OptionItem title={$t("settings.now_playing_backdrop")} desc={$t("settings.now_playing_backdrop_desc")} keywords="en cours now playing fond pochette cover flou blur transparence">
+    <SegmentedControl
+      value={$stageOnCover ? "cover" : "interface"}
+      options={[
+        { value: "interface", label: $t("settings.now_playing_backdrop_interface") },
+        { value: "cover", label: $t("settings.now_playing_backdrop_cover") },
+      ]}
+      label={$t("settings.now_playing_backdrop")}
+      onchange={(v) => settingsStore.set("now_playing_backdrop", v)}
+    />
+  </OptionItem>
+  <OptionItem title={$t("settings.now_playing_motion")} desc={$t("settings.now_playing_motion_desc")} keywords="en cours now playing animation volets fondu fade motion">
+    <SegmentedControl
+      value={$stageFade ? "fade" : "shutters"}
+      options={[
+        { value: "shutters", label: $t("settings.now_playing_motion_shutters") },
+        { value: "fade", label: $t("settings.now_playing_motion_fade") },
+      ]}
+      label={$t("settings.now_playing_motion")}
+      onchange={(v) => settingsStore.set("now_playing_motion", v)}
+    />
+  </OptionItem>
 </OptionGroup>
 
 <!-- ─── Mini-lecteur ─── -->

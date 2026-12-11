@@ -10,7 +10,9 @@ import {
     parseSizes,
     place,
     presetMatches,
+    presetSizes,
     resizedHeight,
+    rows,
     span,
     type Size,
     type Sizes,
@@ -20,7 +22,10 @@ import type { HomeWidget } from "./homeWidgets";
 
 const ORDER: HomeWidget[] = ["resume", "for_you", "custom_mixes", "decades", "playlists", "genres", "recently_added", "recently_played"];
 
-const sizes = (pairs: [HomeWidget, Size][]): Sizes => ({ ...parseSizes(null), ...Object.fromEntries(pairs) });
+const preset = (key: string) => PRESETS.find((p) => p.key === key)!;
+// Les tailles de « Équilibrée », qui mêle les largeurs.
+const balanced = (): Sizes => presetSizes(preset("balanced"));
+const sizes = (pairs: [HomeWidget, Size][]): Sizes => ({ ...balanced(), ...Object.fromEntries(pairs) });
 const spans = (slots: Slot[]) => slots.map((s) => [s.kind === "block" ? s.key : "free", s.span]);
 
 describe("grille de l'accueil", () => {
@@ -33,7 +38,7 @@ describe("grille de l'accueil", () => {
     });
 
     it("les blocs sont rangés ligne par ligne, dans l'ordre", () => {
-        const s = parseSizes(null);
+        const s = balanced();
         expect(spans(place(ORDER, s, 4, true)).slice(4, 6)).toEqual([["playlists", 3], ["genres", 1]]);
         // À 3 colonnes, « genres » est seul sur sa ligne : comblé, ou suivi d'un espace libre.
         expect(spans(place(ORDER, s, 3, true))).toContainEqual(["genres", 3]);
@@ -49,7 +54,7 @@ describe("grille de l'accueil", () => {
     });
 
     it("lâché à côté d'une ligne pleine, le plus large cède une colonne", () => {
-        const { order, sizes: s } = drop(ORDER, parseSizes(null), [], "genres", { kind: "beside", target: "decades", before: false }, 4);
+        const { order, sizes: s } = drop(ORDER, balanced(), [], "genres", { kind: "beside", target: "decades", before: false }, 4);
         expect(order.slice(2, 5)).toEqual(["custom_mixes", "decades", "genres"]);
         expect([s.custom_mixes, s.decades, s.genres]).toEqual(["S", "M", "S"]);
         // Ligne « S S S S » : rien ne cède, le bloc garde sa taille.
@@ -60,13 +65,13 @@ describe("grille de l'accueil", () => {
     });
 
     it("lâché entre deux lignes, un bloc prend toute la ligne", () => {
-        const { order, sizes: s } = drop(ORDER, parseSizes(null), [], "genres", { kind: "between", target: "resume", before: false }, 4);
+        const { order, sizes: s } = drop(ORDER, balanced(), [], "genres", { kind: "between", target: "resume", before: false }, 4);
         expect(order.slice(0, 2)).toEqual(["resume", "genres"]);
         expect(s.genres).toBe("XL");
     });
 
     it("seule la dernière cible compte : les tailles viennent du début du geste", () => {
-        const start = parseSizes(null);
+        const start = balanced();
         drop(ORDER, start, [], "genres", { kind: "between", target: "resume", before: false }, 4);
         const a = drop(ORDER, start, [], "genres", { kind: "beside", target: "decades", before: false }, 4);
         const b = drop(ORDER, start, [], "genres", { kind: "beside", target: "decades", before: false }, 4);
@@ -82,14 +87,26 @@ describe("grille de l'accueil", () => {
     it("des réglages abîmés donnent la disposition par défaut", () => {
         expect(parseSizes("x")).toEqual(parseSizes(null));
         expect(parseSizes('{"genres":"XXL","inconnu":"S","for_you":"S"}').for_you).toBe("S");
-        expect(parseSizes('{"genres":"XXL"}').genres).toBe("S");
+        expect(parseSizes('{"genres":"XXL"}').genres).toBe("XL");
         expect(parseHeights("x")).toEqual({});
         expect(parseHeights('{"resume":5,"genres":9000,"inconnu":300}')).toEqual({ genres: 2000, resume: 140 });
     });
 
-    it("la disposition par défaut est « Équilibrée »", () => {
-        const [balanced, , clean] = PRESETS;
-        expect(presetMatches(balanced, ORDER, parseSizes(null), [])).toBe(true);
-        expect(presetMatches(clean, ORDER, parseSizes(null), [])).toBe(false);
+    it("la disposition par défaut est « En bandes »", () => {
+        expect(PRESETS[0].key).toBe("rows");
+        expect(presetMatches(preset("rows"), ORDER, parseSizes(null), [])).toBe(true);
+        expect(presetMatches(preset("balanced"), ORDER, parseSizes(null), [])).toBe(false);
+        expect(presetMatches(preset("clean"), ORDER, parseSizes(null), [])).toBe(false);
+    });
+
+    it("« En bandes » : un bloc par ligne, rien de masqué", () => {
+        const p = preset("rows");
+        expect(p.hidden).toEqual([]);
+        expect(p.order).toEqual(preset("balanced").order);
+        expect(rows(ORDER, presetSizes(p), 4).every((r) => r.length === 1 && r[0].span === 4)).toBe(true);
+    });
+
+    it("une disposition enregistrée garde ses tailles", () => {
+        expect(parseSizes(JSON.stringify(balanced()))).toEqual(balanced());
     });
 });

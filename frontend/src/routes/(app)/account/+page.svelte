@@ -325,7 +325,7 @@
         <HomeEditBar {presets} hidden={blocsMasques} canUndo={annuler.length > 0} canRedo={retablir.length > 0}
                      onpreset={disposition} onshow={(k) => afficher(k, true)}
                      onundo={() => historique("annuler")} onredo={() => historique("retablir")}
-                     onreset={() => disposition("balanced")} ondone={() => basculerEdition(false)} />
+                     onreset={() => disposition("rows")} ondone={() => basculerEdition(false)} />
       {/if}
 
       <div bind:clientWidth={largeur} class="grid items-stretch {cols === 1 ? 'gap-4.5' : cols === 2 ? 'gap-5.5' : 'gap-7'}" class:mt-2={edition}

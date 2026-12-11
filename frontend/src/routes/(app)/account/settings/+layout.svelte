@@ -9,6 +9,7 @@
     import { visibleSections } from "$lib/config/settingsSections";
     import { settingsDefaults, settingsStore, type SettingKey } from "$lib/stores/settings/settings.store";
     import { rechercheReglages } from "$lib/stores/ui/settingsSearch.store";
+    import { plis, plierTout } from "$lib/stores/ui/settingsFold.store";
     import VersionCard from "$lib/components/settings/VersionCard.svelte";
 
     let { data, children } = $props();
@@ -43,6 +44,11 @@
     const modifiees = $derived(
         (section.cles ?? []).filter((cle: SettingKey) => normal($settingsStore[cle]) !== normal(settingsDefaults[cle])),
     );
+
+    // « Tout replier » tant qu'une section est ouverte ; rien sous deux sections repliables.
+    const pliables = $derived(Object.values($plis));
+    const plier = $derived(pliables.some((r) => !r));
+    const pliage = $derived(pliables.length >= 2 && !$rechercheReglages.trim());
 
     function restore() {
         void settingsStore.reset(modifiees);
@@ -136,8 +142,9 @@
                         <h1 class="text-[34px] max-md:text-[28px] leading-[1.2] font-extrabold tracking-[-0.02em] text-(--rg-tx)">{$t(section.labelKey)}</h1>
                         <p class="mt-1.5 text-base leading-[1.25] text-(--rg-sous)">{$t(section.descKey)}</p>
                     </div>
-                    {#if modifiees.length}
+                    {#if modifiees.length || pliage}
                         <div class="shrink-0 flex items-center gap-2.5 text-[13px] leading-[1.2] text-(--rg-sous)">
+                            {#if modifiees.length}
                             <span>
                                 <b class="text-(--rg-gtx)">{modifiees.length}</b>
                                 {$t(modifiees.length > 1 ? "settings.modified_many" : "settings.modified_one")}
@@ -151,6 +158,18 @@
                             >
                                 {$t("settings.restore_defaults")}
                             </button>
+                            {/if}
+                            {#if pliage}
+                                <button
+                                    type="button"
+                                    class="flex items-center gap-1.5 h-7.5 pl-2 pr-3 rounded-lg border border-(--rg-off) hover:border-(--rg-bd2) cursor-pointer
+                                           text-[13px] font-semibold text-(--rg-tx2) hover:text-(--rg-tx) transition-colors"
+                                    onclick={() => plierTout(plier)}
+                                >
+                                    <Icon icon={plier ? "material-symbols:unfold-less-rounded" : "material-symbols:unfold-more-rounded"} width="17" />
+                                    {$t(plier ? "settings.fold_all" : "settings.unfold_all")}
+                                </button>
+                            {/if}
                         </div>
                     {/if}
                 </header>

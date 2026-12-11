@@ -168,6 +168,7 @@
             volumeDown: () => player.setVolume($player.volume - 0.05),
             mute: toggleMute,
             toggleMini: () => toggleMiniPlayer(),
+            openSettings: () => goto("/account/settings/general"),
         };
         const binding = eventToBinding(event);
         const reglable = binding ? findAction(raccourcis, binding) : undefined;
@@ -320,6 +321,12 @@
                     <!-- Trois colonnes : la lecture reste au milieu de la barre de progression, même avec plus de boutons d'un côté. -->
                     <div class="w-full grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
                       <div class="flex items-center justify-end gap-1.5 min-w-0">
+                        {#if track && !masques.has("player_like")}
+                            <button type="button" class="favori {ib} {track.favorite ? 'text-(--lc-acc)! hover:text-(--lc-acc)!' : ''} max-sm:hidden" title={$t("player.like")} aria-label={$t("player.like")}
+                                    aria-pressed={track.favorite} onclick={() => player.toggleLike(track)}>
+                                <Icon icon={track.favorite ? "material-symbols-light:favorite-rounded" : "material-symbols-light:favorite-outline-rounded"} width="22" />
+                            </button>
+                        {/if}
                         <button type="button" class="{ib} {$player.shuffle ? actif : ''} max-sm:hidden" title={$t("player.shuffle")} aria-label={$t("player.shuffle")} aria-pressed={$player.shuffle}
                                 onclick={() => player.toggleShuffle()}>
                             <Icon icon="material-symbols-light:shuffle-rounded" width="22" />
@@ -382,12 +389,6 @@
                     {/if}
                     {#if track && !masques.has("player_add_playlist")}
                         <PlayerPlaylistButton {track} class="{ib} max-sm:hidden" />
-                    {/if}
-                    {#if track && !masques.has("player_like")}
-                        <button type="button" class="favori {ib} {track.favorite ? 'text-[#e2566a]! dark:text-[#ff7a88]!' : ''} max-sm:hidden" title={$t("player.like")} aria-label={$t("player.like")}
-                                aria-pressed={track.favorite} onclick={() => player.toggleLike(track)}>
-                            <Icon icon={track.favorite ? "material-symbols-light:favorite-rounded" : "material-symbols-light:favorite-outline-rounded"} width="22" />
-                        </button>
                     {/if}
                     {#if !masques.has("player_queue")}
                     <button type="button" class="{ib} {$queuePanelOpened ? actif : ''}" title={$t("player.queue")} aria-label={$t("player.queue")} aria-pressed={$queuePanelOpened}

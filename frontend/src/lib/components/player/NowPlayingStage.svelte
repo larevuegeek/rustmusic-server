@@ -13,7 +13,8 @@
     import { player, playerTime } from "$lib/stores/player/player.store";
     import { couleurMorceau } from "$lib/stores/player/trackColor.store";
     import { closePanels, lyricsPanelOpened, queuePanelOpened } from "$lib/stores/ui/panels.store";
-    import { stageShown } from "$lib/stores/ui/nowPlayingStage.store";
+    import { stageFade, stageShown } from "$lib/stores/ui/nowPlayingStage.store";
+    import PanelBackdrop from "./PanelBackdrop.svelte";
     import { dsdLabel, isDsd, minutesSeconds, readableRate } from "$lib/utils/audioChain";
     import { dateToYear } from "$lib/utils/date";
 
@@ -54,14 +55,10 @@
     const qualite = $derived(
         [track?.bits_per_sample && !dsd ? `${track.bits_per_sample} bit` : null, track?.sample_rate ? readableRate(track.sample_rate, $lang) : null].filter(Boolean).join(" · "),
     );
-    const debitTaille = $derived(
-        [
-            track?.bitrate ? `${track.bitrate} kbit/s` : media?.station?.bitrate ? `${media.station.bitrate} kbit/s` : null,
-            track?.size ? $t("player.size_mb").replace("{n}", String(Math.round(track.size / 1024 / 1024))) : null,
-        ]
-            .filter(Boolean)
-            .join(" · "),
-    );
+    // Le débit et la taille à part : la taille s'efface d'abord quand la place manque (#94).
+    const debit = $derived(track?.bitrate ? `${track.bitrate} kbit/s` : media?.station?.bitrate ? `${media.station.bitrate} kbit/s` : null);
+    const taille = $derived(track?.size ? $t("player.size_mb").replace("{n}", String(Math.round(track.size / 1024 / 1024))) : null);
+    const debitTaille = $derived(debit || taille);
 
     // ─── Volume : l'icône coupe le son et le rend ───
     let avantSourdine = 0.7;
@@ -84,9 +81,9 @@
     aria-label={$t("home.now_playing")}
     aria-hidden={!ouvert}
     inert={!ouvert}
-    class="fixed left-0 top-0 z-50 h-dvh max-lg:hidden right-144 2xl:right-168 overflow-hidden text-white backdrop-blur-lg
+    class="fixed left-0 top-0 z-50 h-dvh max-lg:hidden right-144 2xl:right-168 overflow-hidden text-white
            transition-[translate,opacity] duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none
-           {ouvert ? 'translate-x-0 opacity-100' : '-translate-x-full opacity-0 pointer-events-none'}"
+           {ouvert ? 'translate-x-0 opacity-100' : $stageFade ? 'opacity-0 pointer-events-none' : '-translate-x-full opacity-0 pointer-events-none'}"
     style:--lh={$couleurMorceau.h}
     style:--ls={$couleurMorceau.s}
     style:--lc-acc="oklch(0.8 calc(0.12 * var(--ls)) var(--lh))"
@@ -94,17 +91,8 @@
     style="font-family: 'Figtree Variable', 'Inter Variable', system-ui, sans-serif;"
     onclick={(e) => { if (e.target === e.currentTarget) fermer(); }}
 >
-    <!-- Fond : la pochette très floutée, à peine transparente (la page floutée se devine derrière),
-         sous un voile de la teinte du morceau plutôt que noir : une pochette claire ne vire plus au gris. -->
-    <div class="absolute inset-0 -z-10 overflow-hidden bg-neutral-950/20 pointer-events-none">
-        {#if track?.thumbnail_path}
-            <CoverImg path={track.thumbnail_path} size="blur" alt="" class="absolute -inset-24 w-[calc(100%+12rem)] h-[calc(100%+12rem)] scale-125 blur-3xl saturate-200 opacity-45" />
-        {:else if media?.image}
-            <img src={media.image} alt="" class="absolute -inset-24 w-[calc(100%+12rem)] h-[calc(100%+12rem)] object-cover scale-125 blur-[80px] saturate-200 opacity-40" />
-        {/if}
-    </div>
-    <div class="absolute inset-0 -z-10 pointer-events-none" style="background: oklch(0.24 calc(0.07 * var(--ls)) var(--lh) / 0.42)"></div>
-    <div class="absolute inset-0 -z-10 bg-linear-to-b from-black/5 via-transparent to-black/45 pointer-events-none"></div>
+    <!-- Fond : le même que le panneau de droite, aux coordonnées de la fenêtre (#93, #94) -->
+    <PanelBackdrop side="left" />
 
     {#if track || media}
         <div class="h-full flex flex-col items-center px-12 pt-[min(72px,8vh)] pointer-events-none">
@@ -202,7 +190,11 @@
                     {#if format}<span class="h-5.5 px-1.75 flex items-center rounded-md text-[10.5px] font-extrabold tracking-[0.06em] bg-white/12 text-white">{format}</span>{/if}
                     {#if qualite}<span class="font-mono text-white/85">{qualite}</span>{/if}
                     {#if qualite && debitTaille}<span class="text-white/25" aria-hidden="true">|</span>{/if}
-                    {#if debitTaille}<span class="font-mono">{debitTaille}</span>{/if}
+                    {#if debit}<span class="font-mono">{debit}</span>{/if}
+                    {#if taille}
+                        {#if debit}<span class="max-xl:hidden" aria-hidden="true">·</span>{/if}
+                        <span class="font-mono max-xl:hidden">{taille}</span>
+                    {/if}
                 </div>
             {/if}
         </div>

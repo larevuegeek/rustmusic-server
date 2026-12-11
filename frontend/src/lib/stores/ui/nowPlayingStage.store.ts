@@ -22,6 +22,12 @@ export const stageEnabled = derived(settingsStore, ($s) => $s.now_playing_stage 
 /** Le panneau est affiché : mode choisi et écran large. */
 export const stageShown = derived([stageEnabled, large], ([$on, $large]) => $on && $large);
 
+/** Derrière le lecteur et la file : la pochette floutée (#93), sinon la page en transparence (#94). */
+export const stageOnCover = derived(settingsStore, ($s) => $s.now_playing_backdrop === "cover");
+
+/** Le lecteur et la file apparaissent en fondu au lieu de glisser (#94). */
+export const stageFade = derived(settingsStore, ($s) => $s.now_playing_motion === "fade");
+
 /** L'en-tête des panneaux ne propose le choix que là où il change quelque chose. */
 export const stageAvailable = large;
 

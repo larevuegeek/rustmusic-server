@@ -3,10 +3,14 @@
 // (taille, genres, décennies, qualité, formats, sans portrait), tri retenu, grille ou liste,
 // sélection multiple et rail A–Z.
 import Icon from "@iconify/svelte";
+import { onDestroy } from "svelte";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import { t, lang } from "$lib/i18n/i18n";
+import { libraryHeader } from "$lib/stores/library/libraryHeader";
+import { handleRandomMix } from "$lib/actions/library/PlayAction";
 import { formatNumber } from "$lib/utils/format";
+import { searchFold } from "$lib/utils/text";
 import { sendJson } from "$lib/api/json";
 import { shortDecade } from "$lib/utils/period";
 import { BEFORE, FIRST_DECADE } from "$lib/utils/genreFilter";
@@ -109,7 +113,7 @@ const TRI_FN: Record<Tri, (x: Entree, y: Entree) => number> = {
 };
 const tries = $derived(
   (liste as (Artist | ComposerView)[])
-    .map((a: Artist | ComposerView) => ({ a, cle: sortKey(a.name), lettre: sortLetter(a.name), nom: (a.name ?? "").toLowerCase() }))
+    .map((a: Artist | ComposerView) => ({ a, cle: sortKey(a.name), lettre: sortLetter(a.name), nom: searchFold(a.name) }))
     .sort(TRI_FN[tri]),
 );
 
@@ -131,18 +135,28 @@ $effect(() => {
 // Filtres de titres sans leurs combinaisons : on attend plutôt que de tout montrer.
 const attente = $derived(!parCompositeur && narrowsArtistTracks(filtresListe) && !facets);
 
-const filtres = $derived.by(() => {
-  const q = cherche.valeur.trim().toLowerCase();
+// Retenus par les filtres, recherche à part : leur nombre est celui du champ.
+const retenus = $derived.by(() => {
   if (attente) return [];
   return tries.filter((e) => {
-    if (q && !e.nom.includes(q)) return false;
     const id = parCompositeur ? undefined : (e.a as Artist).id;
     return artistMatches(e.a, filtresListe, facets && id ? { list: facets.artists[id], genres: facets.genres } : undefined);
   });
 });
+const filtres = $derived.by(() => {
+  const q = searchFold(cherche.valeur.trim());
+  return q ? retenus.filter((e) => e.nom.includes(q)) : retenus;
+});
 const visibles = $derived(filtres.map((e) => e.a));
 const visiblesArtistes = $derived(parCompositeur ? [] : (visibles as Artist[]));
 const visiblesCompositeurs = $derived(parCompositeur ? (visibles as ComposerView[]) : []);
+
+// En-tête : mix au hasard à la place d'« Ajouter un dossier » (#86).
+$effect(() => {
+  const id = libraryId;
+  libraryHeader.update((h) => ({ ...h, action: { cle: "genres_view.random_mix", icone: "material-symbols:shuffle-rounded", lancer: () => handleRandomMix(id) } }));
+});
+onDestroy(() => libraryHeader.update((h) => ({ ...h, action: null })));
 
 // ─── Navigation A–Z (tri par nom seulement) ───
 let defilement = $state<HTMLDivElement | null>(null);
@@ -185,7 +199,7 @@ function goToLetter(l: string) {
       {/if}
       <div class="flex flex-wrap items-center gap-2.5">
         <SearchField bind:value={recherche} class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36"
-                     placeholder={parCompositeur ? $t("composers_view.filter", { n: formatNumber(compositeurs.length) }) : $t("artists_view.filter", { n: formatNumber(liste.length) })}
+                     placeholder={$t(parCompositeur ? "composers_view.filter" : "artists_view.filter", { n: formatNumber(attente ? liste.length : retenus.length) })}
                      clearLabel={$t("artists_view.clear_filters")} />
 
         <div class="order-2 @max-2xl:order-4 @max-2xl:basis-full flex flex-wrap items-center gap-2.5">

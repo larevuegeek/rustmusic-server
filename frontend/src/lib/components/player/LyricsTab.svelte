@@ -8,6 +8,7 @@
     import { sendJson } from "$lib/api/json";
     import NowPlayingCard from "$lib/components/player/NowPlayingCard.svelte";
     import StageToggle from "$lib/components/player/StageToggle.svelte";
+    import LyricsMenu from "$lib/components/player/LyricsMenu.svelte";
     import { stageShown } from "$lib/stores/ui/nowPlayingStage.store";
     import { player, playerTime } from "$lib/stores/player/player.store";
     import { lyricsPanelOpened } from "$lib/stores/ui/panels.store";
@@ -228,63 +229,10 @@
                 {#each translations as tr (tr.lang)}<option value={tr.lang}>{tr.lang.toUpperCase()}</option>{/each}
             </select>
         {/if}
-        {#if status === "ready" && wordLines.length > 0}
-            <!-- Mot à mot ↔ ligne à ligne -->
-            <button
-                type="button"
-                class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer transition-colors hover:bg-white/10
-                       {wordMode ? 'text-accent-300' : 'text-white/60 hover:text-white'}"
-                onclick={() => settingsStore.toggle("lyrics_word_sync")}
-                aria-pressed={wordMode}
-                aria-label={wordMode ? $t("lyrics.show_lines") : $t("lyrics.show_words")}
-                title={wordMode ? $t("lyrics.show_lines") : $t("lyrics.show_words")}
-            >
-                <Icon icon="lucide:whole-word" width={16} />
-            </button>
-        {/if}
-        {#if status === "ready" && (lyrics?.source === "lrclib" || lyrics?.words_online)}
-            <button
-                type="button"
-                class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                onclick={handleSave}
-                disabled={isSaving}
-                aria-label={$t("lyrics.save")}
-                title={lyrics?.source === "lrclib" ? $t("lyrics.save_hint") : `${$t("lyrics.words_found")} · ${$t("lyrics.save")} (.lyricsfile.yaml)`}
-            >
-                <Icon icon={isSaving ? "lucide:loader-2" : "lucide:save"} width={14} class={isSaving ? "animate-spin" : ""} />
-            </button>
-        {/if}
         {#if status === "ready"}
-            <button
-                type="button"
-                class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                onclick={handleDownload}
-                aria-label={$t("lyrics.download")}
-                title={$t("lyrics.download_hint")}
-            >
-                <Icon icon="lucide:download" width={14} />
-            </button>
-            <button
-                type="button"
-                class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                onclick={handlePrint}
-                aria-label={$t("lyrics.print")}
-                title={$t("lyrics.print_hint")}
-            >
-                <Icon icon="lucide:printer" width={14} />
-            </button>
-        {/if}
-        {#if status === "ready" || status === "empty"}
-            <button
-                type="button"
-                class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                onclick={handleRefresh}
-                disabled={isRefreshing}
-                aria-label={$t("lyrics.search_again")}
-                title={$t("lyrics.search_again")}
-            >
-                <Icon icon="lucide:refresh-cw" width={14} class={isRefreshing ? "animate-spin" : ""} />
-            </button>
+            <LyricsMenu words={wordLines.length > 0} {wordMode} savable={lyrics?.source === "lrclib" || !!lyrics?.words_online}
+                        saveTitle={lyrics?.source === "lrclib" ? $t("lyrics.save_hint") : `${$t("lyrics.words_found")} · ${$t("lyrics.save")} (.lyricsfile.yaml)`}
+                        busy={isSaving || isRefreshing} onsave={handleSave} ondownload={handleDownload} onprint={handlePrint} onrefresh={handleRefresh} />
         {/if}
     </div>
 </div>

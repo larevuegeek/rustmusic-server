@@ -6,6 +6,7 @@
   import Icon from "@iconify/svelte";
   import { readLocal, writeLocal } from "$lib/utils/storage";
   import { rechercheReglages } from "$lib/stores/ui/settingsSearch.store";
+  import { plis, toutPlier } from "$lib/stores/ui/settingsFold.store";
 
   let {
     title,
@@ -19,10 +20,35 @@
   let replie = $state(untrack(() => (foldKey ? readLocal(`replie:${foldKey}`, "0") === "1" : false)));
   const ferme = $derived(replie && !$rechercheReglages.trim());
 
-  function basculer() {
-    replie = !replie;
+  function poser(valeur: boolean) {
+    replie = valeur;
     if (foldKey) writeLocal(`replie:${foldKey}`, replie ? "1" : "0");
   }
+
+  function basculer() {
+    poser(!replie);
+  }
+
+  // Inscrite tant qu'elle est montée, pour « Tout replier / Tout déplier » de l'en-tête.
+  $effect(() => {
+    if (!foldKey) return;
+    const cle = foldKey;
+    plis.update((p) => ({ ...p, [cle]: replie }));
+  });
+  $effect(() => {
+    if (!foldKey) return;
+    const cle = foldKey;
+    return () => plis.update(({ [cle]: _, ...reste }) => reste);
+  });
+
+  // L'ordre déjà passé au montage est ignoré : seul un nouvel ordre compte.
+  let dernier = untrack(() => $toutPlier?.n ?? 0);
+  $effect(() => {
+    const ordre = $toutPlier;
+    if (!foldKey || !ordre || ordre.n === dernier) return;
+    dernier = ordre.n;
+    untrack(() => poser(ordre.plier));
+  });
 </script>
 
 <section class="rg-groupe">

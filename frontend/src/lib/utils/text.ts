@@ -25,3 +25,8 @@ export function hue(text: string | null | undefined): number {
     for (const c of text ?? "") h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return h % 360;
 }
+
+/** Texte comparé par les recherches : minuscules, apostrophes courbes ramenées à « ' » (#95). */
+export function searchFold(text: string | null | undefined): string {
+    return (text ?? "").toLowerCase().replace(/[’‘ʼ`´]/g, "'");
+}

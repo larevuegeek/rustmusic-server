@@ -70,6 +70,8 @@
     const montrerLikes = $derived($shellSettings.show_liked_in_playlists);
     const montrerRecents = $derived($shellSettings.show_recent_in_playlists);
     const montrerBoutonsOuvrir = $derived($shellSettings.show_open_buttons);
+    // Masqué, le bouton du haut passe dans la barre : menu « ⋯ » dépliée, tête de colonne repliée (#89).
+    const boutonDuHaut = $derived(isButtonShown($settingsStore, "topbar_sidebar"));
 
     // ─── Données de la barre, relues après chaque invalidation (playlist créée, épingle…) ───
     let pins = $state<LibraryPin[]>([]);
@@ -329,6 +331,19 @@
 >
     <!-- ─── Haut : ouvrir, navigation, bibliothèque. Le logo est dans la barre du haut. ─── -->
     <div class="shrink-0 flex flex-col gap-3 {replie ? 'items-center' : ''}">
+        {#if replie && !boutonDuHaut}
+            <button
+                type="button"
+                class="w-12 h-12 flex items-center justify-center rounded-xl border cursor-pointer transition-colors
+                       bg-(--sb-s1) border-(--sb-bd) text-(--sb-tx2) hover:border-(--sb-bd2) hover:text-(--sb-tx)"
+                onclick={() => shellSettings.toggle("sidebar_collapsed")}
+                title={$t("sidebar.expand")}
+                aria-label={$t("sidebar.expand")}
+            >
+                <Icon icon="material-symbols:left-panel-open-outline-rounded" width="22" />
+            </button>
+            <div class="h-px w-8 bg-(--sb-sep)" role="presentation"></div>
+        {/if}
         {#if montrerBoutonsOuvrir && !replie}
             <div class="flex items-center gap-2">
                 {#each [
@@ -480,5 +495,6 @@
     <SidebarZoneMenu zone={menu.zone} x={menu.x} y={menu.y} placement={placementOnglets} tabs={ongletsRetenus} collapsed={replie}
                      shortcuts={raccourcisZone} onplacement={(p) => settingsStore.set("library_tabs_position", p)} ontoggletab={toggleTab}
                      onedittiles={() => (editionTuiles = true)} onhideopen={() => shellSettings.set("show_open_buttons", false)}
+                     oncollapse={boutonDuHaut ? undefined : () => shellSettings.toggle("sidebar_collapsed")}
                      onnavigate={nav} onclose={() => (menu = null)} />
 {/if}

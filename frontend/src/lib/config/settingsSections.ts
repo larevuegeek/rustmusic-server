@@ -38,11 +38,11 @@ export const settingsSections: SettingsSection[] = [
       "show_open_buttons", "show_sidebar_playlists", "show_pinned_albums", "show_pinned_artists",
       "show_liked_in_playlists", "show_recent_in_playlists", "show_recent_in_home", "show_favorites",
       "library_tabs_position", "library_tabs", "sidebar_order", "sidebar_playlists_order", "pins_hint_dismissed",
-      "home_order", "home_hidden", "home_sizes", "home_heights", "hidden_buttons",
+      "home_order", "home_hidden", "home_sizes", "home_heights", "hidden_buttons", "top_search_align",
       "show_sleep_timer", "show_whats_new_button", "show_theme_toggle",
       "mini_volume_layout", "blurred_backgrounds", "visual_effects",
       // L'historique lui-même n'est pas un réglage : « Rétablir » ne l'efface pas.
-      "search_history_size", "search_history_view", "now_playing_stage",
+      "search_history_size", "search_history_view", "now_playing_stage", "now_playing_backdrop", "now_playing_motion",
     ],
   },
   {

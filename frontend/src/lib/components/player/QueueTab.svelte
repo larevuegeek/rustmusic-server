@@ -9,8 +9,9 @@
     import PodcastQueueList from "$lib/components/player/PodcastQueueList.svelte";
     import StageToggle from "$lib/components/player/StageToggle.svelte";
     import { stageShown } from "$lib/stores/ui/nowPlayingStage.store";
-    import { player } from "$lib/stores/player/player.store";
+    import { player, playerTime } from "$lib/stores/player/player.store";
     import { minutesSeconds } from "$lib/utils/audioChain";
+    import { listenDuration } from "$lib/utils/date";
 
     type Status = "playing" | "paused" | "idle";
     const status = $derived<Status>($player.playing ? "playing" : $player.index >= 0 || $player.media ? "paused" : "idle");
@@ -27,7 +28,12 @@
     const currentTrack = $derived(queue[currentIndex] ?? null);
     const hasCurrent = $derived(!!currentTrack || !!$player.media);
     const upcoming = $derived(currentIndex > -1 ? queue.slice(currentIndex + 1) : queue);
-    const total = $derived(queue.length);
+
+    // En-tête (#96) : ce qui reste à écouter, morceau en cours compris, moins la part déjà écoutée.
+    const left = $derived(currentTrack ? queue.slice(currentIndex) : queue);
+    const total = $derived(left.length);
+    const heard = $derived(currentTrack && !$player.media ? Math.min($playerTime.position, currentTrack.duration ?? 0) : 0);
+    const remaining = $derived(left.reduce((sum, track) => sum + (track.duration ?? 0), 0) - Math.max(0, heard));
 
     // Une file de milliers de titres : on en montre un lot, la suite à la demande.
     const LOT = 150;
@@ -73,7 +79,7 @@
         <div class="min-w-0">
             <h2 class="text-sm font-semibold text-white">{$t("queue_panel.title")}</h2>
             <div class="flex items-center gap-1.5 mt-0.5 text-[10px] text-white/60">
-                <span class="tabular-nums">{$t(total > 1 ? "queue_panel.tracks_n" : "queue_panel.tracks_one").replace("{n}", total.toLocaleString($lang))}</span>
+                <span class="tabular-nums">{$t(total > 1 ? "queue_panel.tracks_n" : "queue_panel.tracks_one").replace("{n}", total.toLocaleString($lang))}{remaining >= 30 ? ` · ${listenDuration(remaining, $t)}` : ""}</span>
                 <span class="inline-flex items-center gap-1 px-1.5 py-px rounded font-medium {STATUS[status].class}">
                     {#if status === "playing"}
                         <span class="relative flex h-1.5 w-1.5">

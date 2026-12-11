@@ -155,3 +155,15 @@ pub fn split_artists(raw: &str) -> Vec<String> {
     vec![raw.to_string()]
 }
 
+/// Texte comparé par les recherches : minuscules, apostrophes courbes ramenées à « ' » (#95).
+pub fn search_fold(text: &str) -> String {
+    text.to_lowercase().replace(['’', '‘', 'ʼ', '`', '´'], "'")
+}
+
+/// Motif LIKE `%texte%` : l'apostrophe y devient `_` (un caractère), pour trouver « ' » comme « ’ ».
+pub fn search_like(text: &str) -> String {
+    format!("%{}%", search_fold(text.trim()).replace('\'', "_"))
+}
+
+#[cfg(test)]
+mod tests;

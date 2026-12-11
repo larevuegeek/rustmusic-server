@@ -139,7 +139,9 @@
 
   const colonnes = $derived(resolveColumns(shownKeys($trackPrefs.track_columns)).filter((c) => c.key !== sansColonne));
   const largeurs = $derived(readWidths($trackPrefs.track_column_widths));
-  const grilleCartes = "grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-4.5 gap-y-6";
+  // Mêmes grilles que les pages Albums et Artistes (#86).
+  const grilleCartes = "grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5";
+  const grilleArtistes = "grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-7";
 </script>
 
 <div class="flex flex-wrap items-center gap-2.5 pb-4 border-t border-(--rg-line) pt-5">
@@ -193,7 +195,7 @@
   {:else}
     <p class="-mt-2 mb-4 text-[13px] text-(--rg-mu)">{artistesDesc}</p>
     {#if grille}
-      <div class={grilleCartes}>
+      <div class={grilleArtistes}>
         {#each artistesF as a (a.id)}<ArtistListItem {libraryId} artist={a} />{/each}
       </div>
     {:else}

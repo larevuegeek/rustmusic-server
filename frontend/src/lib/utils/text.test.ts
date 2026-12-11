@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { activeLine, parseLrc } from "$lib/utils/lrc";
-import { displayTitle, fileStem, hue, readableArtists } from "$lib/utils/text";
+import { displayTitle, fileStem, hue, readableArtists, searchFold } from "$lib/utils/text";
 
 describe("fileStem / displayTitle", () => {
     it("nom du fichier sans extension, séparateurs Windows compris", () => {
@@ -58,5 +58,12 @@ describe("parseLrc / activeLine", () => {
         expect(activeLine(lines, 12.4)).toBe(1);
         expect(activeLine(lines, 45)).toBe(2);
         expect(activeLine(lines, 600)).toBe(3);
+    });
+});
+
+describe("searchFold", () => {
+    it("apostrophe droite ou courbe, même texte cherché (#95)", () => {
+        expect(searchFold("D’Angelo")).toBe(searchFold("d'angelo"));
+        expect(searchFold(null)).toBe("");
     });
 });

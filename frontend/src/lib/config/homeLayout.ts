@@ -31,11 +31,8 @@ export function fromSpan(n: number, cols: number): Size {
     return n === 2 ? "M" : "L";
 }
 
-/** Taille d'un bloc dans la disposition « Équilibrée ». */
-export function defaultSize(key: HomeWidget): Size {
-    if (key === "custom_mixes" || key === "decades") return "M";
-    if (key === "playlists") return "L";
-    if (key === "genres") return "S";
+/** Taille d'un bloc dans la disposition par défaut, « En bandes » : toute la ligne (#87). */
+export function defaultSize(_key: HomeWidget): Size {
     return "XL";
 }
 
@@ -182,6 +179,13 @@ export function resizedHeight(start: number, dy: number, neighbours: readonly nu
 export type Preset = { key: string; label: string; order: HomeWidget[]; sizes: Size[]; hidden: HomeWidget[] };
 
 export const PRESETS: readonly Preset[] = [
+    {
+        key: "rows",
+        label: "home.layout_rows",
+        order: ["resume", "for_you", "custom_mixes", "decades", "playlists", "genres", "recently_added", "recently_played"],
+        sizes: ["XL", "XL", "XL", "XL", "XL", "XL", "XL", "XL"],
+        hidden: [],
+    },
     {
         key: "balanced",
         label: "home.layout_balanced",

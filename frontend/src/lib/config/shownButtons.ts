@@ -34,7 +34,7 @@ export const BUTTON_ZONES: ButtonZone[] = [
     { cle: "home_subtitles", label: "settings.button_home_subtitles" },
   ] },
   { titre: "settings.buttons_topbar", icone: "material-symbols:top-panel-open-outline-rounded", boutons: [
-    { cle: "topbar_sidebar", label: "sidebar.collapse" },
+    { cle: "topbar_sidebar", label: "settings.button_sidebar_toggle" },
     { cle: "topbar_history", label: "settings.button_history" },
     { cle: "topbar_search", label: "settings.button_search" },
     { cle: "topbar_sleep", label: "settings.button_sleep", setting: "show_sleep_timer" },

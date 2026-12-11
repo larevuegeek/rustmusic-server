@@ -3,11 +3,15 @@
 // formats, compilations, sans pochette, sans genre ; dans l'adresse), tri retenu, grille ou
 // liste, sélection multiple et rail A–Z.
 import Icon from "@iconify/svelte";
+import { onDestroy } from "svelte";
 import { page } from "$app/state";
 import { goto } from "$app/navigation";
 import { t, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
+import { searchFold } from "$lib/utils/text";
 import { sendJson } from "$lib/api/json";
+import { libraryHeader } from "$lib/stores/library/libraryHeader";
+import { handleRandomMix } from "$lib/actions/library/PlayAction";
 import { readLocal, writeLocal } from "$lib/utils/storage";
 import { debounced } from "$lib/utils/debounced.svelte";
 import { shortDecade } from "$lib/utils/period";
@@ -76,21 +80,30 @@ const TRI_FN: Record<Tri, (x: Entree, y: Entree) => number> = {
   added: (x, y) => String(y.a.created_at).localeCompare(String(x.a.created_at)),
 };
 const tries = $derived(
-  albums.map((a) => ({ a, cle: sortKey(a.title), lettre: sortLetter(a.title), texte: `${a.title} ${a.artist ?? ""} ${a.genre ?? ""}`.toLowerCase() })).sort(TRI_FN[tri]),
+  albums.map((a) => ({ a, cle: sortKey(a.title), lettre: sortLetter(a.title), texte: searchFold(`${a.title} ${a.artist ?? ""} ${a.genre ?? ""}`) })).sort(TRI_FN[tri]),
 );
 
 const filtres = $derived.by(() => {
-  const q = cherche.valeur.trim().toLowerCase();
+  const q = searchFold(cherche.valeur.trim());
   return tries.filter(({ a, texte }) => (!q || texte.includes(q)) && albumMatches(a, filtresListe));
 });
 const visibles = $derived(filtres.map((e) => e.a));
 
 const nbFiltres = $derived(countFilters(filtresListe));
 const filtresActifs = $derived(!!recherche.trim() || nbFiltres > 0);
+// Le nombre du champ suit les filtres, pas la recherche.
+const filtrables = $derived(nbFiltres ? albums.filter((a) => albumMatches(a, filtresListe)).length : albums.length);
 function clearFilters() {
   recherche = "";
   appliquer(readListFilters(new URLSearchParams()));
 }
+
+// En-tête : mix au hasard à la place d'« Ajouter un dossier » (#86).
+$effect(() => {
+  const id = libraryId;
+  libraryHeader.update((h) => ({ ...h, action: { cle: "genres_view.random_mix", icone: "material-symbols:shuffle-rounded", lancer: () => handleRandomMix(id) } }));
+});
+onDestroy(() => libraryHeader.update((h) => ({ ...h, action: null })));
 
 // La page d'un album parcourt ses voisins dans cet ordre.
 $effect(() => {
@@ -146,7 +159,7 @@ function goToLetter(l: string) {
     <div class="@container relative z-20 shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 py-3">
       <div class="flex flex-wrap items-center gap-2.5">
         <SearchField bind:value={recherche} class="order-1 w-65 @max-6xl:w-auto @max-6xl:flex-1 min-w-36"
-                     placeholder={$t("albums_view.filter", { n: formatNumber(albums.length) })} clearLabel={$t("albums_view.clear_filters")} />
+                     placeholder={$t("albums_view.filter", { n: formatNumber(filtrables) })} clearLabel={$t("albums_view.clear_filters")} />
 
         <div class="order-2 @max-6xl:order-4 @max-6xl:basis-full flex flex-wrap items-center gap-2.5">
           <FilterBar bind:open={panneau} count={nbFiltres} pills={pastilles} clearable={filtresActifs} onclear={clearFilters}>

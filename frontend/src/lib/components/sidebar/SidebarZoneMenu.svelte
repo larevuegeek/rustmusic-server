@@ -25,6 +25,7 @@
         ontoggletab,
         onedittiles,
         onhideopen,
+        oncollapse,
         onnavigate,
         onclose,
     }: {
@@ -40,6 +41,8 @@
         ontoggletab: (k: LibraryTabKey) => void;
         onedittiles: () => void;
         onhideopen: () => void;
+        /** Bouton du haut masqué : « Replier la barre latérale » passe ici (#89). */
+        oncollapse?: () => void;
         onnavigate: (path: string) => void;
         onclose: () => void;
     } = $props();
@@ -140,6 +143,12 @@
         <div class="h-px mx-2 my-1.5 bg-(--mn-sep)" role="separator"></div>
     {/if}
 
+    {#if oncollapse}
+        <button type="button" role="menuitem" class="zm-row" onclick={() => { onclose(); oncollapse(); }}>
+            <span class="zm-tile"><Icon icon="material-symbols:left-panel-close-outline-rounded" width="15" /></span>
+            <span class="flex-1 text-[13px]">{$t("sidebar.collapse_sidebar")}</span>
+        </button>
+    {/if}
     {#each shortcuts as s (s.path)}
         <button type="button" role="menuitem" class="zm-row" onclick={() => go(s.path)}>
             <span class="zm-tile"><Icon icon={s.icon} width="14" /></span>

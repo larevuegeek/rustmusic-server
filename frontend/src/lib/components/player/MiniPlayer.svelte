@@ -239,7 +239,7 @@
                 </div>
                 {#if track}
                     <button type="button" class="favori self-start w-8 h-8 shrink-0 flex items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-(--lc-survol)
-                                                {track.favorite ? 'text-[#e2566a] dark:text-[#ff7a88]' : 'text-(--lc-ic) hover:text-(--lc-tx)'}"
+                                                {track.favorite ? 'text-(--lc-acc)' : 'text-(--lc-ic) hover:text-(--lc-tx)'}"
                             title={$t("player.like")} aria-label={$t("player.like")} aria-pressed={track.favorite} onclick={() => player.toggleLike(track)}>
                         <Icon icon={track.favorite ? "material-symbols:favorite-rounded" : "material-symbols-light:favorite-outline-rounded"} width="20" />
                     </button>

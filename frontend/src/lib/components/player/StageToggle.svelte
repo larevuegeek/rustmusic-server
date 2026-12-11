@@ -5,6 +5,7 @@
     import Icon from "@iconify/svelte";
 
     import { t } from "$lib/i18n/i18n";
+    import StageDisplayMenu from "./StageDisplayMenu.svelte";
     import { setStage, stageAvailable, stageEnabled } from "$lib/stores/ui/nowPlayingStage.store";
 
     const label = $derived($t($stageEnabled ? "player.stage_hide" : "player.stage_show"));
@@ -18,3 +19,4 @@
         <Icon icon="material-symbols:left-panel-open-outline-rounded" width={17} />
     </button>
 {/if}
+<StageDisplayMenu />

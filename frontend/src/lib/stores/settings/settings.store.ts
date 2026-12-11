@@ -63,6 +63,8 @@ const DEFAULTS = {
     home_heights: "{}",
     /** Boutons facultatifs masqués, en JSON (voir `shownButtons`). */
     hidden_buttons: "[]",
+    /** 'center' | 'left' — barre de recherche du haut centrée ou à gauche (#88). */
+    top_search_align: "center",
     /** 'sidebar' | 'top' | 'both' — où proposer les sections d'une bibliothèque. */
     library_tabs_position: "sidebar",
     /** Sections retenues, en JSON. */
@@ -122,6 +124,10 @@ const DEFAULTS = {
     // ─── Panneaux File et Paroles ───
     /** 'true' | 'false' — le panneau « En cours » occupe la gauche (sinon le fond flouté seul). */
     now_playing_stage: "true",
+    /** 'interface' | 'cover' — derrière le lecteur et la file : la page en transparence, ou la pochette floutée (#93, #94). */
+    now_playing_backdrop: "interface",
+    /** 'shutters' | 'fade' — le lecteur et la file glissent l'un vers l'autre, ou apparaissent en fondu (#94). */
+    now_playing_motion: "shutters",
 
     // ─── Recherche ───
     /** Recherches récentes : éléments ouverts depuis la recherche, en JSON (voir `searchHistory`). */

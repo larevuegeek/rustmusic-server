@@ -54,7 +54,7 @@ $effect(() => {
 onDestroy(() => libraryHeader.update((h) => ({ ...h, action: null, chiffres: null })));
 
 const puce = "h-8 px-3 inline-flex items-center gap-1.5 rounded-full border text-[13px] font-semibold transition-colors cursor-pointer";
-const grille = "grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] max-[900px]:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-x-4.5 gap-y-5.5";
+const grille = "grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-5 gap-y-6.5";
 </script>
 
 {#if niveaux.length === 0}

@@ -3,7 +3,7 @@
 export type ShortcutAction =
   | "playPause" | "seekForward" | "seekBackward" | "next" | "previous"
   | "volumeUp" | "volumeDown" | "mute"
-  | "search" | "toggleMini";
+  | "search" | "openSettings" | "toggleMini";
 
 export type ShortcutGroup = "playback" | "volume" | "navigation";
 
@@ -18,6 +18,7 @@ export const SHORTCUT_ACTIONS: { action: ShortcutAction; labelKey: string; group
   { action: "volumeDown", labelKey: "settings.shortcut_volume_down", group: "volume" },
   { action: "mute", labelKey: "settings.shortcut_mute", group: "volume" },
   { action: "search", labelKey: "settings.shortcut_search", group: "navigation" },
+  { action: "openSettings", labelKey: "settings.shortcut_open_settings", group: "navigation" },
   { action: "toggleMini", labelKey: "settings.shortcut_toggle_mini", group: "navigation" },
 ];
 
@@ -33,6 +34,8 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, string[]> = {
   volumeDown: ["ArrowDown"],
   mute: ["M"],
   search: ["Mod+K"],
+  // Toujours un chemin vers les réglages (#92).
+  openSettings: ["Mod+,"],
   toggleMini: ["I"],
 };
 

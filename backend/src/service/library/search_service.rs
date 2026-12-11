@@ -13,7 +13,7 @@ pub async fn search(
     profile_id: i64,
 ) -> Result<Vec<SearchResult>, String> {
     let limit = limit.unwrap_or(10);
-    let search_term = format!("%{}%", query.to_lowercase());
+    let search_term = crate::utils::string::string::search_like(&query);
 
     let track_limit = (limit + 1) / 2;
     let album_limit = (limit * 3 / 10).max(1);

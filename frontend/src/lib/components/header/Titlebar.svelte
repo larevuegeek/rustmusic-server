@@ -13,6 +13,7 @@
     import SwitchTheme from "$lib/components/ui/input/SwitchTheme.svelte";
     import WhatsNewButton from "$lib/components/whatsnew/WhatsNewButton.svelte";
     import { settingsStore } from "$lib/stores/settings/settings.store";
+    import { page } from "$app/state";
     import { isButtonShown, type ButtonKey } from "$lib/config/shownButtons";
     import { miniPlayerActive, toggleMiniPlayer } from "$lib/stores/ui/miniPlayer.store";
     import { shellSettings } from "$lib/stores/ui/shellSettings.store";
@@ -21,6 +22,10 @@
     const replie = $derived($shellSettings.sidebar_collapsed);
     // Boutons masqués dans Apparence › Boutons affichés (#61)
     const voir = $derived((cle: ButtonKey) => isButtonShown($settingsStore, cle));
+    // Barre dépliée : un menu « ⋯ » ou « ⋮ » peut accueillir « Replier la barre » (#89).
+    const menuBarre = $derived($shellSettings.show_open_buttons || ((page.data.libraries ?? []) as unknown[]).length > 0);
+    // Recherche centrée (défaut) : trois colonnes, les deux côtés de même largeur (#88).
+    const centree = $derived(voir("topbar_search") && $settingsStore.top_search_align !== "left");
 </script>
 
 {#snippet separateur()}
@@ -36,8 +41,8 @@
          le logo, presque collé ; caché sur mobile, où la barre s'ouvre par le menu. -->
     <div class="sidebar hidden sm:flex items-center gap-1 h-full pl-5 pr-3 shrink-0">
         <a href="/account" class="flex" aria-label={$t("nav.home")}><LogoRustMusic width={140} /></a>
-        <!-- Barre repliée : le seul bouton qui la redéplie reste, même masqué. -->
-        {#if replie || voir("topbar_sidebar")}
+        <!-- Masqué, il passe dans la barre latérale ; il revient ici si elle n'a pas de menu « ⋯ ». -->
+        {#if voir("topbar_sidebar") || (!replie && !menuBarre)}
         <span class="hidden md:flex">
             <SidebarButton
                 icon={replie ? "material-symbols:left-panel-open-outline-rounded" : "material-symbols:left-panel-close-outline-rounded"}
@@ -51,7 +56,10 @@
 
     <span class="hidden sm:flex">{@render separateur()}</span>
 
-    <div class="flex-1 min-w-0 h-full flex items-center gap-2 md:gap-3 px-3 md:px-4">
+    <!-- Centrée, la recherche cède la place avant les côtés, qui gardent leur contenu. -->
+    <div class="flex-1 min-w-0 h-full gap-2 md:gap-3 px-3 md:px-4
+                {centree ? 'grid items-center grid-cols-[minmax(max-content,1fr)_minmax(10rem,35rem)_minmax(max-content,1fr)]' : 'flex items-center'}">
+        <div class="{centree ? 'flex items-center gap-2 md:gap-3' : 'contents'}">
         <!-- Menu (mobile) -->
         <button
             type="button"
@@ -83,15 +91,16 @@
             {/each}
         </div>
         {/if}
+        </div>
 
         <!-- La recherche passe avant le reste : nom du profil et « Ctrl K » cèdent d'abord. -->
         {#if voir("topbar_search")}
-        <div class="flex-1 min-w-40 max-w-140">
+        <div class={centree ? "min-w-0" : "flex-1 min-w-40 max-w-140"}>
             <SearchAutocomplete />
         </div>
         {/if}
 
-        <div class="ml-auto shrink-0 flex items-center gap-1 md:gap-2">
+        <div class="{centree ? 'justify-self-end' : 'ml-auto'} shrink-0 flex items-center gap-1 md:gap-2">
             <!-- Boutons facultatifs : chacun se masque depuis Apparence › Boutons affichés. -->
             {#if voir("topbar_sleep")}<SleepTimerButton />{/if}
             {#if voir("topbar_mini")}

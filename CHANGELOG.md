@@ -5,7 +5,59 @@ All notable changes to RustMusic Server are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.11] - 2026-12-11
+
+### Added
+
+- Settings: collapse everything in one click. Next to "Reset", a button collapses every
+  section of the page, then expands them again. It shows as soon as a page has at least two
+  collapsible sections.
+- Top search bar (#88): centered by default, with the arrows on the left and the buttons on
+  the right each keeping their room; on narrow windows the search bar shrinks first.
+  Settings → Appearance → Shown buttons, "Search bar": Centered or Left aligned, as before.
+  Thanks to @Neo-Hamilton.
+- Default home (#87): new "Full rows" layout, one block per row, each spanning the whole
+  width; it is now the starting layout and the one the "Default" button restores. "Balanced"
+  is still available under Customize, and a layout you already saved is left as is.
+  Thanks to @Neo-Hamilton.
+- Player like button (#90): it joins the central controls, left of Shuffle, so both sides
+  of the Play button are balanced. A liked track now shows the track's colour instead of a
+  fixed pink, in the mini player too. Thanks to @Neo-Hamilton.
+- Library pages (#86): Genres and Quality, and the album and artist grids of a genre,
+  decade or quality page, now use the same card grid as Albums and Artists, so equal widths
+  show the same number of columns; the Genres search field matches the other pages. The
+  "Filter N…" hint counts what is left once filters are applied. Albums and Artists offer
+  "Random mix" in the header. Thanks to @Neo-Hamilton.
+- Sidebar button (#89): "Collapse / expand the sidebar" can now be hidden while the sidebar
+  is collapsed too. Hidden from the top bar, it moves into the sidebar: a "Collapse the
+  sidebar" entry in the "⋯" menu (next to File / Folder, or next to the library selector)
+  when expanded, and a button at the top of the column when collapsed. With no "⋯" menu
+  available, it comes back to the top bar. Thanks to @Neo-Hamilton.
+- Lyrics panel (#91): the badges now say what is synced, "Line synced" or "Word synced".
+  The Word synced / Line synced choice and the actions (Save, Download as text, Print,
+  Search again) move into a "⋯" menu, leaving room for the title and the source. When no
+  lyrics are found, the large "Search again" button stays in the middle.
+  Thanks to @Neo-Hamilton.
+- Now Playing pane (#93, #94): the player on the left and the queue and lyrics panel share
+  one seamless background: the blurred interface by default, or the blurred cover. The two
+  panes slide in towards each other with no seam; the shadow only shows on the panel alone,
+  with the player hidden. A fade animation is also available. Background and animation can
+  be set from the panel (icon next to "Hide the player") or in Settings → Appearance →
+  Player, which also keeps the choice between the player on the left and the blurred
+  background alone. On narrow windows the file size is dropped first from the audio line.
+  Thanks to @Neo-Hamilton.
+- Settings shortcut (#92): Ctrl+, (⌘+, on macOS) opens the settings, and can be changed in
+  Settings → Shortcuts. Thanks to @Neo-Hamilton.
+
+### Fixed
+
+- Queue header (#96): the track count now covers what is left to play, the current track
+  included, and goes down as the queue plays. It also shows the remaining time, minus the
+  part of the current track already heard. Thanks to @Neo-Hamilton.
+- Search and apostrophes (#95): typing D'Angelo also finds D’Angelo written with a
+  typographic apostrophe, and the other way round, in the global search, the Artists and
+  Albums pages, the Tracks tab and composers. Names still show exactly as tagged.
+  Thanks to @Neo-Hamilton.
 
 ## [0.5.10] - 2026-12-10
 

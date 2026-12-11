@@ -93,7 +93,7 @@ impl ArtistRepository {
             -- Nom exact, puis qui commence par la recherche, puis un mot qui commence
             -- par elle, puis qui la contient.
             ORDER BY CASE
-                    WHEN LOWER(a.name) = ?4 THEN 0
+                    WHEN LOWER(a.name) LIKE ?4 THEN 0
                     WHEN LOWER(a.name) LIKE ?5 THEN 1
                     WHEN LOWER(a.name) LIKE ?6 THEN 2
                     ELSE 3
