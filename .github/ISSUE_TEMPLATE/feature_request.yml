@@ -9,6 +9,12 @@ body:
         Thanks for the suggestion! Please check the [existing issues](https://github.com/larevuegeek/rustmusic-server/issues) first.
         Issues can be written in English or French.
 
+        > [!CAUTION]
+        > **Never run scripts posted in replies.** RustMusic maintainers will never ask you to run a command
+        > (`curl … | sh`, PowerShell…) or to download a "fix" from anywhere other than the
+        > [Releases](https://github.com/larevuegeek/rustmusic-server/releases), the Docker image
+        > `ghcr.io/larevuegeek/rustmusic-server` or [rustmusic.dev](https://rustmusic.dev). If a reply does, don't follow it and report it (… → Report content).
+
   - type: textarea
     id: problem
     attributes:

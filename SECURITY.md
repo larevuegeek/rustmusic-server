@@ -37,6 +37,17 @@ prepared privately, released, and then published as a GitHub security advisory c
 you (unless you prefer to stay anonymous). Please give us a reasonable delay before any
 public disclosure.
 
+## Fraudulent replies in issues
+
+Automated accounts sometimes reply to issues with a convincing message that ends with a
+command to paste (`curl … | sh`, PowerShell), a script or an archive to download. **Never run
+it**: RustMusic maintainers never ask you to run a command or to download a fix from anywhere
+other than the Releases of this repository, the Docker image
+`ghcr.io/larevuegeek/rustmusic-server` or rustmusic.dev.
+
+A repository action hides such messages automatically. If one slips through, report it to
+GitHub (… → Report content) and to [contact@rustmusic.dev](mailto:contact@rustmusic.dev).
+
 ## Scope
 
 In scope: the server (`backend/`), its embedded web interface (`frontend/`), the Docker
