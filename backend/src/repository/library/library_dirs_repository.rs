@@ -208,6 +208,19 @@ impl LibraryDirRepository {
         .await
     }
 
+    /// Les dossiers des bibliothèques d'un profil, actifs ou non.
+    pub async fn paths_of_profile<'e, E>(exec: E, profile_id: i64) -> Result<Vec<String>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_scalar::<_, String>(
+            "SELECT DISTINCT d.path FROM library_dirs d INNER JOIN library l ON l.id = d.library_id WHERE l.profil_id = ?",
+        )
+        .bind(profile_id)
+        .fetch_all(exec)
+        .await
+    }
+
     /// Les chemins de tous les dossiers importés, toutes bibliothèques confondues.
     pub async fn all_paths<'e, E>(exec: E) -> Result<Vec<String>, sqlx::Error>
     where

@@ -5,7 +5,7 @@
 import { page } from "$app/state";
 import { goto } from "$app/navigation";
 import Icon from "@iconify/svelte";
-import { t, lang } from "$lib/i18n/i18n";
+import { t, tc, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import { handleTracksPlay } from "$lib/actions/library/PlayAction";
 import { resetTagCache, sortTracks, type SortDir } from "$lib/config/trackColumns";
@@ -89,7 +89,7 @@ const artistes = $derived.by((): Artist[] => {
 const h = $derived(hue(genre));
 const couleur = $derived(`oklch(0.7 0.17 ${h})`);
 const pochettes = $derived(albums.map((a) => a.cover_url).filter((c): c is string => !!c).slice(0, 4));
-const plural = (n: number, un: string, n_: string) => $t(n === 1 ? un : n_);
+const plural = (n: number, un: string, n_: string) => $tc(n, un, n_);
 const duree = $derived(tracks.reduce((s, x) => s + (x.duration ?? 0), 0));
 const periode = $derived.by(() => {
   const ans = albums.map((a) => a.year ?? 0).filter((y) => y > 0);

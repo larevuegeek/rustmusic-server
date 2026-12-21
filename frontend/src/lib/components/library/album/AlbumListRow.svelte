@@ -2,7 +2,7 @@
 // Ligne d'album de la liste (0.4) : pochette (lecture au survol), titre, artiste · année, titres, durée, actions.
 import Icon from "@iconify/svelte";
 import { goto } from "$app/navigation";
-import { t } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import { listenDuration } from "$lib/utils/date";
 import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
 import SelectionCheck from "$lib/components/ui/selection/SelectionCheck.svelte";
@@ -103,7 +103,7 @@ const act = "w-8.5 h-8.5 flex items-center justify-center rounded-[9px] cursor-p
         </div>
     </div>
 
-    <span class="text-right text-[13px] tabular-nums whitespace-nowrap text-(--rg-mu)"><b class="font-medium text-(--rg-tx2)">{album.total_tracks}</b> {album.total_tracks === 1 ? $t("library_head.tracks_one") : $t("library_head.tracks_n")}</span>
+    <span class="text-right text-[13px] tabular-nums whitespace-nowrap text-(--rg-mu)"><b class="font-medium text-(--rg-tx2)">{album.total_tracks}</b> {$tc(album.total_tracks, "library_head.tracks_one", "library_head.tracks_n")}</span>
     <span class="text-right text-[13px] tabular-nums whitespace-nowrap text-(--rg-mu) max-[900px]:hidden">{duree}</span>
 
     <div class="flex items-center justify-end gap-0.5 {selection.active ? 'invisible' : ''}">

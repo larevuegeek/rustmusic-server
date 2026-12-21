@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { dateToYear, formatDateTime, formatTime, ilYA, listenDuration, parseServerDate } from "$lib/utils/date";
+import { dateToYear, formatDateTime, formatDayMonth, formatLongDate, formatMonthYear, formatTime, ilYA, listenDuration, parseServerDate } from "$lib/utils/date";
 
 describe("parseServerDate", () => {
     it("lit une date SQLite sans fuseau comme de l'UTC", () => {
@@ -117,5 +117,38 @@ describe("listenDuration", () => {
 
     it("jours et heures au-delà d'un jour", () => {
         expect(listenDuration((25 * 1440 + 6 * 60 + 30) * 60, t)).toBe("25 [units.day_short] 6 [units.hour_short]");
+    });
+});
+
+describe("dates en toutes lettres", () => {
+    const day = new Date(Date.UTC(2026, 11, 21, 12));
+    const may = new Date(Date.UTC(2026, 4, 1, 12));
+
+    it("russe : génitif après le jour, nominatif seul", () => {
+        expect(formatLongDate(day, "ru", "UTC")).toBe("21 декабря 2026 г.");
+        expect(formatDayMonth(day, "ru", "UTC")).toBe("21 декабря");
+        expect(formatMonthYear(day, "ru", "UTC")).toBe("декабрь 2026 г.");
+        expect(formatMonthYear(may, "ru", "UTC")).toBe("май 2026 г.");
+    });
+
+    it("les autres langues restent comme avant", () => {
+        expect(formatLongDate(day, "fr", "UTC")).toBe("21 décembre 2026");
+        expect(formatLongDate(day, "en", "UTC")).toBe("December 21, 2026");
+        expect(formatLongDate(day, "es", "UTC")).toBe("21 de diciembre de 2026");
+        expect(formatLongDate(day, "de", "UTC")).toBe("21. Dezember 2026");
+        expect(formatLongDate(day, "it", "UTC")).toBe("21 dicembre 2026");
+        expect(formatDayMonth(day, "fr", "UTC")).toBe("21 décembre");
+        expect(formatDayMonth(day, "en", "UTC")).toBe("December 21");
+        expect(formatMonthYear(day, "fr", "UTC")).toBe("décembre 2026");
+        expect(formatMonthYear(day, "en", "UTC")).toBe("December 2026");
+        expect(formatMonthYear(day, "de", "UTC")).toBe("Dezember 2026");
+    });
+
+    it("mêmes textes que l'appel direct d'avant", () => {
+        for (const locale of ["fr", "en", "es", "de", "it"]) {
+            expect(formatLongDate(day, locale)).toBe(day.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }));
+            expect(formatDayMonth(day, locale)).toBe(day.toLocaleDateString(locale, { day: "numeric", month: "long" }));
+            expect(formatMonthYear(day, locale, "UTC")).toBe(day.toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" }));
+        }
     });
 });

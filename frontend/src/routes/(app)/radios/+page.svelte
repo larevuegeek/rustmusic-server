@@ -3,7 +3,7 @@
   // les titres passés à l'antenne, les plus écoutées du pays par genre.
   import Icon from "@iconify/svelte";
   import { page } from "$app/state";
-  import { lang, t } from "$lib/i18n/i18n";
+  import { lang, t, tc } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import { settingsStore } from "$lib/stores/settings/settings.store";
   import { radioStore } from "$lib/stores/radio/radio.store";
@@ -98,7 +98,7 @@
       <h1 class="mt-1.5 text-[44px] max-sm:text-3xl font-extrabold tracking-[-0.03em] leading-none text-(--rg-tx)">{$t("radios.title")}</h1>
       <p class="mt-2.5 text-[15px] text-(--rg-tx2)">
         {#if favoris.length > 0}
-          <b class="font-bold text-(--rg-tx)">{formatNumber(favoris.length)}</b> {$t(favoris.length === 1 ? "radios.favorites_one" : "radios.favorites_n")}
+          <b class="font-bold text-(--rg-tx)">{formatNumber(favoris.length)}</b> {$tc(favoris.length, "radios.favorites_one", "radios.favorites_n")}
         {:else}
           {$t("radios.tagline")}
         {/if}

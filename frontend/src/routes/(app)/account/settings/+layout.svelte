@@ -5,7 +5,7 @@
     import { page } from "$app/state";
     import { afterNavigate, goto } from "$app/navigation";
 
-    import { t } from "$lib/i18n/i18n";
+    import { t, tc } from "$lib/i18n/i18n";
     import { visibleSections } from "$lib/config/settingsSections";
     import { settingsDefaults, settingsStore, type SettingKey } from "$lib/stores/settings/settings.store";
     import { rechercheReglages } from "$lib/stores/ui/settingsSearch.store";
@@ -147,7 +147,7 @@
                             {#if modifiees.length}
                             <span>
                                 <b class="text-(--rg-gtx)">{modifiees.length}</b>
-                                {$t(modifiees.length > 1 ? "settings.modified_many" : "settings.modified_one")}
+                                {$tc(modifiees.length, "settings.modified_one", "settings.modified_many", {}, true)}
                             </span>
                             <button
                                 type="button"

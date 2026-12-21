@@ -23,6 +23,9 @@
 
     type Tuile = { cle: string; label: string; icone: string; actif: boolean; aller: () => void };
 
+    // Libellé long (« Исполнители ») : un cran plus petit pour tenir dans la tuile.
+    const taille = (label: string) => (label.length > 9 ? "text-[11px] tracking-tighter" : "");
+
     const pathname = $derived(page.url.pathname);
     const ouvert = $derived(ongletCourant(pathname));
     const retenus = $derived(readTabs($settingsStore.library_tabs));
@@ -96,7 +99,7 @@
                         aria-label={$t("sidebar.edit_tile_move", { name: $t(onglet.labelKey) })}
                     >
                         <Icon icon={onglet.icon} width="22" class="sb-icone" />
-                        <span class="max-w-full truncate">{$t(onglet.labelKey)}</span>
+                        <span class="max-w-full truncate {taille($t(onglet.labelKey))}">{$t(onglet.labelKey)}</span>
                     </button>
                     {#if !seule}
                         <button
@@ -133,7 +136,7 @@
                                 <Icon icon="material-symbols:add-rounded" width="13" />
                             </span>
                             <Icon icon={onglet.icon} width="17" />
-                            <span class="max-w-full truncate">{$t(onglet.labelKey)}</span>
+                            <span class="max-w-full truncate {taille($t(onglet.labelKey))}">{$t(onglet.labelKey)}</span>
                         </button>
                     {/each}
                 </div>
@@ -166,7 +169,7 @@
         >
             <Icon icon={tuile.icone} width="22" class="sb-icone" />
             {#if !replie}
-                <span class="max-w-full truncate">{tuile.label}</span>
+                <span class="max-w-full truncate {taille(tuile.label)}">{tuile.label}</span>
             {/if}
         </button>
     {/each}

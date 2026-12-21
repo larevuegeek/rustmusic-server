@@ -10,7 +10,7 @@ import EmptyResult from "$lib/components/ui/feedback/EmptyResult.svelte";
 import AlbumFilterPanel from "$lib/components/library/album/AlbumFilterPanel.svelte";
 import { albumMatches, countFilters, listPills, readListFilters, writeListFilters, type ListFilters } from "$lib/utils/listFilters";
 import Icon from "@iconify/svelte";
-import { t, lang } from "$lib/i18n/i18n";
+import { t, tc, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import { libraryHeader } from "$lib/stores/library/libraryHeader";
 import { handlePeriodMix, handleRandomMix } from "$lib/actions/library/PlayAction";
@@ -97,7 +97,7 @@ function selection(dec: Decennie): AlbumListRow[] {
     || comparer.compare(x.title, y.title));
 }
 
-const plural = (n: number, un: string, n_: string) => $t(n === 1 ? un : n_);
+const plural = (n: number, un: string, n_: string) => $tc(n, un, n_);
 
 // ─── En-tête : chiffres et mix au hasard ───
 $effect(() => {

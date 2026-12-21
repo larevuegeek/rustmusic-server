@@ -2,7 +2,7 @@
 // Carte de genre (0.4) : mosaïque de quatre pochettes teintée à la couleur du genre, nom,
 // albums · titres, artistes phares ; lecture, mélange et menu au survol.
 import Icon from "@iconify/svelte";
-import { t, lang } from "$lib/i18n/i18n";
+import { t, tc, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
 import CollectionContextMenu from "$lib/components/ui/contextmenu/CollectionContextMenu.svelte";
@@ -105,9 +105,9 @@ const rond = "w-10 h-10 rounded-full flex items-center justify-center cursor-poi
 
     <div class="flex flex-col gap-0.75 px-0.5 min-w-0">
         <div class="flex gap-1.5 whitespace-nowrap text-[13px] text-(--rg-mu)">
-            <span><b class="font-semibold text-(--rg-tx2)">{formatNumber(genre.total_albums)}</b> {$t(genre.total_albums === 1 ? "library_head.albums_one" : "library_head.albums_n")}</span>
+            <span><b class="font-semibold text-(--rg-tx2)">{formatNumber(genre.total_albums)}</b> {$tc(genre.total_albums, "library_head.albums_one", "library_head.albums_n")}</span>
             <span>·</span>
-            <span><b class="font-semibold text-(--rg-tx2)">{formatNumber(genre.total_tracks)}</b> {$t(genre.total_tracks === 1 ? "library_head.tracks_one" : "library_head.tracks_n")}</span>
+            <span><b class="font-semibold text-(--rg-tx2)">{formatNumber(genre.total_tracks)}</b> {$tc(genre.total_tracks, "library_head.tracks_one", "library_head.tracks_n")}</span>
         </div>
         {#if artistes}<div class="truncate text-[12.5px] text-(--rg-mu2)" title={artistes}>{artistes}</div>{/if}
     </div>

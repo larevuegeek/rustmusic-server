@@ -5,7 +5,7 @@
 import { page } from "$app/state";
 import { goto } from "$app/navigation";
 import { untrack } from "svelte";
-import { t } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import { formatNumber, formatSize } from "$lib/utils/format";
 import { listenDuration } from "$lib/utils/date";
 import { sortKey, comparerNaturel } from "$lib/utils/sortKey";
@@ -87,7 +87,7 @@ let sens = $state<SortDir>("asc");
 const tries = $derived(sortTracks(tracks, tri, sens));
 
 // ─── Chiffres ───
-const plural = (n: number, un: string, n_: string) => $t(n === 1 ? un : n_);
+const plural = (n: number, un: string, n_: string) => $tc(n, un, n_);
 const duree = $derived(tracks.reduce((s, x) => s + (x.duration ?? 0), 0));
 const taille = $derived(tracks.reduce((s, x) => s + (x.size ?? 0), 0));
 const periode = $derived(yearSpan(tracks));

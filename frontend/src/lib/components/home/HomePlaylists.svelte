@@ -1,7 +1,7 @@
 <script lang="ts">
   // Vos playlists sur l'accueil : les épinglées d'abord, puis les plus récentes.
   import { page } from "$app/state";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { goto } from "$app/navigation";
   import { gridColumns } from "$lib/utils/grid";
   import { fit, tier } from "$lib/config/homeLayout";
@@ -38,7 +38,7 @@
     const genre = p.is_smart ? $t("sidebar.playlist_auto") : $t("sidebar.playlist");
     if (p.track_count === 0) return p.is_smart ? genre : `${genre} · ${$t("sidebar.empty")}`;
     const n = p.track_count;
-    return `${genre} · ${n === 1 ? $t("home.track_one") : $t("home.tracks_n", { n: n.toLocaleString($lang) })}`;
+    return `${genre} · ${$tc(n, "home.track_one", "home.tracks_n", { n: n.toLocaleString($lang) })}`;
   }
 </script>
 

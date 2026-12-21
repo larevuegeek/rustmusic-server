@@ -6,7 +6,7 @@
 // puce ouvre la fiche du niveau (ou du groupe) : ses chiffres, ses albums, ses titres.
 import { onDestroy } from "svelte";
 import Icon from "@iconify/svelte";
-import { t } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import { libraryHeader } from "$lib/stores/library/libraryHeader";
 import { viewMode } from "$lib/stores/library/viewMode.store";
@@ -34,7 +34,7 @@ const lienAlbums = (k: QualityTierKey, groupe: string | null = null) =>
   `/library/${libraryId}/quality/${k}${groupe == null ? "" : `?group=${encodeURIComponent(groupe)}`}`;
 const surTitreGroupe = (k: QualityTierKey) =>
   $t(k === "dsd" ? "quality_view.kicker_rate" : k === "hires" ? "quality_view.kicker_resolution" : "quality_view.kicker_format");
-const plural = (n: number, un: string, n_: string) => $t(n === 1 ? un : n_);
+const plural = (n: number, un: string, n_: string) => $tc(n, un, n_);
 
 // ─── En-tête : chiffres et mix au hasard ───
 $effect(() => {

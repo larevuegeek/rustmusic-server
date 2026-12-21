@@ -1,4 +1,4 @@
-// Langues de l'interface : français, anglais, espagnol, allemand, italien.
+// Langues de l'interface : français, anglais, espagnol, allemand, italien, russe.
 //
 // Les dictionnaires sont ceux de RustMusic 0.5 (locales/*.json, mêmes clés),
 // complétés par les libellés propres au serveur (server.ts). Une langue n'est
@@ -11,6 +11,7 @@ import { SERVER_STRINGS } from "$lib/i18n/server";
 import { UI_STRINGS } from "$lib/i18n/ui";
 import { MESSAGE_STRINGS } from "$lib/i18n/messages";
 import { ERROR_STRINGS } from "$lib/i18n/errors";
+import { pluralKey } from "$lib/i18n/plural";
 
 export const LANGUAGES = [
     { code: "fr", name: "Français" },
@@ -18,6 +19,7 @@ export const LANGUAGES = [
     { code: "es", name: "Español" },
     { code: "de", name: "Deutsch" },
     { code: "it", name: "Italiano" },
+    { code: "ru", name: "Русский" },
 ] as const;
 
 export type Lang = (typeof LANGUAGES)[number]["code"];
@@ -30,6 +32,7 @@ const loaders: Record<Lang, () => Promise<{ default: Dictionary }>> = {
     es: () => import("$lib/i18n/locales/es.json"),
     de: () => import("$lib/i18n/locales/de.json"),
     it: () => import("$lib/i18n/locales/it.json"),
+    ru: () => import("$lib/i18n/locales/ru.json"),
 };
 
 function initial(): Lang {
@@ -101,6 +104,23 @@ export const t = derived([lang, dictionaries], ([$lang, $dictionaries]) => (key:
         key;
     return text.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name] ?? "") : match));
 });
+
+/** La clé existe dans la langue elle-même (sans repli sur le français). */
+function hasOwn(code: Lang, dictionary: Dictionary | undefined, key: string): boolean {
+    return [SERVER_STRINGS, UI_STRINGS, MESSAGE_STRINGS, ERROR_STRINGS].some((strings) => lookup(strings[code], key) !== null) || lookup(dictionary, key) !== null;
+}
+
+/**
+ * `$tc(n, "home.track_one", "home.tracks_n")` : la forme du nombre (formes russes
+ * comprises), `{n}` rempli par le nombre dans la langue, sauf s'il est fourni.
+ * `zeroIsOne` : 0 au singulier hors russe, pour les textes qui le faisaient (`n > 1`).
+ */
+export const tc = derived(
+    [t, lang, dictionaries],
+    ([$t, $lang, $dictionaries]) =>
+        (n: number, one: string, other: string, params: Record<string, string | number | null | undefined> = {}, zeroIsOne = false) =>
+            $t(pluralKey($lang, n, one, other, (key) => hasOwn($lang, $dictionaries[$lang], key), zeroIsOne), { n: n.toLocaleString($lang), ...params }),
+);
 
 /** Le texte d'un code d'erreur du serveur (`errors.<code>`) dans la langue choisie, `null` s'il est inconnu. */
 export function errorText(code: unknown): string | null {

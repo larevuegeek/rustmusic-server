@@ -4,7 +4,7 @@
     import { goto, invalidateAll } from "$app/navigation";
     import { page } from "$app/state";
 
-    import { lang, t } from "$lib/i18n/i18n";
+    import { lang, t, tc } from "$lib/i18n/i18n";
     import { apiFetch } from "$lib/api/http";
     import { sendJson } from "$lib/api/json";
     import { sendOrToast } from "$lib/api/notify";
@@ -28,7 +28,7 @@
         const genre = playlist.is_smart ? $t("sidebar.playlist_auto") : $t("sidebar.playlist");
         // Une playlist auto pas encore évaluée compte 0 : ne pas la dire vide.
         if (n === 0) return playlist.is_smart ? genre : `${genre} · ${$t("sidebar.empty")}`;
-        const titres = n === 1 ? $t("home.track_one") : $t("home.tracks_n").replace("{n}", n.toLocaleString($lang));
+        const titres = $tc(n, "home.track_one", "home.tracks_n", { n: n.toLocaleString($lang) });
         return `${genre} · ${titres}`;
     });
 

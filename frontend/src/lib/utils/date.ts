@@ -43,6 +43,21 @@ export function ilYA(value: string | null | undefined, locale: string, style: "l
     return fmt.format(Math.round(seconds / (86400 * 365)), "year");
 }
 
+/** « 21 décembre 2026 », « December 21, 2026 », « 21 декабря 2026 г. » : mois au génitif après le jour. */
+export function formatLongDate(date: Date, locale: string, timeZone?: string): string {
+    return date.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone });
+}
+
+/** « 21 décembre », « 21 декабря ». */
+export function formatDayMonth(date: Date, locale: string, timeZone?: string): string {
+    return date.toLocaleDateString(locale, { day: "numeric", month: "long", timeZone });
+}
+
+/** « décembre 2026 », « декабрь 2026 г. » : mois seul, au nominatif. */
+export function formatMonthYear(date: Date, locale: string, timeZone?: string): string {
+    return date.toLocaleDateString(locale, { month: "long", year: "numeric", timeZone });
+}
+
 /** « 1998-05-12 », « 1998 » → « 1998 » ; rien de plausible → « ». */
 export function dateToYear(value: string | number | null | undefined): string {
     const match = String(value ?? "").match(/\b(\d{4})\b/);

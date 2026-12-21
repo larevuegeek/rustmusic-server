@@ -1,6 +1,6 @@
 import { get } from "svelte/store";
 
-import { t, lang } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import { sendJson } from "$lib/api/json";
 import { versions } from "$lib/stores/library/versions.store";
 import { player } from "$lib/stores/player/player.store";
@@ -14,7 +14,7 @@ import type { TrackListRow } from "$lib/types/response/library";
 
 /** Texte au singulier ou au pluriel, nombre au format de la langue. */
 function countLabel(n: number, one: string, many: string): string {
-    return get(t)(n === 1 ? one : many, { n: n.toLocaleString(get(lang)) });
+    return get(tc)(n, one, many);
 }
 
 /** Mélange de Fisher-Yates : `sort(() => Math.random() - 0.5)` favorise l'ordre d'origine. */

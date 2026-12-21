@@ -3,7 +3,7 @@
   // puis décennies, qualité et formats se cochent ; le nombre de genres retenus se met à jour
   // en direct, le bouton vert applique. Briques communes : components/library/filters.
   import { untrack } from "svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import FilterPanel from "$lib/components/library/filters/FilterPanel.svelte";
   import FilterSection from "$lib/components/library/filters/FilterSection.svelte";
@@ -55,12 +55,12 @@
 
   const decennies = $derived(decadeColumns(genres));
   const formats = $derived(formatCounts(genres));
-  const nGenres = (n: number) => (n === 1 ? $t("genres_view.n_genres_one") : $t("genres_view.n_genres", { n: formatNumber(n) }));
+  const nGenres = (n: number) => ($tc(n, "genres_view.n_genres_one", "genres_view.n_genres", { n: formatNumber(n) }));
 </script>
 
 <FilterPanel
-  summary={sansGenre ? $t("genres_view.untagged") : `${formatNumber(count)} ${$t(count === 1 ? "genres_view.of_total_one" : "genres_view.of_total", { total: formatNumber(genres.length) })}`}
-  applyLabel={sansGenre ? $t("genres_view.see_untagged") : count === 1 ? $t("genres_view.see_one") : $t("genres_view.see_n", { n: formatNumber(count) })}
+  summary={sansGenre ? $t("genres_view.untagged") : `${formatNumber(count)} ${$tc(count, "genres_view.of_total_one", "genres_view.of_total", { total: formatNumber(genres.length) })}`}
+  applyLabel={sansGenre ? $t("genres_view.see_untagged") : $tc(count, "genres_view.see_one", "genres_view.see_n", { n: formatNumber(count) })}
   applyDisabled={!sansGenre && count === 0}
   onclear={() => { draft = { min: 1, decades: [], tiers: [], formats: [] }; sansGenre = false; }}
   onapply={() => onapply(draft, sansGenre)}
@@ -77,7 +77,7 @@
     <SizeSlider {steps} min={draft.min} onchange={(m) => (draft.min = m)} title={$t("genres_view.hide_small")} aria={$t("genres_view.min_aria")}
                 keepText={(n) => $t("genres_view.min_keep", { n: formatNumber(n) })} endText={(n) => $t("genres_view.min_end", { n: formatNumber(n) })}>
       <div class="text-(--rg-tx2)">
-        <b class="text-(--rg-tx)">{formatNumber(gardes)}</b> {$t(gardes === 1 ? "genres_view.kept_one" : "genres_view.kept")}{#if masques.length}
+        <b class="text-(--rg-tx)">{formatNumber(gardes)}</b> {$tc(gardes, "genres_view.kept_one", "genres_view.kept")}{#if masques.length}
           · <b class="text-(--rg-tx)">{formatNumber(masques.length)}</b> {$t("genres_view.hidden")}{/if}
       </div>
       <div class="truncate text-(--rg-mu)" title={masquesTexte}>{masquesTexte}</div>

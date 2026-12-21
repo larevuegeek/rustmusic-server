@@ -5,7 +5,7 @@
   // hauteur à la poignée, dispositions toutes faites, annuler / rétablir.
   import Icon from "@iconify/svelte";
   import { goto } from "$app/navigation";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { player } from "$lib/stores/player/player.store";
   import { activeProfil } from "$lib/stores/profil/profil.store";
   import { recent } from "$lib/stores/recent/recent.store";
@@ -243,7 +243,7 @@
   function tailleTexte(n: number): string {
     if (n === 1) return $t("home.size_s");
     if (n >= cols) return $t("home.size_full");
-    return $t("home.size_n").replace("{n}", String(n));
+    return $tc(n, "home.size_s", "home.size_n", { n: String(n) });
   }
 
   function commencerPoignee(k: HomeWidget, axe: "width" | "height", e: PointerEvent, bloc: HTMLElement) {

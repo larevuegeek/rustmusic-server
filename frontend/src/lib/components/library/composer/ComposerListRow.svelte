@@ -1,7 +1,7 @@
 <script lang="ts">
 // Ligne de compositeur de la liste (0.4) : pastille (lecture au survol), nom, albums, titres, durée, actions.
 import Icon from "@iconify/svelte";
-import { t } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
 import ArtistAvatar from "$lib/components/ui/image/ArtistAvatar.svelte";
 import { handleComposerAddToQueue, handleComposerPlay } from "$lib/actions/library/PlayAction";
@@ -49,8 +49,8 @@ const chiffre = "text-right text-[13px] tabular-nums whitespace-nowrap text-(--r
 
     <p class="min-w-0 truncate text-base font-semibold text-(--rg-tx)">{composer.name}</p>
 
-    <span class={chiffre}><b class="font-medium text-(--rg-tx2)">{composer.total_albums}</b> {$t(composer.total_albums === 1 ? "library_head.albums_one" : "library_head.albums_n")}</span>
-    <span class="{chiffre} max-[900px]:hidden"><b class="font-medium text-(--rg-tx2)">{composer.total_tracks}</b> {$t(composer.total_tracks === 1 ? "library_head.tracks_one" : "library_head.tracks_n")}</span>
+    <span class={chiffre}><b class="font-medium text-(--rg-tx2)">{composer.total_albums}</b> {$tc(composer.total_albums, "library_head.albums_one", "library_head.albums_n")}</span>
+    <span class="{chiffre} max-[900px]:hidden"><b class="font-medium text-(--rg-tx2)">{composer.total_tracks}</b> {$tc(composer.total_tracks, "library_head.tracks_one", "library_head.tracks_n")}</span>
     <span class="{chiffre} max-[900px]:hidden">{composer.total_duration ? listenDuration(composer.total_duration, $t) : ""}</span>
 
     <div class="flex items-center justify-end gap-0.5">

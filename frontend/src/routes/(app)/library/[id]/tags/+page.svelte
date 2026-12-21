@@ -7,7 +7,7 @@
   import { tick } from "svelte";
   import { slide } from "svelte/transition";
   import { goto, invalidate, invalidateAll, beforeNavigate } from "$app/navigation";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import Menu from "$lib/components/ui/menu/Menu.svelte";
   import MenuAction from "$lib/components/ui/menu/MenuAction.svelte";
@@ -106,9 +106,9 @@
     noticeTimer = setTimeout(() => (notice = null), undoable || error ? 4500 : 2600);
   }
 
-  const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
-  const tracksLabel = (n: number) => plural(n, $t("workshop.track_one"), $t("workshop.track_many"));
-  const filesLabel = (n: number) => plural(n, $t("workshop.file_one"), $t("workshop.file_many"));
+  const plural = (n: number, one: string, many: string) => `${n} ${$tc(n, one, many, {}, true)}`;
+  const tracksLabel = (n: number) => plural(n, "workshop.track_one", "workshop.track_many");
+  const filesLabel = (n: number) => plural(n, "workshop.file_one", "workshop.file_many");
 
   // ─── Suggestions tirées des noms de fichiers et de dossiers ───
   // Les racines de la bibliothèque ne sont pas des noms d'artiste : on les écarte.
@@ -375,7 +375,7 @@
         {#if changes > 0}
           <div class="h-10 flex items-center gap-2 pl-3 pr-1 rounded-[10px] border border-(--rg-gbd) bg-(--rg-gbg) text-[13px] whitespace-nowrap text-(--rg-tx2)">
             <span class="w-2 h-2 rounded-full bg-(--rg-g) shadow-[0_0_0_4px_color-mix(in_oklch,var(--rg-g)_15%,transparent)]"></span>
-            <b class="text-(--rg-tx)">{plural(changes, $t("workshop.change_one"), $t("workshop.change_many"))}</b>
+            <b class="text-(--rg-tx)">{plural(changes, "workshop.change_one", "workshop.change_many")}</b>
             <button type="button" onclick={revertAll}
                     class="h-8 px-2.5 rounded-[7px] text-[13px] font-semibold cursor-pointer transition-colors text-(--rg-tx2) hover:bg-black/10 dark:hover:bg-white/6 hover:text-(--rg-tx)">
               {$t("workshop.revert_all")}
@@ -409,7 +409,7 @@
     {#if confirmingLeave}
       <div class="mx-5 mb-3 flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-(--rg-ambd) bg-(--rg-ambg) text-[13.5px]">
         <Icon icon="material-symbols:warning-outline-rounded" width="19" class="shrink-0 text-(--rg-am)" />
-        <span class="flex-1 min-w-0 text-(--rg-amtx)">{pending.length} {pending.length > 1 ? $t("workshop.pending_files") : $t("workshop.pending_file")}</span>
+        <span class="flex-1 min-w-0 text-(--rg-amtx)">{pending.length} {$tc(pending.length, "workshop.pending_file", "workshop.pending_files", {}, true)}</span>
         <button type="button" onclick={leave} class="h-8 px-3 rounded-lg font-semibold cursor-pointer text-(--rg-am) hover:bg-black/10 dark:hover:bg-white/6">{$t("tags.discard")}</button>
         <button type="button" onclick={() => (confirmingLeave = false)} class="h-8 px-3 rounded-lg font-bold cursor-pointer bg-(--rg-am) text-black">{$t("tags.keep_editing")}</button>
       </div>
@@ -471,7 +471,7 @@
                            ? 'bg-(--rg-ambg) border-(--rg-ambd) text-(--rg-am)'
                            : 'border-(--rg-ambd) text-(--rg-am) hover:bg-(--rg-ambg)'}">
           <Icon icon={issues.length === 0 ? "material-symbols:done-all-rounded" : "material-symbols:warning-outline-rounded"} width="17" />
-          {issues.length === 0 ? $t("workshop.consistent") : plural(issues.length, $t("workshop.issue_one"), $t("workshop.issue_many"))}
+          {issues.length === 0 ? $t("workshop.consistent") : plural(issues.length, "workshop.issue_one", "workshop.issue_many")}
           {#if onlyIssues}<Icon icon="material-symbols:filter-alt" width="15" />{/if}
         </button>
         <Menu bind:open={issuesOpen} class="w-90">

@@ -2,7 +2,7 @@
 // Ligne de genre (0.4) : mosaïque, nom (pastille de couleur), artistes phares, part de la
 // bibliothèque, actions au survol.
 import Icon from "@iconify/svelte";
-import { t, lang } from "$lib/i18n/i18n";
+import { t, tc, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
 import CollectionContextMenu from "$lib/components/ui/contextmenu/CollectionContextMenu.svelte";
@@ -93,7 +93,7 @@ const act = "w-8.5 h-8.5 flex items-center justify-center rounded-[9px] cursor-p
 
     <div class="flex flex-col gap-1.5">
         <div class="flex justify-between gap-2 text-[12.5px] tabular-nums text-(--rg-mu)">
-            <span class="truncate"><b class="font-semibold text-(--rg-tx2)">{formatNumber(genre.total_tracks)}</b> {$t(genre.total_tracks === 1 ? "library_head.tracks_one" : "library_head.tracks_n")} · {genre.total_albums} {$t(genre.total_albums === 1 ? "library_head.albums_one" : "library_head.albums_n")}</span>
+            <span class="truncate"><b class="font-semibold text-(--rg-tx2)">{formatNumber(genre.total_tracks)}</b> {$tc(genre.total_tracks, "library_head.tracks_one", "library_head.tracks_n")} · {genre.total_albums} {$tc(genre.total_albums, "library_head.albums_one", "library_head.albums_n")}</span>
             <span class="shrink-0 max-[900px]:hidden">{$t("genres_view.share", { p: formatNumber(part, part < 1 ? 1 : 0) })}</span>
         </div>
         <div class="h-1 rounded-full overflow-hidden bg-(--rg-s2)"><i class="block h-full rounded-full bg-(--gc)" style="width: {barre}%"></i></div>

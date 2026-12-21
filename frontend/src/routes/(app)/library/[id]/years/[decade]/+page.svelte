@@ -5,7 +5,7 @@
 import { page } from "$app/state";
 import { goto } from "$app/navigation";
 import { untrack } from "svelte";
-import { t, lang } from "$lib/i18n/i18n";
+import { t, tc, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import { selectionStore } from "$lib/stores/library/selection.store";
 import { handleTracksPlay } from "$lib/actions/library/PlayAction";
@@ -109,7 +109,7 @@ const pochettes = $derived(
     .filter((c): c is string => !!c)
     .slice(0, 4),
 );
-const plural = (n: number, un: string, n_: string) => $t(n === 1 ? un : n_);
+const plural = (n: number, un: string, n_: string) => $tc(n, un, n_);
 const duree = $derived(tracks.reduce((s, x) => s + (x.duration ?? 0), 0));
 
 // ─── Morceaux ───

@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { fade, scale } from "svelte/transition";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import { toastFailure } from "$lib/api/notify";
   import { portal } from "$lib/utils/portal";
@@ -120,7 +120,7 @@
       <span class="shrink-0 w-13 h-13 max-sm:hidden rounded-[15px] flex items-center justify-center border border-(--rg-gbd) bg-(--rg-gbg) text-(--rg-gtx)"><Icon icon="lucide:split" width={24} /></span>
       <div class="flex-1 min-w-0">
         <h2 class="truncate text-[23px] max-sm:text-lg leading-[1.2] font-extrabold tracking-[-0.022em] text-(--rg-tx)" title={titre}>{titre}</h2>
-        <p class="mt-1 text-sm text-(--rg-mu)">{tracks.length === 1 ? $t("album_split.subtitle_one") : $t("album_split.subtitle_n", { n: formatNumber(tracks.length) })}</p>
+        <p class="mt-1 text-sm text-(--rg-mu)">{$tc(tracks.length, "album_split.subtitle_one", "album_split.subtitle_n", { n: formatNumber(tracks.length) })}</p>
       </div>
       <div class="shrink-0 flex gap-1 p-1 rounded-full border border-(--rg-bd) bg-(--rg-carte) max-sm:order-last max-sm:w-full max-sm:*:flex-1 max-sm:*:justify-center" role="radiogroup" aria-label={titre}>
         <button type="button" role="radio" aria-checked={!manual} class="{onglet} {etat(!manual)}" onclick={() => setMode(false)}><Icon icon="lucide:wand-sparkles" width={15} />{$t("album_split.tab_auto")}</button>
@@ -142,7 +142,7 @@
 
     <div class="shrink-0 min-h-18 flex flex-wrap items-center gap-2.5 py-3.5 pl-7 pr-5.5 max-sm:px-4 border-t border-(--rg-bd) bg-(--rg-carte)">
       {#if selected.size}
-        <span class="text-sm font-bold whitespace-nowrap text-(--rg-gtx)">{selected.size === 1 ? $t("album_split.selected_one") : $t("album_split.selected_n", { n: formatNumber(selected.size) })}</span>
+        <span class="text-sm font-bold whitespace-nowrap text-(--rg-gtx)">{$tc(selected.size, "album_split.selected_one", "album_split.selected_n", { n: formatNumber(selected.size) })}</span>
         <span class="text-sm whitespace-nowrap text-(--rg-mu)">{$t("album_split.move_to")}</span>
         {#if !single}
           {#each shown as group, g (groups[g][0])}

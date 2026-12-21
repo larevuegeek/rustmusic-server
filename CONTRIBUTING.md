@@ -53,8 +53,9 @@ warnings.
 
 - **Language**: code comments, doc comments, log and error messages are written in
   **French**, like the rest of the code base. User-facing texts go through the i18n
-  dictionaries (`frontend/src/lib/i18n/locales/*.json`: fr, en, es, de, it): add every
-  new key to all five.
+  dictionaries (`frontend/src/lib/i18n/locales/*.json`: fr, en, es, de, it, ru): add every
+  new key to all six. Counted texts go through `$tc(n, one, other)`, which also reads the
+  Russian `_one`, `_few` and `_many` forms.
 - **Backend layering**: `controller/` (HTTP, Karbon routes, validation messages) →
   `service/` (business logic) → `repository/` (SQL). Entities in `entity/`, request
   payloads in `request/`, responses in `response/`, validators in `validator/` (boolean

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Un des albums de la fenêtre « Séparer l'album » : en-tête teinté par sa pochette, titres à cocher.
   import Icon from "@iconify/svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
   import { coverColor } from "$lib/utils/coverColor";
   import { coverUrl } from "$lib/utils/cover";
@@ -20,7 +20,7 @@
 
   const artiste = $derived(commonArtist(tracks));
   const nom = $derived(artiste ?? $t("album_split.several"));
-  const nombre = $derived(tracks.length === 1 ? $t("album_split.tracks_one") : $t("album_split.tracks_n", { n: formatNumber(tracks.length) }));
+  const nombre = $derived($tc(tracks.length, "album_split.tracks_one", "album_split.tracks_n", { n: formatNumber(tracks.length) }));
   const ligne = $derived(`${yearSpan(tracks) ?? $t("album_split.no_year")}, ${nombre}`);
   const pochette = $derived(tracks.find((x) => x.thumbnail_path)?.thumbnail_path ?? null);
   const tous = $derived(tracks.every((x) => selected.has(x.id)));

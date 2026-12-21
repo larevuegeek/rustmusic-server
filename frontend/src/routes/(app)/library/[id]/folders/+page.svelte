@@ -5,7 +5,7 @@
   import Icon from "@iconify/svelte";
   import { onDestroy } from "svelte";
   import { goto } from "$app/navigation";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import SearchField from "$lib/components/ui/input/SearchField.svelte";
   import MenuSelect from "$lib/components/ui/menu/MenuSelect.svelte";
@@ -228,7 +228,7 @@
     contextMenu = { x: e.clientX, y: e.clientY, track };
   }
 
-  const nb = (n: number, un: string, plusieurs: string) => `${formatNumber(n)} ${$t(n === 1 ? un : plusieurs)}`;
+  const nb = (n: number, un: string, plusieurs: string) => `${formatNumber(n)} ${$tc(n, un, plusieurs)}`;
   const ETATS: Record<string, { cle: string; classes: string }> = {
     scanning: { cle: "library_head.status_scanning", classes: "bg-(--rg-ambg) text-(--rg-am)" },
     error: { cle: "library_head.status_error", classes: "bg-red-500/10 text-red-600 dark:text-red-400" },
@@ -450,7 +450,7 @@
                   <span class="block truncate text-base font-semibold text-(--rg-tx)">{dir.name}</span>
                   <span class="block mt-0.5 truncate font-mono text-xs text-(--rg-mu)" title={dir.path}>{dir.path}</span>
                 </span>
-                <span class="text-right text-[13px] tabular-nums text-(--rg-mu)"><b class="font-medium text-(--rg-tx2)">{formatNumber(dir.total_files ?? 0)}</b> {$t(dir.total_files === 1 ? "library_head.files_one" : "library_head.files_n")}</span>
+                <span class="text-right text-[13px] tabular-nums text-(--rg-mu)"><b class="font-medium text-(--rg-tx2)">{formatNumber(dir.total_files ?? 0)}</b> {$tc(dir.total_files ?? 0, "library_head.files_one", "library_head.files_n")}</span>
                 <span class="text-right text-[13px] tabular-nums text-(--rg-mu) max-[900px]:hidden">{formatSize(dir.total_size)}</span>
                 <span class="flex justify-end max-[900px]:hidden">
                   <span class="flex items-center gap-1.5 px-2 py-0.75 rounded-[10px] text-[11px] font-semibold whitespace-nowrap {etat.classes}">
@@ -481,7 +481,7 @@
                   <span class="block mt-0.5 truncate font-mono text-[11px] text-(--rg-mu)" title={dir.path}>{dir.path}</span>
                 </span>
                 <span class="flex items-center gap-1.5 text-[13px] text-(--rg-mu) whitespace-nowrap">
-                  <span><b class="font-semibold text-(--rg-tx2)">{formatNumber(dir.total_files ?? 0)}</b> {$t(dir.total_files === 1 ? "library_head.files_one" : "library_head.files_n")}</span>
+                  <span><b class="font-semibold text-(--rg-tx2)">{formatNumber(dir.total_files ?? 0)}</b> {$tc(dir.total_files ?? 0, "library_head.files_one", "library_head.files_n")}</span>
                   {#if dir.total_size}<span>· {formatSize(dir.total_size)}</span>{/if}
                   {#if dir.last_scan_at}<span class="ml-auto font-mono text-[11px] text-(--rg-mu2)">{ilYA(dir.last_scan_at, $lang, "short")}</span>{/if}
                 </span>

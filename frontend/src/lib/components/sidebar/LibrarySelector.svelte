@@ -6,7 +6,7 @@
     import { page } from "$app/state";
     import { scale } from "svelte/transition";
 
-    import { lang, t } from "$lib/i18n/i18n";
+    import { lang, t, tc } from "$lib/i18n/i18n";
     import { sendOrToast } from "$lib/api/notify";
     import AddLibraryForm from "$lib/components/library/AddLibraryForm.svelte";
     import { libraryStore } from "$lib/stores/library/library.store";
@@ -27,11 +27,11 @@
     let position = $state("");
     let gestion = $state<{ library: Library; x: number; y: number } | null>(null);
 
-    const titres = (n: number) => (n === 1 ? $t("home.track_one") : $t("home.tracks_n").replace("{n}", n.toLocaleString($lang)));
+    const titres = (n: number) => ($tc(n, "home.track_one", "home.tracks_n", { n: n.toLocaleString($lang) }));
     const sousTitre = $derived.by(() => {
         if (!active) return "";
         const nb = libraries.length;
-        return nb > 1 ? `${titres(active.total_tracks)} · ${$t("sidebar.libraries_n").replace("{n}", String(nb))}` : titres(active.total_tracks);
+        return nb > 1 ? `${titres(active.total_tracks)} · ${$tc(nb, "sidebar.libraries_n", "sidebar.libraries_n", { n: String(nb) })}` : titres(active.total_tracks);
     });
 
     // Porté dans `body` : la barre défile et, repliée, rognerait le menu.

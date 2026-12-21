@@ -7,7 +7,7 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { invalidateAll } from "$app/navigation";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import { sendOrToast } from "$lib/api/notify";
   import { apiFetch } from "$lib/api/http";
@@ -33,7 +33,7 @@
   const playlists = $derived((page.data.playlists ?? []) as Playlist[]);
 
   /** « 3 playlists » : clé `_one` ou `_n` selon le nombre. */
-  const nb = (n: number, cle: string) => $t(n === 1 ? `${cle}_one` : `${cle}_n`).replace("{n}", n.toLocaleString($lang));
+  const nb = (n: number, cle: string) => $tc(n, `${cle}_one`, `${cle}_n`);
   const premiereErreur = (r: { errors?: Record<string, string> } | null | undefined, e: string | null) => e ?? Object.values(r?.errors ?? {})[0] ?? $t("msg.operation_impossible");
 
   // ─── Bibliothèques ───

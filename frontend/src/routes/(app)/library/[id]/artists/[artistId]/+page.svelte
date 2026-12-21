@@ -5,7 +5,7 @@ import Icon from "@iconify/svelte";
 import { untrack } from "svelte";
 import { page } from "$app/state";
 import { goto } from "$app/navigation";
-import { t, lang } from "$lib/i18n/i18n";
+import { t, tc, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import { sendJson } from "$lib/api/json";
 import { versions } from "$lib/stores/library/versions.store";
@@ -155,7 +155,7 @@ const decenniesSortie = $derived([...new Set(ansSortie.map(decadeOf))]);
 const lienAnnee = (y: number) => `/library/${libraryId}/years/${decadeOf(y)}?annee=${y}`;
 const lienDecennie = (d: number) => `/library/${libraryId}/years/${d}`;
 let periodeMenu = $state<{ x: number; y: number; top: number } | null>(null);
-const plural = (n: number, un: string, n_: string) => $t(n === 1 ? un : n_);
+const plural = (n: number, un: string, n_: string) => $tc(n, un, n_);
 
 // Trois genres les plus présents dans ses titres.
 const genres = $derived.by(() => {

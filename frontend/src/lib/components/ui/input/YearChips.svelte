@@ -1,6 +1,6 @@
 <script lang="ts">
   // Puces « Tout » + les dix années d'une décennie (0.4) ; une année sans album est grisée.
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
 
   let {
@@ -31,7 +31,7 @@
   {#each Array.from({ length: 10 }, (_, i) => decennie + i) as y (y)}
     {@const n = compte(y)}
     <button type="button" role="radio" aria-checked={annee === y} disabled={n === 0} onclick={() => onchoisir(y)}
-            title={n === 0 ? $t("years_view.year_empty") : n === 1 ? $t("years_view.year_album") : $t("years_view.year_albums", { n: formatNumber(n) })}
+            title={n === 0 ? $t("years_view.year_empty") : $tc(n, "years_view.year_album", "years_view.year_albums", { n: formatNumber(n) })}
             class="{puce} font-mono tabular-nums {annee === y ? actif : 'border-(--rg-bd) text-(--rg-tx2)'}
                    {n === 0 ? 'opacity-35 cursor-default' : 'cursor-pointer hover:border-(--rg-bd2)'}">
       {y}

@@ -4,7 +4,7 @@
   // surveillés avec leur état, puis nom, défaut et suppression.
   import Icon from "@iconify/svelte";
   import { goto, invalidateAll } from "$app/navigation";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import Notice from "$lib/components/ui/alert/Notice.svelte";
   import Dialog from "$lib/components/ui/dialog/Dialog.svelte";
@@ -153,7 +153,7 @@
       <span class="flex-1 min-w-48">
         <span class="block truncate text-lg font-extrabold text-(--rg-tx)">{library.name}</span>
         <span class="block mt-0.5 truncate font-mono text-[12px] text-(--rg-mu)" title={data.dirs.map((d) => d.path).join("\n")}>
-          {data.dirs.length === 1 ? data.dirs[0].path : data.dirs.length > 1 ? $t("library_head.dirs_n", { n: data.dirs.length }) : ""}
+          {data.dirs.length === 1 ? data.dirs[0].path : data.dirs.length > 1 ? $tc(data.dirs.length, "library_head.dirs_one", "library_head.dirs_n", { n: data.dirs.length }) : ""}
         </span>
       </span>
       <span class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-[10px] text-[12px] font-semibold whitespace-nowrap
@@ -220,7 +220,7 @@
     <section class={carte}>
       <p class={surtitre}>{$t("library_head.folders")}</p>
       <p class="px-4 text-[12.5px] text-(--rg-mu2)">
-        {[data.dirs.length === 1 ? $t("library_head.dirs_one") : $t("library_head.dirs_n", { n: data.dirs.length }), taille ? formatSize(taille) : ""].filter(Boolean).join(" · ")}
+        {[$tc(data.dirs.length, "library_head.dirs_one", "library_head.dirs_n", { n: data.dirs.length }), taille ? formatSize(taille) : ""].filter(Boolean).join(" · ")}
       </p>
       <ul class="flex flex-col p-1.5">
         {#each data.dirs as dir (dir.id)}
@@ -233,7 +233,7 @@
             <span class="flex-1 min-w-0">
               <span class="block truncate font-mono text-[12.5px] text-(--rg-tx)" title={dir.path}>{dir.path}</span>
               <span class="block mt-0.5 text-[11.5px] text-(--rg-mu)">
-                {n(dir.total_files ?? 0)} {$t((dir.total_files ?? 0) === 1 ? "library_head.files_one" : "library_head.files_n")}
+                {n(dir.total_files ?? 0)} {$tc(dir.total_files ?? 0, "library_head.files_one", "library_head.files_n")}
                 · {formatSize(dir.total_size)}
                 · {horsLigne ? $t("library_head.status_unavailable") : dir.last_scan_at ? ilYA(dir.last_scan_at, $lang, "short") : $t("library_head.status_ok")}
               </span>

@@ -3,7 +3,7 @@
   // clés, répartition des formats et de la qualité en anneaux, genres et artistes en
   // barres, morceaux les plus écoutés avec leur pochette.
   import Icon from "@iconify/svelte";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
   import { formatBitrate } from "$lib/utils/audioFormat";
   import { formatSize } from "$lib/utils/format";
@@ -145,7 +145,7 @@
                     <div class="flex items-center justify-between mb-1">
                       <span class="text-[13px] font-semibold text-(--rg-tx) truncate">{item.name}</span>
                       <span class="ml-2 shrink-0 text-[11px] tabular-nums text-(--rg-mu)">
-                        {bloc.artistes ? (item.count === 1 ? $t("home.track_one") : $t("home.tracks_n", { n: item.count })) : n(item.count)}
+                        {bloc.artistes ? ($tc(item.count, "home.track_one", "home.tracks_n", { n: item.count })) : n(item.count)}
                       </span>
                     </div>
                     <div class="h-1.5 rounded-full overflow-hidden bg-(--rg-s2)">
@@ -184,7 +184,7 @@
                       <p class="text-sm font-semibold text-(--rg-tx) truncate" title={track.title}>{track.title}</p>
                       <p class="text-[12px] text-(--rg-mu) truncate">{track.artist ?? ""}</p>
                     </div>
-                    <span class="shrink-0 text-xs tabular-nums text-(--rg-mu)">{$t(track.play_count > 1 ? "stats.plays_n" : "stats.plays_one", { n: track.play_count })}</span>
+                    <span class="shrink-0 text-xs tabular-nums text-(--rg-mu)">{$tc(track.play_count, "stats.plays_one", "stats.plays_n", { n: track.play_count }, true)}</span>
                   </div>
                   <div class="h-1 mt-1.5 rounded-full overflow-hidden bg-(--rg-s2)">
                     <div class="h-full rounded-full bg-(--rg-g) transition-all duration-500" style="width: {(track.play_count / Math.max(1, max)) * 100}%"></div>

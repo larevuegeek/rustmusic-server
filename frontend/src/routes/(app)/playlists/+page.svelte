@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { page } from "$app/state";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import { sendJson } from "$lib/api/json";
   import { importM3u, playlistTracks, setPinned } from "$lib/actions/playlist/PlaylistAction";
@@ -71,7 +71,7 @@
   const raccourcis = $derived(!filtresActifs);
 
   const epinglees = $derived(playlists.filter((p) => p.pinned).length);
-  const trackCount = (n: number) => (n === 1 ? $t("home.track_one") : $t("home.tracks_n").replace("{n}", formatNumber(n)));
+  const trackCount = (n: number) => ($tc(n, "home.track_one", "home.tracks_n", { n: formatNumber(n) }));
   function subtitle(p: Playlist) {
     const genre = p.is_smart ? $t("sidebar.playlist_auto") : $t("sidebar.playlist");
     // Une playlist auto pas encore évaluée compte 0 : ne pas la dire vide.
@@ -126,8 +126,8 @@
       <p class="text-xs font-bold uppercase tracking-widest text-(--rg-mu)">{$t("playlists_view.kicker")}</p>
       <h1 class="mt-0.5 mb-1.5 text-[34px] max-sm:text-2xl font-extrabold tracking-[-0.02em] leading-tight text-(--rg-tx)">{$t("nav.playlists")}</h1>
       <div class="flex flex-wrap items-baseline gap-x-4.5 gap-y-1.5 text-sm text-(--rg-mu)">
-        <span><b class="font-bold text-(--rg-tx)">{formatNumber(playlists.length)}</b> {$t(playlists.length === 1 ? "playlists_view.count_one" : "playlists_view.count_n")}</span>
-        <span><b class="font-bold text-(--rg-tx)">{formatNumber(epinglees)}</b> {$t(epinglees === 1 ? "playlists_view.pinned_one" : "playlists_view.pinned_n")}</span>
+        <span><b class="font-bold text-(--rg-tx)">{formatNumber(playlists.length)}</b> {$tc(playlists.length, "playlists_view.count_one", "playlists_view.count_n")}</span>
+        <span><b class="font-bold text-(--rg-tx)">{formatNumber(epinglees)}</b> {$tc(epinglees, "playlists_view.pinned_one", "playlists_view.pinned_n")}</span>
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-2.5">

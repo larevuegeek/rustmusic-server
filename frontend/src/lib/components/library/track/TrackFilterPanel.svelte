@@ -5,7 +5,7 @@
   // nombre retenu en direct.
   import { onMount, untrack } from "svelte";
   import Icon from "@iconify/svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import { sendJson } from "$lib/api/json";
   import FilterPanel from "$lib/components/library/filters/FilterPanel.svelte";
@@ -49,7 +49,7 @@
   const somme = (xs: TrackCombo[]) => xs.reduce((s, c) => s + c.tracks, 0);
   const total = $derived(somme(tous));
   const count = $derived(somme(tous.filter((c) => comboMatches(c, draft))));
-  const nTitres = (n: number) => (n === 1 ? $t("filters.n_tracks_one") : $t("filters.n_tracks", { n: formatNumber(n) }));
+  const nTitres = (n: number) => ($tc(n, "filters.n_tracks_one", "filters.n_tracks", { n: formatNumber(n) }));
   const flip = (flag: Flag) => (draft.flags = toggleIn(draft.flags, flag));
 
   const poids = (c: TrackCombo) => c.tracks;
@@ -69,8 +69,8 @@
 </script>
 
 <FilterPanel
-  summary={combos === null ? "" : $t(count === 1 ? "filters.of_tracks_one" : "filters.of_tracks", { n: formatNumber(count), total: formatNumber(total) })}
-  applyLabel={count === 1 ? $t("filters.see_track_one") : $t("filters.see_tracks", { n: formatNumber(count) })}
+  summary={combos === null ? "" : $tc(count, "filters.of_tracks_one", "filters.of_tracks", { n: formatNumber(count), total: formatNumber(total) })}
+  applyLabel={$tc(count, "filters.see_track_one", "filters.see_tracks", { n: formatNumber(count) })}
   applyDisabled={combos === null || count === 0}
   onclear={() => (draft = structuredClone(NO_FILTERS))}
   onapply={() => onapply(draft)}

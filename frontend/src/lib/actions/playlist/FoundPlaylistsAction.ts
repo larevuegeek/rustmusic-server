@@ -1,7 +1,7 @@
 import { get } from "svelte/store";
 import { goto } from "$app/navigation";
 
-import { t } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import { sendJson } from "$lib/api/json";
 import { sendOrToast } from "$lib/api/notify";
 import { refreshPlaylists } from "$lib/actions/playlist/PlaylistAction";
@@ -18,7 +18,7 @@ const ACTION_MS = 10000;
 
 /** « 1 playlist » ou « 5 playlists », avec le nombre écrit dans la langue. */
 function counted(key: string, n: number): string {
-    return get(t)(`found_playlists.${key}_${n === 1 ? "one" : "n"}`, { n: formatNumber(n) });
+    return get(tc)(n, `found_playlists.${key}_one`, `found_playlists.${key}_n`, { n: formatNumber(n) });
 }
 
 /** Le serveur ne rend chaque nouvelle qu'une fois : demander souvent ne répète rien. */

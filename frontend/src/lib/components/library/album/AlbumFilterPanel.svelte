@@ -4,7 +4,7 @@
   // niveau où il a des titres) et formats. Chaque choix compte tous les albums ; le nombre
   // retenu suit le brouillon en direct.
   import { untrack } from "svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import { albumFormats, albumTiers } from "$lib/utils/quality";
   import FilterPanel from "$lib/components/library/filters/FilterPanel.svelte";
@@ -40,7 +40,7 @@
 
   let draft = $state<ListFilters>(untrack(() => structuredClone($state.snapshot(filters)) as ListFilters));
   const count = $derived(albums.filter((a) => albumMatches(a, draft)).length);
-  const nAlbums = (n: number) => (n === 1 ? $t("filters.n_albums_one") : $t("filters.n_albums", { n: formatNumber(n) }));
+  const nAlbums = (n: number) => ($tc(n, "filters.n_albums_one", "filters.n_albums", { n: formatNumber(n) }));
   const flip = (flag: Flag) => (draft.flags = toggleIn(draft.flags, flag));
 
   const genres = $derived(genreCounts(albums.map((a) => a.genre)));
@@ -68,8 +68,8 @@
 </script>
 
 <FilterPanel
-  summary={$t(count === 1 ? "filters.of_albums_one" : "filters.of_albums", { n: formatNumber(count), total: formatNumber(albums.length) })}
-  applyLabel={count === 1 ? $t("filters.see_album_one") : $t("filters.see_albums", { n: formatNumber(count) })}
+  summary={$tc(count, "filters.of_albums_one", "filters.of_albums", { n: formatNumber(count), total: formatNumber(albums.length) })}
+  applyLabel={$tc(count, "filters.see_album_one", "filters.see_albums", { n: formatNumber(count) })}
   applyDisabled={count === 0}
   onclear={() => (draft = structuredClone(NO_FILTERS))}
   onapply={() => onapply(draft)}

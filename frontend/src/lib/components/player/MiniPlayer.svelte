@@ -6,7 +6,7 @@
     import { tick } from "svelte";
     import { fade } from "svelte/transition";
 
-    import { lang, t } from "$lib/i18n/i18n";
+    import { lang, t, tc } from "$lib/i18n/i18n";
     import { sendJson } from "$lib/api/json";
     import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
     import LoadingRing from "$lib/components/ui/loader/LoadingRing.svelte";
@@ -334,7 +334,7 @@
                     {#if precedents.length > 0}
                         <button type="button" aria-expanded={$queuePastOpen} onclick={toggleQueuePast}
                                 class="shrink-0 w-full h-9.5 px-4 flex items-center justify-between cursor-pointer border-b border-(--lc-trait) text-(--lc-mu) hover:bg-(--lc-survol) transition-colors">
-                            <span class="text-[10px] font-bold uppercase tracking-[0.12em]">{precedents.length === 1 ? $t("mini.past_one") : $t("mini.past_count").replace("{n}", precedents.length.toLocaleString($lang))}</span>
+                            <span class="text-[10px] font-bold uppercase tracking-[0.12em]">{$tc(precedents.length, "mini.past_one", "mini.past_count", { n: precedents.length.toLocaleString($lang) })}</span>
                             <Icon icon="lucide:chevron-down" width="14" class="transition-transform duration-200 {$queuePastOpen ? 'rotate-180' : ''}" />
                         </button>
                     {/if}
@@ -378,7 +378,7 @@
                         {/if}
 
                         <div class={entetePanneau}>
-                            <span>{suite.length === 1 ? $t("mini.next_one") : $t("mini.next_count").replace("{n}", String(suite.length))}</span>
+                            <span>{$tc(suite.length, "mini.next_one", "mini.next_count", { n: String(suite.length) })}</span>
                             {#if suite.length > 0 && enCours}
                                 <button type="button" class="normal-case tracking-normal text-[11px] font-semibold cursor-pointer text-(--lc-mu) hover:text-(--lc-tx)"
                                         title={$t("mini.clear_next_hint")} onclick={() => player.clearUpcoming()}>{$t("mini.clear_next")}</button>

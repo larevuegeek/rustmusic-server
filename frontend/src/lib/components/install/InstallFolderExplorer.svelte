@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { t } from "$lib/i18n/i18n";
+    import { t, tc } from "$lib/i18n/i18n";
     import { apiFetch } from "$lib/api/http";
     import Icon from "@iconify/svelte";
 
@@ -68,8 +68,8 @@
 
     const count = $derived(
         currentPath === null
-            ? $t(dirs.length === 1 ? "server.install_place" : "server.install_places", { count: dirs.length })
-            : $t(dirs.length === 1 ? "server.install_folder" : "server.install_folders", { count: dirs.length }),
+            ? $tc(dirs.length, "server.install_place", "server.install_places", { count: dirs.length })
+            : $tc(dirs.length, "server.install_folder", "server.install_folders", { count: dirs.length }),
     );
 </script>
 

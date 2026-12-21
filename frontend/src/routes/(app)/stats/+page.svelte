@@ -5,7 +5,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
 
-  import { lang, t } from "$lib/i18n/i18n";
+  import { lang, t, tc } from "$lib/i18n/i18n";
   import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
   import { activeProfil } from "$lib/stores/profil/profil.store";
   import type { MeData } from "$lib/types/response/account";
@@ -203,7 +203,7 @@
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center justify-between mb-1">
                     <span class="text-xs font-medium text-neutral-700 dark:text-neutral-200 truncate">{artist.name}</span>
-                    <span class="text-[10px] text-neutral-400 tabular-nums shrink-0 ml-2">{artist.count === 1 ? $t("home.track_one") : $t("home.tracks_n", { n: n(artist.count) })}</span>
+                    <span class="text-[10px] text-neutral-400 tabular-nums shrink-0 ml-2">{$tc(artist.count, "home.track_one", "home.tracks_n", { n: n(artist.count) })}</span>
                   </div>
                   <div class="h-1.5 rounded-full bg-neutral-200/60 dark:bg-white/8 overflow-hidden">
                     <div class="h-full rounded-full transition-all duration-500" style="width: {(artist.count / max) * 100}%; background: {profilColor};"></div>
@@ -237,7 +237,7 @@
                       <p class="text-sm font-medium text-neutral-800 dark:text-neutral-100 truncate" title={track.title}>{track.title}</p>
                       <p class="text-[11px] text-neutral-400 truncate">{track.artist ?? ""}</p>
                     </div>
-                    <span class="text-xs text-neutral-400 tabular-nums shrink-0">{$t(track.play_count > 1 ? "stats.plays_n" : "stats.plays_one", { n: n(track.play_count) })}</span>
+                    <span class="text-xs text-neutral-400 tabular-nums shrink-0">{$tc(track.play_count, "stats.plays_one", "stats.plays_n", { n: n(track.play_count) }, true)}</span>
                   </div>
                   <div class="h-1 rounded-full bg-neutral-200/60 dark:bg-white/8 overflow-hidden mt-1.5">
                     <div class="h-full rounded-full transition-all duration-500" style="width: {(track.play_count / max) * 100}%; background: {profilColor};"></div>

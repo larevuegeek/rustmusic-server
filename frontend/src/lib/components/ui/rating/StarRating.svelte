@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from "@iconify/svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import { toastFailure } from "$lib/api/notify";
   import { versions } from "$lib/stores/library/versions.store";
@@ -61,10 +61,9 @@
   function label(stars: number): string {
     const n = Math.floor(stars);
     const demi = !Number.isInteger(stars);
-    const cle = n === 0 ? "actions.stars_half"
-      : n === 1 ? (demi ? "actions.stars_one_half" : "actions.stars_one")
-      : (demi ? "actions.stars_n_half" : "actions.stars_n");
-    return $t(cle, { n });
+    if (n === 0) return $t("actions.stars_half", { n });
+    if (demi) return $t(n === 1 ? "actions.stars_one_half" : "actions.stars_n_half", { n });
+    return $tc(n, "actions.stars_one", "actions.stars_n", { n });
   }
 </script>
 

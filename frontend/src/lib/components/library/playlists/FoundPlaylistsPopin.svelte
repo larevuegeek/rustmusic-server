@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { fade, scale } from "svelte/transition";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import { toastFailure } from "$lib/api/notify";
   import { motion } from "$lib/utils/motion";
@@ -25,11 +25,11 @@
 
   const lists = $derived(found?.lists ?? []);
   const title = $derived(
-    !found ? $t("found_playlists.menu") : lists.length === 1 ? $t("found_playlists.title_one") : $t("found_playlists.title_n", { n: formatNumber(lists.length) }),
+    !found ? $t("found_playlists.menu") : $tc(lists.length, "found_playlists.title_one", "found_playlists.title_n", { n: formatNumber(lists.length) }),
   );
   const subtitle = $derived(found?.folder ? $t("found_playlists.subtitle", { folder: found.folder }) : $t("found_playlists.subtitle_n"));
   const confirm = $derived(
-    !checked.size ? $t("found_playlists.import_none") : checked.size === 1 ? $t("found_playlists.import_one") : $t("found_playlists.import_n", { n: formatNumber(checked.size) }),
+    !checked.size ? $t("found_playlists.import_none") : $tc(checked.size, "found_playlists.import_one", "found_playlists.import_n", { n: formatNumber(checked.size) }),
   );
 
   function toggle(id: number) {

@@ -7,7 +7,7 @@
   import ContextMenuShell from "$lib/components/ui/contextmenu/ContextMenuShell.svelte";
   import { page } from "$app/state";
   import { invalidateAll } from "$app/navigation";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { apiFetch } from "$lib/api/http";
   import { sendJson } from "$lib/api/json";
   import { sendOrToast } from "$lib/api/notify";
@@ -65,7 +65,7 @@
 
   /** « 1 morceau » / « n morceaux », nombre au format de la langue. */
   function count(n: number, one: string, many: string, extra: Record<string, string> = {}): string {
-    return $t(n === 1 ? one : many, { n: n.toLocaleString($lang), ...extra });
+    return $tc(n, one, many, { n: n.toLocaleString($lang), ...extra });
   }
 
   /** Charge la collection, agit, ferme ; une erreur réseau ne laisse pas le menu bloqué. */

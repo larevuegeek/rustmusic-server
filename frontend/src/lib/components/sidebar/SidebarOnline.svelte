@@ -3,7 +3,7 @@
     // une ligne chacune), puis « Radios » avec le logo de la dernière station écoutée.
     import { page } from "$app/state";
 
-    import { lang, t } from "$lib/i18n/i18n";
+    import { lang, t, tc } from "$lib/i18n/i18n";
     import RadioLogo from "$lib/components/radio/RadioLogo.svelte";
     import { podcastStore } from "$lib/stores/podcast/podcast.store";
     import { radioStore } from "$lib/stores/radio/radio.store";
@@ -24,7 +24,7 @@
     const podcastsCouvertures = $derived($podcastStore.podcasts.map((p) => p.cover_path).filter((c): c is string => !!c));
     // Podcasts favoris : chacun sa ligne sous « Podcasts ».
     const podcastsFavoris = $derived($podcastStore.podcasts.filter((p) => p.pinned).sort((a, b) => a.title.localeCompare(b.title)));
-    const newCountLabel = (n: number) => `${n.toLocaleString($lang)} ${$t(n === 1 ? "podcasts.new_one" : "podcasts.new_n")}`;
+    const newCountLabel = (n: number) => `${n.toLocaleString($lang)} ${$tc(n, "podcasts.new_one", "podcasts.new_n")}`;
 </script>
 
 {#if !replie}
@@ -37,7 +37,7 @@
         ? newCountLabel(podcastsNouveaux)
         : $podcastStore.podcasts.length === 0
           ? $t("sidebar.podcasts_none")
-          : `${$podcastStore.podcasts.length.toLocaleString($lang)} ${$t($podcastStore.podcasts.length === 1 ? "podcasts.count_one" : "podcasts.count_n")}`}
+          : `${$podcastStore.podcasts.length.toLocaleString($lang)} ${$tc($podcastStore.podcasts.length, "podcasts.count_one", "podcasts.count_n")}`}
     {replie}
     actif={pathname.startsWith("/podcasts") && !podcastsFavoris.some((p) => pathname === `/podcasts/${p.id}`)}
     onclick={() => nav("/podcasts")}
@@ -65,7 +65,7 @@
     titre={$t("radios.title")}
     sousTitre={$radioStore.radios.length === 0
         ? $t("sidebar.radios_none")
-        : `${$radioStore.radios.length.toLocaleString($lang)} ${$t($radioStore.radios.length === 1 ? "radios.favorites_one" : "radios.favorites_n")}`}
+        : `${$radioStore.radios.length.toLocaleString($lang)} ${$tc($radioStore.radios.length, "radios.favorites_one", "radios.favorites_n")}`}
     {replie}
     actif={pathname.startsWith("/radios")}
     onclick={() => nav("/radios")}

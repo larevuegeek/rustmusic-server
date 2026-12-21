@@ -2,7 +2,7 @@
   import Icon from "@iconify/svelte";
   import { onMount } from "svelte";
   import { page } from "$app/state";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import { refreshPlaylists } from "$lib/actions/playlist/PlaylistAction";
   import { forget } from "$lib/stores/mix/mix.store";
@@ -318,7 +318,7 @@
                       class="relative h-18 flex flex-col items-center justify-center rounded-xl border cursor-pointer transition-colors
                              {limit.count === n ? 'border-(--rg-g) bg-(--rg-creux-on)' : 'border-(--rg-bd) bg-(--rg-creux) hover:border-(--rg-bd2)'}">
                 <span class="text-[22px] font-extrabold leading-none tabular-nums {limit.count === n ? 'text-(--rg-gtx)' : 'text-(--rg-tx)'}">{n}</span>
-                <span class="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-(--rg-mu)">{$t("library_head.tracks_n")}</span>
+                <span class="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-(--rg-mu)">{$tc(n, "library_head.tracks_one", "library_head.tracks_n")}</span>
                 {#if limit.count === n}
                   <Icon icon="material-symbols:check-circle-rounded" width="18" class="absolute top-2 right-2 text-(--rg-g)" />
                 {/if}
@@ -382,7 +382,7 @@
         {:else if compte !== null}
           <p class="flex items-baseline gap-2 text-(--rg-tx)">
             <span class="text-[22px] font-extrabold tabular-nums leading-none">{compte.toLocaleString($lang)}</span>
-            <span class="text-sm text-(--rg-tx2)">{$t(new Intl.PluralRules($lang).select(compte) === "one" ? "smart.matching_one" : "smart.matching_n")}</span>
+            <span class="text-sm text-(--rg-tx2)">{$lang !== "ru" && new Intl.PluralRules($lang).select(compte) === "one" ? $t("smart.matching_one") : $tc(compte, "smart.matching_one", "smart.matching_n")}</span>
           </p>
           {#if mix && compte === 0}
             <p class="mt-1 text-xs text-(--rg-am)">{$t("mix_view.empty_pool")}</p>

@@ -34,7 +34,7 @@ It is the server edition of [RustMusic](https://rustmusic.dev), built on [karbon
 - **A library you can tidy up.** Tag editor with cover art, batch edits and renames with undo, multi-artist splitting, missing file repair.
 - **More than albums.** Podcasts (subscriptions, downloads, chapters), thousands of internet radios, Last.fm and ListenBrainz scrobbling.
 - **Built for families and NAS.** Several users and profiles, two-factor authentication, database backups. Multi-arch Docker image (amd64, arm64) with PUID/PGID, ready for Synology, QNAP, Unraid and TrueNAS.
-- **Five languages.** English, French, German, Spanish and Italian.
+- **Six languages.** English, French, German, Spanish, Italian and Russian.
 
 ## Screenshots
 

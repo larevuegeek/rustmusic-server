@@ -1,7 +1,7 @@
 <script lang="ts">
 // Carte de compositeur de la grille (0.4) : sa photo si on la connaît, sinon ses initiales ; lecture au survol.
 import Icon from "@iconify/svelte";
-import { t } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
 import ArtistAvatar from "$lib/components/ui/image/ArtistAvatar.svelte";
 import { handleComposerPlay } from "$lib/actions/library/PlayAction";
@@ -11,7 +11,7 @@ import type { ComposerView } from "$lib/types/response/library";
 let { libraryId, composer }: { libraryId: number; composer: ComposerView } = $props();
 
 let menu = $state<{ x: number; y: number } | null>(null);
-const countLabel = (n: number, un: string, plusieurs: string) => `${n} ${$t(n === 1 ? un : plusieurs)}`;
+const countLabel = (n: number, un: string, plusieurs: string) => `${n} ${$tc(n, un, plusieurs)}`;
 const href = $derived(`/library/${libraryId}/composers/${encodeURIComponent(composer.name)}`);
 
 function play(e: MouseEvent) {

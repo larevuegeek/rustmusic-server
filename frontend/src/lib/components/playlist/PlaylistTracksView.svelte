@@ -5,7 +5,7 @@
   import Icon from "@iconify/svelte";
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { trackPrefs } from "$lib/stores/library/trackColumns.store";
   import { selectionStore } from "$lib/stores/library/selection.store";
   import { viewMode } from "$lib/stores/library/viewMode.store";
@@ -69,7 +69,7 @@
   const covers = $derived([...new Set(tracks.map((x) => x.thumbnail_path).filter((c): c is string => !!c))].slice(0, 4));
   const duration = $derived(tracks.reduce((sum, x) => sum + (x.duration ?? 0), 0));
   const count = (n: number) => n.toLocaleString($lang);
-  const tracksLabel = (n: number) => $t(n === 1 ? "library_head.tracks_one" : "library_head.tracks_n");
+  const tracksLabel = (n: number) => $tc(n, "library_head.tracks_one", "library_head.tracks_n");
 
   // ─── Filtres (pas d'albums ici : l'année et la pochette sont celles du titre) ───
   const SANS_ALBUMS = new Map<string, AlbumListRow>();

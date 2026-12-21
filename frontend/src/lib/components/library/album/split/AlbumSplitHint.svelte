@@ -1,7 +1,7 @@
 <script lang="ts">
   // Le bandeau de la page album, seulement quand la proposition du serveur est sûre.
   import Icon from "@iconify/svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { commonArtist, yearSpan } from "$lib/utils/albumSplit";
   import type { TrackListRow } from "$lib/types/response/library";
 
@@ -14,7 +14,7 @@
     return years ? `${name} (${years})` : name;
   }));
   const list = $derived(`${names.slice(0, -1).join(", ")} ${$t("smart.and")} ${names.at(-1)}`);
-  const titre = $derived(names.length === 2 ? $t("album_split.hint_two") : $t("album_split.hint_n", { n: names.length }));
+  const titre = $derived(names.length === 2 ? $t("album_split.hint_two") : $tc(names.length, "album_split.hint_n", "album_split.hint_n", { n: names.length }));
 </script>
 
 <div class="relative mb-4 flex flex-wrap items-center gap-x-3.5 gap-y-2.5 py-3 pl-4 pr-3 rounded-[14px] border border-(--rg-gbd) bg-(--rg-gbg)" role="group" aria-label={titre}>

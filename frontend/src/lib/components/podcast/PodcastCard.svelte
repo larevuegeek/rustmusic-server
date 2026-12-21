@@ -2,7 +2,7 @@
   // Carte d'un abonnement : pochette, titre, auteur ; pastille des nouveaux épisodes,
   // étoile des favoris (épinglés dans la barre latérale).
   import Icon from "@iconify/svelte";
-  import { lang, t } from "$lib/i18n/i18n";
+  import { lang, t, tc } from "$lib/i18n/i18n";
   import { podcastStore } from "$lib/stores/podcast/podcast.store";
   import { toasts } from "$lib/stores/ui/popin/toast/toast.store";
   import PodcastCover from "./PodcastCover.svelte";
@@ -41,7 +41,7 @@
                     class="aspect-square w-full rounded-2xl shadow-[0_10px_26px_rgba(0,0,0,0.18)] dark:shadow-[0_10px_26px_rgba(0,0,0,0.5)] transition-transform duration-200 group-hover:-translate-y-0.5" />
       {#if podcast.new_count > 0}
         <span class="absolute left-2 top-2 h-6 px-2 inline-flex items-center rounded-full text-[11px] font-bold bg-(--rg-g) text-(--rg-on-g) shadow-sm">
-          {podcast.new_count.toLocaleString($lang)} {$t(podcast.new_count === 1 ? "podcasts.new_short_one" : "podcasts.new_short_n")}
+          {podcast.new_count.toLocaleString($lang)} {$tc(podcast.new_count, "podcasts.new_short_one", "podcasts.new_short_n")}
         </span>
       {/if}
     </span>

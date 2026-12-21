@@ -4,7 +4,7 @@
   import Icon from "@iconify/svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { sendOrToast } from "$lib/api/notify";
   import { exportM3u, refreshPlaylists, removePlaylist, setPinned } from "$lib/actions/playlist/PlaylistAction";
   import { popinStore } from "$lib/stores/ui/popin/popin.store";
@@ -57,7 +57,7 @@
   let confirmDelete = $state(false);
   const confirmParts = $derived.by(() => {
     const n = tracks.length;
-    return $t(n === 1 ? "playlist_page.delete_confirm_one" : "playlist_page.delete_confirm_n")
+    return $tc(n, "playlist_page.delete_confirm_one", "playlist_page.delete_confirm_n")
       .replace("{n}", n.toLocaleString($lang))
       .split("{name}");
   });

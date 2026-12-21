@@ -1,7 +1,7 @@
 <script lang="ts">
 // Carte d'artiste de la grille (0.4) : portrait rond (lecture et menu au survol), nom, albums · titres.
 import Icon from "@iconify/svelte";
-import { t } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
 import SelectionCheck from "$lib/components/ui/selection/SelectionCheck.svelte";
 import LibraryItemMenu from "$lib/components/ui/contextmenu/LibraryItemMenu.svelte";
@@ -18,7 +18,7 @@ const portrait = $derived(artist.thumbnail_path ?? null);
 
 const selection = $derived($selectionStore);
 const isSelected = $derived(selection.groupes.has(groupKey("artist", libraryId, artist.id)));
-const nb = (n: number, un: string, plusieurs: string) => `${n} ${$t(n === 1 ? un : plusieurs)}`;
+const nb = (n: number, un: string, plusieurs: string) => `${n} ${$tc(n, un, plusieurs)}`;
 
 // En mode sélection, cocher au lieu de naviguer ; le lien reste un lien (clic milieu).
 function handleCardClick(e: MouseEvent) {

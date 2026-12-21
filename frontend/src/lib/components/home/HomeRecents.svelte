@@ -4,7 +4,7 @@
   // d'au moins 280 px au large (trois lignes au plus).
   import Icon from "@iconify/svelte";
   import { goto } from "$app/navigation";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { currentTrack } from "$lib/stores/player/player.store";
   import { recent } from "$lib/stores/recent/recent.store";
   import { playInAlbum } from "$lib/actions/player/PlayerAction";
@@ -41,7 +41,7 @@
     }
   }
 
-  const trackCount = (n: number) => (n === 1 ? $t("home.track_one") : $t("home.tracks_n", { n }));
+  const trackCount = (n: number) => ($tc(n, "home.track_one", "home.tracks_n", { n }));
 </script>
 
 {#if albums.length > 0}

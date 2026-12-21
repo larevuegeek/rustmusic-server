@@ -7,7 +7,7 @@
     import { page } from "$app/state";
     import { untrack } from "svelte";
 
-    import { lang, t } from "$lib/i18n/i18n";
+    import { lang, t, tc } from "$lib/i18n/i18n";
     import { sendJson } from "$lib/api/json";
     import { sendOrToast } from "$lib/api/notify";
     import AddLibraryForm from "$lib/components/library/AddLibraryForm.svelte";
@@ -226,7 +226,7 @@
 
     function genreLabel(genre: string, n: number): string {
         if (n === 0) return `${genre} · ${$t("sidebar.empty")}`;
-        const titres = n === 1 ? $t("home.track_one") : $t("home.tracks_n").replace("{n}", n.toLocaleString($lang));
+        const titres = $tc(n, "home.track_one", "home.tracks_n", { n: n.toLocaleString($lang) });
         return `${genre} · ${titres}`;
     }
 

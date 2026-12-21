@@ -1,7 +1,7 @@
 <script lang="ts">
   // Carte d'un épisode à écouter : pochette de l'émission, lecture au survol, avancement.
   import Icon from "@iconify/svelte";
-  import { lang, t } from "$lib/i18n/i18n";
+  import { lang, t, tc } from "$lib/i18n/i18n";
   import { episodeDate, episodeDuration } from "$lib/utils/podcastFormat";
   import PodcastCover from "./PodcastCover.svelte";
   import ListenEpisodeMenu from "$lib/components/ui/contextmenu/ListenEpisodeMenu.svelte";
@@ -44,7 +44,7 @@
     </span>
     {#if episode.new_count > 0}
       <span class="absolute left-2 top-2 h-6 px-2 inline-flex items-center rounded-full text-[11px] font-bold bg-(--rg-g) text-(--rg-on-g) shadow-sm">
-        {episode.new_count > 1 ? `${episode.new_count} ${$t("podcasts.new_short_n")}` : $t("podcasts.new_badge")}
+        {episode.new_count > 1 ? `${episode.new_count} ${$tc(episode.new_count, "podcasts.new_short_one", "podcasts.new_short_n")}` : $t("podcasts.new_badge")}
       </span>
     {/if}
     {#if commence}

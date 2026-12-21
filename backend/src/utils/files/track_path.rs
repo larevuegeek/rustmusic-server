@@ -100,6 +100,35 @@ pub fn track_ref(path: &str) -> TrackRef {
     TrackRef::new(PathBuf::from(file), track)
 }
 
+/// Le fichier relatif à la plus profonde racine qui le contient, en `/` ; `None` hors des racines.
+pub fn relative_to_roots(file: &str, roots: &[String]) -> Option<String> {
+    roots.iter().filter_map(|root| relative_to(file, root)).min_by_key(String::len)
+}
+
+fn relative_to(file: &str, root: &str) -> Option<String> {
+    if root.is_empty() {
+        return None;
+    }
+    // Chemin Windows : séparateurs mêlés et casse indifférente.
+    let windows = is_windows_path(root);
+    let (file, root) = match windows {
+        true => (file.replace('\\', "/"), root.replace('\\', "/")),
+        false => (file.to_string(), root.to_string()),
+    };
+    let root = root.trim_end_matches('/');
+    let head = file.get(..root.len())?;
+    if !(head == root || (windows && head.eq_ignore_ascii_case(root))) {
+        return None;
+    }
+    let rest = file[root.len()..].strip_prefix('/')?.trim_start_matches('/');
+    (!rest.is_empty()).then(|| rest.to_string())
+}
+
+fn is_windows_path(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    path.starts_with(r"\\") || (bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,5 +176,55 @@ mod tests {
         let mut tracks: Vec<TrackId> = ["multichannel/1", "stereo/10", "stereo/2"].iter().map(|t| t.parse().unwrap()).collect();
         tracks.sort_by_key(|t| track_order(*t));
         assert_eq!(tracks.iter().map(ToString::to_string).collect::<Vec<_>>(), ["stereo/2", "stereo/10", "multichannel/1"]);
+    }
+
+    fn roots(list: &[&str]) -> Vec<String> {
+        list.iter().map(|r| r.to_string()).collect()
+    }
+
+    #[test]
+    fn relative_paths_keep_the_folders_under_the_root() {
+        let file = "/music/Donald Fagen/Morph the Cat/09_Morph_the_Cat_(reprise).flac";
+        assert_eq!(relative_to_roots(file, &roots(&["/music"])).as_deref(), Some("Donald Fagen/Morph the Cat/09_Morph_the_Cat_(reprise).flac"));
+        assert_eq!(relative_to_roots(file, &roots(&["/music/"])).as_deref(), Some("Donald Fagen/Morph the Cat/09_Morph_the_Cat_(reprise).flac"));
+        assert_eq!(relative_to_roots("/a.flac", &roots(&["/"])).as_deref(), Some("a.flac"));
+    }
+
+    #[test]
+    fn the_deepest_root_wins() {
+        let both = roots(&["/music", "/music/Jazz"]);
+        assert_eq!(relative_to_roots("/music/Jazz/Miles/So What.flac", &both).as_deref(), Some("Miles/So What.flac"));
+        assert_eq!(relative_to_roots("/music/Rock/a.flac", &both).as_deref(), Some("Rock/a.flac"));
+        let reversed = roots(&["/music/Jazz", "/music"]);
+        assert_eq!(relative_to_roots("/music/Jazz/Miles/So What.flac", &reversed).as_deref(), Some("Miles/So What.flac"));
+    }
+
+    #[test]
+    fn a_file_outside_the_roots_has_no_relative_path() {
+        assert_eq!(relative_to_roots("/other/a.flac", &roots(&["/music"])), None);
+        // « /music2 » n'est pas sous « /music ».
+        assert_eq!(relative_to_roots("/music2/a.flac", &roots(&["/music"])), None);
+        assert_eq!(relative_to_roots("/music", &roots(&["/music"])), None);
+        assert_eq!(relative_to_roots("/music/a.flac", &[]), None);
+        assert_eq!(relative_to_roots("/music/a.flac", &roots(&[""])), None);
+        // Casse comptée hors Windows.
+        assert_eq!(relative_to_roots("/Music/a.flac", &roots(&["/music"])), None);
+    }
+
+    #[test]
+    fn windows_paths_ignore_separators_and_case() {
+        let file = r"S:\Musique\Donald Fagen\Morph the Cat\01.flac";
+        assert_eq!(relative_to_roots(file, &roots(&[r"S:\Musique"])).as_deref(), Some("Donald Fagen/Morph the Cat/01.flac"));
+        assert_eq!(relative_to_roots(file, &roots(&[r"s:\musique\"])).as_deref(), Some("Donald Fagen/Morph the Cat/01.flac"));
+        assert_eq!(relative_to_roots(file, &roots(&["S:/Musique"])).as_deref(), Some("Donald Fagen/Morph the Cat/01.flac"));
+        assert_eq!(relative_to_roots(r"S:\a.flac", &roots(&[r"S:\"])).as_deref(), Some("a.flac"));
+        assert_eq!(relative_to_roots(r"\\NAS\music\Album\a.flac", &roots(&[r"\\nas\Music"])).as_deref(), Some("Album/a.flac"));
+        assert_eq!(relative_to_roots(r"S:\Musique2\a.flac", &roots(&[r"S:\Musique"])), None);
+    }
+
+    #[test]
+    fn a_cue_track_points_to_its_audio_file() {
+        let path = virtual_path::build(r"S:\Musique\Album\Album.flac", 3);
+        assert_eq!(relative_to_roots(fs_path(&path), &roots(&[r"S:\Musique"])).as_deref(), Some("Album/Album.flac"));
     }
 }

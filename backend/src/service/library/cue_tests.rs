@@ -521,14 +521,31 @@ async fn the_dlna_server_lists_each_track() {
 /// Subsonic annonce ce qu'il enverra : un FLAC au nom de la piste, sans la taille du fichier.
 #[tokio::test]
 async fn subsonic_describes_the_track_it_will_send() {
+    use crate::repository::library::library_dirs_repository::LibraryDirRepository;
     let b = Bench::new("subsonic").await;
-    b.write("Album.opus", &fixture("opus_cuesheet.opus"), 1);
+    b.write("Artiste/Album/Album.opus", &fixture("opus_cuesheet.opus"), 1);
     b.scan().await;
     let rows = b.rows().await;
-    let song = crate::controller::subsonic::song(&rows[1]);
-    assert_eq!((song["suffix"].as_str(), song["contentType"].as_str(), song["path"].as_str()), (Some("flac"), Some("audio/flac"), Some("Album - 02.flac")));
+    let roots = LibraryDirRepository::paths_of_profile(&b.pool, 1).await.unwrap();
+    let song = crate::controller::subsonic::song(&rows[1], &roots);
+    assert_eq!((song["suffix"].as_str(), song["contentType"].as_str(), song["path"].as_str()), (Some("flac"), Some("audio/flac"), Some("Artiste/Album/Album - 02.flac")));
+    // Hors des dossiers connus : le nom seul, jamais le chemin du serveur.
+    assert_eq!(crate::controller::subsonic::song(&rows[1], &[])["path"].as_str(), Some("Album - 02.flac"));
     assert!(song.get("size").is_none() && song.get("transcodedSuffix").is_none());
     assert_eq!(song["duration"].as_i64(), rows[1].duration.map(|d| d.round() as i64));
+}
+
+/// Subsonic donne le chemin sous le dossier de la bibliothèque : de quoi refaire l'arborescence.
+#[tokio::test]
+async fn subsonic_gives_the_path_under_the_library_folder() {
+    use crate::repository::library::library_dirs_repository::LibraryDirRepository;
+    let b = Bench::new("subsonic-path").await;
+    b.write("Donald Fagen/Morph the Cat/09 Reprise.wav", &wav(10), 1);
+    b.scan().await;
+    let roots = LibraryDirRepository::paths_of_profile(&b.pool, 1).await.unwrap();
+    let song = crate::controller::subsonic::song(&b.rows().await[0], &roots);
+    assert_eq!(song["path"].as_str(), Some("Donald Fagen/Morph the Cat/09 Reprise.wav"));
+    assert!(LibraryDirRepository::paths_of_profile(&b.pool, 2).await.unwrap().is_empty());
 }
 
 /// Les bornes lues à l'écoute sont celles que le scan a notées.

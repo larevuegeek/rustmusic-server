@@ -5,14 +5,14 @@ import Icon from "@iconify/svelte";
 import { untrack } from "svelte";
 import { page } from "$app/state";
 import { goto, invalidateAll } from "$app/navigation";
-import { t, lang } from "$lib/i18n/i18n";
+import { t, tc, lang } from "$lib/i18n/i18n";
 import { sendJson } from "$lib/api/json";
 import { liked } from "$lib/stores/playlist/like.store";
 import { settingsStore } from "$lib/stores/settings/settings.store";
 import { player } from "$lib/stores/player/player.store";
 import { popinStore } from "$lib/stores/ui/popin/popin.store";
 import { toasts } from "$lib/stores/ui/popin/toast/toast.store";
-import { ilYA, listenDuration, parseServerDate } from "$lib/utils/date";
+import { formatLongDate, ilYA, listenDuration, parseServerDate } from "$lib/utils/date";
 import { formatSize, formatNumber } from "$lib/utils/format";
 import { discOrder } from "$lib/utils/sortKey";
 import { rowsForPaths } from "$lib/utils/trackLocation";
@@ -116,7 +116,7 @@ const totalPistes = $derived(tags.totalPistes ?? (ordreAlbum.length || null));
 const longDate = (d: string | null | undefined) => {
   if (!d) return null;
   const x = parseServerDate(d);
-  return !x ? null : x.toLocaleDateString($lang, { day: "numeric", month: "long", year: "numeric" });
+  return !x ? null : formatLongDate(x, $lang);
 };
 const khz = (r: number) => `${(r / 1000).toLocaleString($lang, { maximumFractionDigits: 1 })} kHz`;
 const formatDsdRate = (r: number | null) => (r ? `${(r / 1_000_000).toLocaleString($lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MHz` : "?");
@@ -153,7 +153,7 @@ const audio = $derived(track ? [
 
 const ecoute = $derived.by(() => {
   if (!track?.play_count) return $t("track_view.never_played");
-  const fois = $t(track.play_count === 1 ? "track_view.played_once" : "track_view.played_n", { n: formatNumber(track.play_count) });
+  const fois = $tc(track.play_count, "track_view.played_once", "track_view.played_n", { n: formatNumber(track.play_count) });
   return track.last_played_at ? `${fois} · ${ilYA(track.last_played_at, $lang)}` : fois;
 });
 
@@ -416,7 +416,7 @@ const petitBouton = "h-8 pl-2 pr-2.5 shrink-0 flex items-center gap-1.5 rounded-
                 <small class="block text-[11px] font-bold tracking-widest uppercase text-(--rg-mu)">{$t("track_view.album")}</small>
                 <b class="block mt-0.75 truncate text-[17px] font-bold text-(--rg-tx)">{track.album ?? album?.title}</b>
                 <span class="block mt-0.5 text-[13px] text-(--rg-mu)">
-                  {[album?.year, `${formatNumber(n)} ${$t(n === 1 ? "library_head.tracks_one" : "library_head.tracks_n")}`, album?.total_duration ? listenDuration(album.total_duration, $t) : null].filter(Boolean).join(" · ")}
+                  {[album?.year, `${formatNumber(n)} ${$tc(n, "library_head.tracks_one", "library_head.tracks_n")}`, album?.total_duration ? listenDuration(album.total_duration, $t) : null].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <Icon icon="material-symbols:chevron-right-rounded" width="22" class="shrink-0 text-(--rg-mu2) group-hover:text-(--rg-tx)" />
@@ -433,7 +433,7 @@ const petitBouton = "h-8 pl-2 pr-2.5 shrink-0 flex items-center gap-1.5 rounded-
                 <b class="block mt-0.75 truncate text-[17px] font-bold text-(--rg-tx)">{artiste?.name ?? track.artist}</b>
                 {#if artiste}
                   <span class="block mt-0.5 text-[13px] text-(--rg-mu)">
-                    {formatNumber(artiste.total_albums)} {$t(artiste.total_albums === 1 ? "library_head.albums_one" : "library_head.albums_n")} · {formatNumber(artiste.total_tracks)} {$t(artiste.total_tracks === 1 ? "library_head.tracks_one" : "library_head.tracks_n")}
+                    {formatNumber(artiste.total_albums)} {$tc(artiste.total_albums, "library_head.albums_one", "library_head.albums_n")} · {formatNumber(artiste.total_tracks)} {$tc(artiste.total_tracks, "library_head.tracks_one", "library_head.tracks_n")}
                   </span>
                 {/if}
               </span>
@@ -473,7 +473,7 @@ const petitBouton = "h-8 pl-2 pr-2.5 shrink-0 flex items-center gap-1.5 rounded-
       <div class="flex flex-wrap items-end gap-3 mb-4">
         <div class="flex flex-col gap-1 min-w-0">
           <h2 class="text-[22px] font-extrabold tracking-[-0.01em] text-(--rg-tx)">{$t("track_view.same_album")}</h2>
-          <span class="text-[13px] text-(--rg-mu)">{track.album} · {formatNumber(ordreAlbum.length)} {$t("library_head.tracks_n")}</span>
+          <span class="text-[13px] text-(--rg-mu)">{track.album} · {formatNumber(ordreAlbum.length)} {$tc(ordreAlbum.length, "library_head.tracks_one", "library_head.tracks_n")}</span>
         </div>
         <span class="flex-1"></span>
         <a href={`/library/${libraryId}/albums/${track.album_id}`}

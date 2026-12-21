@@ -2,7 +2,7 @@
   // Panneau Filtres d'une fiche (genre, période, compositeur, mix, qualité, playlist) : comme les
   // listes, sans l'axe de la page. Compte en albums sur l'onglet Albums, en titres ailleurs.
   import { untrack } from "svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import { albumFormats, albumTiers, trackQuality } from "$lib/utils/quality";
   import FilterPanel from "$lib/components/library/filters/FilterPanel.svelte";
@@ -44,7 +44,7 @@
   const count = $derived(onAlbums ? albums.filter((a) => albumMatches(a, draft)).length : tracks.filter((x) => trackMatches(x, draft, albumOf(x))).length);
   const total = $derived(onAlbums ? albums.length : tracks.length);
   const unit = (n: number) =>
-    onAlbums ? (n === 1 ? $t("filters.n_albums_one") : $t("filters.n_albums", { n: formatNumber(n) })) : n === 1 ? $t("filters.n_tracks_one") : $t("filters.n_tracks", { n: formatNumber(n) });
+    onAlbums ? ($tc(n, "filters.n_albums_one", "filters.n_albums", { n: formatNumber(n) })) : $tc(n, "filters.n_tracks_one", "filters.n_tracks", { n: formatNumber(n) });
   const flip = (flag: Flag) => (draft.flags = toggleIn(draft.flags, flag));
 
   // Les clés de chaque élément, selon l'onglet.
@@ -81,11 +81,12 @@
 </script>
 
 <FilterPanel
-  summary={$t(onAlbums ? (count === 1 ? "filters.of_albums_one" : "filters.of_albums") : count === 1 ? "filters.of_tracks_one" : "filters.of_tracks",
-              { n: formatNumber(count), total: formatNumber(total) })}
+  summary={onAlbums
+    ? $tc(count, "filters.of_albums_one", "filters.of_albums", { n: formatNumber(count), total: formatNumber(total) })
+    : $tc(count, "filters.of_tracks_one", "filters.of_tracks", { n: formatNumber(count), total: formatNumber(total) })}
   applyLabel={onAlbums
-    ? count === 1 ? $t("filters.see_album_one") : $t("filters.see_albums", { n: formatNumber(count) })
-    : count === 1 ? $t("filters.see_track_one") : $t("filters.see_tracks", { n: formatNumber(count) })}
+    ? $tc(count, "filters.see_album_one", "filters.see_albums", { n: formatNumber(count) })
+    : $tc(count, "filters.see_track_one", "filters.see_tracks", { n: formatNumber(count) })}
   applyDisabled={count === 0}
   onclear={() => (draft = structuredClone(NO_FILTERS))}
   onapply={() => onapply(draft)}

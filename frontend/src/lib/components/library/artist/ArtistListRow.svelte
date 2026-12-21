@@ -1,7 +1,7 @@
 <script lang="ts">
 // Ligne d'artiste de la liste (0.4) : portrait (lecture au survol), nom, albums, titres, durée, actions.
 import Icon from "@iconify/svelte";
-import { t } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
 import SelectionCheck from "$lib/components/ui/selection/SelectionCheck.svelte";
 import LibraryItemMenu from "$lib/components/ui/contextmenu/LibraryItemMenu.svelte";
@@ -75,8 +75,8 @@ const chiffre = "text-right text-[13px] tabular-nums whitespace-nowrap text-(--r
 
     <p class="min-w-0 truncate text-base font-semibold text-(--rg-tx)">{artist.name}</p>
 
-    <span class={chiffre}><b class="font-medium text-(--rg-tx2)">{artist.total_albums}</b> {$t(artist.total_albums === 1 ? "library_head.albums_one" : "library_head.albums_n")}</span>
-    <span class="{chiffre} max-[900px]:hidden"><b class="font-medium text-(--rg-tx2)">{artist.total_tracks}</b> {$t(artist.total_tracks === 1 ? "library_head.tracks_one" : "library_head.tracks_n")}</span>
+    <span class={chiffre}><b class="font-medium text-(--rg-tx2)">{artist.total_albums}</b> {$tc(artist.total_albums, "library_head.albums_one", "library_head.albums_n")}</span>
+    <span class="{chiffre} max-[900px]:hidden"><b class="font-medium text-(--rg-tx2)">{artist.total_tracks}</b> {$tc(artist.total_tracks, "library_head.tracks_one", "library_head.tracks_n")}</span>
     <span class="{chiffre} max-[900px]:hidden">{artist.total_duration ? listenDuration(artist.total_duration, $t) : ""}</span>
 
     <div class="flex items-center justify-end gap-0.5 {selection.active ? 'invisible' : ''}">

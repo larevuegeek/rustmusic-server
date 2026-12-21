@@ -4,7 +4,7 @@
     import Icon from "@iconify/svelte";
     import { tick } from "svelte";
 
-    import { lang, t } from "$lib/i18n/i18n";
+    import { lang, t, tc } from "$lib/i18n/i18n";
     import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
     import NowPlayingCard from "$lib/components/player/NowPlayingCard.svelte";
     import QueuePast from "$lib/components/player/QueuePast.svelte";
@@ -101,7 +101,7 @@
         <div class="min-w-0">
             <h2 class="text-sm font-semibold text-white">{$t("queue_panel.title")}</h2>
             <div class="flex items-center gap-1.5 mt-0.5 text-[10px] text-white/60">
-                <span class="tabular-nums">{$t(total > 1 ? "queue_panel.tracks_n" : "queue_panel.tracks_one").replace("{n}", total.toLocaleString($lang))}{remaining >= 30 ? ` · ${listenDuration(remaining, $t)}` : ""}</span>
+                <span class="tabular-nums">{$tc(total, "queue_panel.tracks_one", "queue_panel.tracks_n", {}, true)}{remaining >= 30 ? ` · ${listenDuration(remaining, $t)}` : ""}</span>
                 <span class="inline-flex items-center gap-1 px-1.5 py-px rounded font-medium {STATUS[status].class}">
                     {#if status === "playing"}
                         <span class="relative flex h-1.5 w-1.5">
@@ -138,7 +138,7 @@
             <span class="text-[11px] font-bold uppercase tracking-[0.15em]">{$t("queue_panel.past")}</span>
             <Icon icon="lucide:chevron-down" width="14" class="transition-transform duration-200 {$queuePastOpen ? 'rotate-180' : ''}" />
         </span>
-        <span class="text-[11px] font-semibold tabular-nums text-white/55">{$t(past > 1 ? "queue_panel.upcoming_n" : "queue_panel.upcoming_one").replace("{n}", past.toLocaleString($lang))}</span>
+        <span class="text-[11px] font-semibold tabular-nums text-white/55">{$tc(past, "queue_panel.upcoming_one", "queue_panel.upcoming_n", {}, true)}</span>
     </button>
 {/if}
 
@@ -165,7 +165,7 @@
                 </h3>
             </div>
             <span class="text-[11px] font-semibold tabular-nums text-white/50">
-                {$t(upcoming.length > 1 ? "queue_panel.upcoming_n" : "queue_panel.upcoming_one").replace("{n}", upcoming.length.toLocaleString($lang))}
+                {$tc(upcoming.length, "queue_panel.upcoming_one", "queue_panel.upcoming_n", {}, true)}
             </span>
         </div>
 

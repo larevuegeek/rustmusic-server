@@ -2,7 +2,7 @@
   // Épisodes téléchargés sur le serveur pour ce profil (0.4), par émission : place occupée, écoute, suppression.
   import Icon from "@iconify/svelte";
   import { page } from "$app/state";
-  import { lang, t } from "$lib/i18n/i18n";
+  import { lang, t, tc } from "$lib/i18n/i18n";
   import { call } from "$lib/stores/podcast/podcast.store";
   import { player } from "$lib/stores/player/player.store";
   import { toasts } from "$lib/stores/ui/popin/toast/toast.store";
@@ -148,7 +148,7 @@
         <div class="flex flex-wrap items-end gap-x-10 gap-y-4">
           <div>
             <p class="text-[30px] font-extrabold leading-none tabular-nums text-(--rg-tx)">{formatNumber(liste.length)}</p>
-            <p class="mt-1.5 text-[13px] text-(--rg-mu)">{$t(liste.length === 1 ? "podcasts.episodes_one" : "podcasts.episodes_n")}</p>
+            <p class="mt-1.5 text-[13px] text-(--rg-mu)">{$tc(liste.length, "podcasts.episodes_one", "podcasts.episodes_n")}</p>
           </div>
           <div>
             <p class="text-[30px] font-extrabold leading-none tabular-nums text-(--rg-tx)">{taille(total)}</p>
@@ -211,7 +211,7 @@
                 <span class="block truncate text-[16.5px] font-extrabold text-(--rg-tx) group-hover:underline underline-offset-2">{g.titre}</span>
                 <span class="mt-0.5 flex items-center gap-2 text-[13px] text-(--rg-mu)">
                   <span class="w-2 h-2 shrink-0 rounded-full" style="background: {couleurDe.get(g.id) ?? 'var(--rg-mu2)'}"></span>
-                  {formatNumber(g.items.length)} {$t(g.items.length === 1 ? "podcasts.episodes_one" : "podcasts.episodes_n")} · {taille(g.size)}
+                  {formatNumber(g.items.length)} {$tc(g.items.length, "podcasts.episodes_one", "podcasts.episodes_n")} · {taille(g.size)}
                 </span>
               </span>
             </a>

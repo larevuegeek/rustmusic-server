@@ -4,7 +4,7 @@
 // (« Hi-Res », « 24/96 »). Dessous : albums · titres, puis les albums mixtes (tuile de
 // niveau) ou les artistes phares. Au survol : un mix de cent titres de ces albums.
 import Icon from "@iconify/svelte";
-import { t } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
 import { handleAlbumsMix } from "$lib/actions/library/PlayAction";
@@ -77,12 +77,12 @@ function mix(e: MouseEvent) {
 
     <div class="flex flex-col gap-0.75 px-0.5 min-w-0">
         <div class="flex gap-1.5 whitespace-nowrap text-[13px] text-(--rg-mu)">
-            <span><b class="font-semibold text-(--rg-tx2)">{formatNumber(albums.length)}</b> {$t(albums.length === 1 ? "library_head.albums_one" : "library_head.albums_n")}</span>
+            <span><b class="font-semibold text-(--rg-tx2)">{formatNumber(albums.length)}</b> {$tc(albums.length, "library_head.albums_one", "library_head.albums_n")}</span>
             <span>·</span>
-            <span><b class="font-semibold text-(--rg-tx2)">{formatNumber(titres)}</b> {$t(titres === 1 ? "library_head.tracks_one" : "library_head.tracks_n")}</span>
+            <span><b class="font-semibold text-(--rg-tx2)">{formatNumber(titres)}</b> {$tc(titres, "library_head.tracks_one", "library_head.tracks_n")}</span>
         </div>
         {#if mixed > 0}
-            <div class="truncate text-[12.5px] text-(--rg-mu2)">{mixed === 1 ? $t("quality_view.mixed_one") : $t("quality_view.mixed_n", { n: formatNumber(mixed) })}</div>
+            <div class="truncate text-[12.5px] text-(--rg-mu2)">{$tc(mixed, "quality_view.mixed_one", "quality_view.mixed_n", { n: formatNumber(mixed) })}</div>
         {:else if artistes}
             <div class="truncate text-[12.5px] text-(--rg-mu2)" title={artistes}>{artistes}</div>
         {/if}

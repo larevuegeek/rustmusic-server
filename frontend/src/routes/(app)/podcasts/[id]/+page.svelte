@@ -4,7 +4,8 @@
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { goto } from "$app/navigation";
-  import { lang, t } from "$lib/i18n/i18n";
+  import { lang, t, tc } from "$lib/i18n/i18n";
+  import { formatMonthYear } from "$lib/utils/date";
   import { formatNumber } from "$lib/utils/format";
   import { podcastStore, call } from "$lib/stores/podcast/podcast.store";
   import { podcastQueue } from "$lib/stores/podcast/podcastQueue.store";
@@ -68,7 +69,7 @@
       let g = groupes.at(-1);
       if (!g || g.cle !== cle) {
         const titre = cle
-          ? new Date(`${cle}-01T00:00:00Z`).toLocaleDateString($lang, { month: "long", year: "numeric", timeZone: "UTC" })
+          ? formatMonthYear(new Date(`${cle}-01T00:00:00Z`), $lang, "UTC")
           : $t("podcasts.undated");
         g = { cle, titre, items: [] };
         groupes.push(g);
@@ -179,7 +180,7 @@
       await load(id);
       toasts.push({
         type: "info",
-        title: n === 0 ? $t("podcasts.up_to_date") : `${formatNumber(n)} ${$t(n === 1 ? "podcasts.new_one" : "podcasts.new_n")}`,
+        title: n === 0 ? $t("podcasts.up_to_date") : `${formatNumber(n)} ${$tc(n, "podcasts.new_one", "podcasts.new_n")}`,
       });
     } catch (err) {
       toasts.push({ type: "error", title: $t("podcasts.error_refresh"), message: (err as Error).message });
@@ -260,9 +261,9 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <span class={pastille}><Icon icon="material-symbols:podcasts-rounded" width="15" />{formatNumber(podcast.episode_count)} {$t(podcast.episode_count === 1 ? "podcasts.episodes_one" : "podcasts.episodes_n")}</span>
+        <span class={pastille}><Icon icon="material-symbols:podcasts-rounded" width="15" />{formatNumber(podcast.episode_count)} {$tc(podcast.episode_count, "podcasts.episodes_one", "podcasts.episodes_n")}</span>
         {#if nonEcoutes > 0}
-          <span class={pastille}><span class="w-1.5 h-1.5 rounded-full bg-violet-500"></span>{$t(nonEcoutes === 1 ? "podcasts.unplayed_one" : "podcasts.unplayed_n").replace("{n}", formatNumber(nonEcoutes))}</span>
+          <span class={pastille}><span class="w-1.5 h-1.5 rounded-full bg-violet-500"></span>{$tc(nonEcoutes, "podcasts.unplayed_one", "podcasts.unplayed_n").replace("{n}", formatNumber(nonEcoutes))}</span>
         {/if}
         {#if podcast.latest_at}
           <span class={pastille}><Icon icon="material-symbols:schedule-outline-rounded" width="15" />{$t("podcasts.latest_on").replace("{date}", episodeDate(podcast.latest_at, $lang))}</span>

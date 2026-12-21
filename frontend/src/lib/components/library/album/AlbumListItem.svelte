@@ -2,7 +2,7 @@
 // Carte d'album de la grille (0.4) : pochette (menu, lecture au survol), titre, artiste · année, titres et qualités quand il y en a plusieurs.
 import Icon from "@iconify/svelte";
 import { goto } from "$app/navigation";
-import { t } from "$lib/i18n/i18n";
+import { t, tc } from "$lib/i18n/i18n";
 import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
 import SelectionCheck from "$lib/components/ui/selection/SelectionCheck.svelte";
 import QualityPlate from "$lib/components/ui/text/QualityPlate.svelte";
@@ -23,7 +23,7 @@ let contextMenu = $state<{ x: number; y: number } | null>(null);
 
 const selection = $derived($selectionStore);
 const isSelected = $derived(selection.groupes.has(groupKey("album", libraryId, album.id)));
-const titres = $derived(album.total_tracks === 1 ? $t("home.track_one") : $t("home.tracks_n", { n: album.total_tracks }));
+const titres = $derived($tc(album.total_tracks, "home.track_one", "home.tracks_n", { n: album.total_tracks }));
 
 // En mode sélection, la carte coche au lieu de naviguer ; le lien reste un lien (survol, clic milieu).
 function handleCardClick(e: MouseEvent) {

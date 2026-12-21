@@ -6,7 +6,7 @@
   import { goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/state";
   import Icon from "@iconify/svelte";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import { formatSize, formatNumber } from "$lib/utils/format";
   import { forgetLocations } from "$lib/utils/trackLocation";
@@ -133,13 +133,12 @@
   }
 
   const descDossiers = $derived(
-    [dirs.length === 1 ? $t("library_head.dirs_one") : $t("library_head.dirs_n", { n: dirs.length }), taille ? formatSize(taille) : ""].filter(Boolean).join(" · "),
+    [$tc(dirs.length, "library_head.dirs_one", "library_head.dirs_n", { n: dirs.length }), taille ? formatSize(taille) : ""].filter(Boolean).join(" · "),
   );
   const descPochettes = $derived(
     sansPochette === null ? $t("library_head.covers_desc")
       : sansPochette === 0 ? $t("library_head.covers_ok")
-      : sansPochette === 1 ? $t("library_head.covers_missing_one")
-      : $t("library_head.covers_missing_n", { n: formatNumber(sansPochette) }),
+      : $tc(sansPochette, "library_head.covers_missing_one", "library_head.covers_missing_n", { n: formatNumber(sansPochette) }),
   );
 </script>
 
@@ -151,7 +150,7 @@
   <span class="flex-1 min-w-0">
     <span class="block truncate text-sm font-bold">{library.name}</span>
     <span class="block mt-0.5 truncate font-mono text-[11px] text-(--rg-mu)" title={dirs.map((d) => d.path).join("\n")}>
-      {dirs.length === 1 ? dirs[0].path : dirs.length > 1 ? $t("library_head.dirs_n", { n: dirs.length }) : ""}
+      {dirs.length === 1 ? dirs[0].path : dirs.length > 1 ? $tc(dirs.length, "library_head.dirs_one", "library_head.dirs_n", { n: dirs.length }) : ""}
     </span>
   </span>
   <span class="shrink-0 flex items-center gap-1.5 px-2 py-0.75 rounded-[10px] text-[11px] font-semibold whitespace-nowrap

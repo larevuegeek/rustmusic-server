@@ -4,7 +4,7 @@
   // Les genres cochés deviennent des pastilles dans le champ. Entrée sans ligne choisie :
   // filtre sur le texte, comme avant.
   import Icon from "@iconify/svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import CoverImg from "$lib/components/ui/image/CoverImg.svelte";
   import { highlight, searchGenres } from "$lib/utils/genreFilter";
@@ -73,7 +73,7 @@
     if (open && root && !root.contains(e.target as Node)) open = false;
   }
 
-  const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${$t(n === 1 ? one : many)}`;
+  const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${$tc(n, one, many)}`;
   const k = "font-mono text-[10.5px] font-semibold px-1.5 py-px rounded-[5px] border border-(--rg-bd) text-(--rg-tx2) mr-1";
 </script>
 
@@ -112,9 +112,9 @@
                 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)]">
       <div class="flex items-center justify-between px-4 pt-3 pb-2 text-[11.5px] font-semibold text-(--rg-mu2)">
         <span>{query.trim()
-          ? $t(results.length === 1 ? "genres_view.search_match_one" : "genres_view.search_match", { n: formatNumber(results.length), q: query.trim() })
+          ? $tc(results.length, "genres_view.search_match_one", "genres_view.search_match", { n: formatNumber(results.length), q: query.trim() })
           : plural(genres.length, "library_head.genres_one", "library_head.genres_n")}</span>
-        {#if picked.length}<span>{$t(picked.length === 1 ? "genres_view.picked_one" : "genres_view.picked_n", { n: picked.length })}</span>{/if}
+        {#if picked.length}<span>{$tc(picked.length, "genres_view.picked_one", "genres_view.picked_n", { n: picked.length })}</span>{/if}
       </div>
       <div bind:this={listEl} class="max-h-[min(400px,55vh)] overflow-y-auto scrollbar-app pb-1.5">
         {#each results as g, i (g.name)}
@@ -151,7 +151,7 @@
         <span class="max-sm:hidden"><span class={k}>{$t("genres_view.key_esc")}</span>{$t("genres_view.key_close")}</span>
         {#if picked.length}
           <button type="button" class="ml-auto font-bold text-(--rg-gtx) cursor-pointer hover:underline" onclick={() => (open = false)}>
-            {$t(picked.length === 1 ? "genres_view.see_one" : "genres_view.see_n", { n: picked.length })}
+            {$tc(picked.length, "genres_view.see_one", "genres_view.see_n", { n: picked.length })}
           </button>
         {/if}
       </div>

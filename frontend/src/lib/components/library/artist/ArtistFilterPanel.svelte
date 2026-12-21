@@ -5,7 +5,7 @@
   // (leurs titres ne sont pas rattachés à un artiste).
   import { untrack } from "svelte";
   import Icon from "@iconify/svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import FilterPanel from "$lib/components/library/filters/FilterPanel.svelte";
   import FilterSection from "$lib/components/library/filters/FilterSection.svelte";
@@ -43,7 +43,7 @@
 
   let draft = $state<ListFilters>(untrack(() => structuredClone($state.snapshot(filters)) as ListFilters));
   const flip = (flag: Flag) => (draft.flags = toggleIn(draft.flags, flag));
-  const nArtistes = (n: number) => (n === 1 ? $t("filters.n_artists_one") : $t("filters.n_artists", { n: formatNumber(n) }));
+  const nArtistes = (n: number) => ($tc(n, "filters.n_artists_one", "filters.n_artists", { n: formatNumber(n) }));
 
   const pret = $derived(!trackFilters || facets !== null);
   const combosDe = (a: Row): ArtistCombo[] => (a.id && facets?.artists[a.id]) || [];
@@ -74,8 +74,8 @@
 </script>
 
 <FilterPanel
-  summary={$t(count === 1 ? "filters.of_artists_one" : "filters.of_artists", { n: formatNumber(count), total: formatNumber(artists.length) })}
-  applyLabel={count === 1 ? $t("filters.see_artist_one") : $t("filters.see_artists", { n: formatNumber(count) })}
+  summary={$tc(count, "filters.of_artists_one", "filters.of_artists", { n: formatNumber(count), total: formatNumber(artists.length) })}
+  applyLabel={$tc(count, "filters.see_artist_one", "filters.see_artists", { n: formatNumber(count) })}
   applyDisabled={!pret || count === 0}
   onclear={() => (draft = structuredClone(NO_FILTERS))}
   onapply={() => onapply(draft)}
@@ -91,7 +91,7 @@
     <SizeSlider {steps} min={draft.min} onchange={(m) => (draft.min = m)} title={$t("filters.hide_small_artists")} aria={$t("filters.min_albums_aria")}
                 keepText={(n) => $t("filters.keep_albums", { n: formatNumber(n) })} endText={(n) => $t("filters.end_albums", { n: formatNumber(n) })}>
       <div class="text-(--rg-tx2)">
-        <b class="text-(--rg-tx)">{formatNumber(gardes)}</b> {$t(gardes === 1 ? "filters.kept_artist_one" : "filters.kept_artists")}{#if masques.length}
+        <b class="text-(--rg-tx)">{formatNumber(gardes)}</b> {$tc(gardes, "filters.kept_artist_one", "filters.kept_artists")}{#if masques.length}
           · <b class="text-(--rg-tx)">{formatNumber(masques.length)}</b> {$t("genres_view.hidden")}{/if}
       </div>
       <div class="truncate text-(--rg-mu)" title={masquesTexte}>{masquesTexte}</div>

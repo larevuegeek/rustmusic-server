@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.17] - 2026-12-21
+
+### Added
+
+- Russian interface («Русский»), chosen in Settings or from the browser language. Counts
+  follow the three Russian plural forms (1 трек, 3 трека, 5 треков, 21 трек) and months take
+  the right case in dates. Russia joins the podcast countries. Thanks to @lsnsk for the
+  request.
+
+### Changed
+
+- Subsonic API: a song's `path` is now its path inside the library folder
+  (`Artist/Album/01.flac`) instead of the file name alone, so apps that browse by folder show
+  the real tree. Each CUE track appears in its album folder under its own name.
+- Sidebar tiles with a long label use a slightly smaller font so the label fits.
+
+### Fixed
+
+- Adding a selection to a playlist: a refused track no longer fails silently. The first error
+  is shown, and when nothing could be added the selection stays for another try.
+
 ## [0.5.16] - 2026-12-18
 
 ### Added

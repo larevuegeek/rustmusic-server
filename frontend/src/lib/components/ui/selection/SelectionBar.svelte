@@ -6,7 +6,7 @@
   import { fly } from "svelte/transition";
   import { goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/state";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import { selectionStore } from "$lib/stores/library/selection.store";
   import { tagWorkshop } from "$lib/stores/library/tagWorkshop.store";
@@ -27,7 +27,7 @@
 
   /** « 1 morceau » / « n morceaux », nombre au format de la langue. */
   function count(n: number, one: string, many: string, extra: Record<string, string> = {}): string {
-    return $t(n === 1 ? one : many, { n: n.toLocaleString($lang), ...extra });
+    return $tc(n, one, many, { n: n.toLocaleString($lang), ...extra });
   }
 
   function handlePlayAll() {
@@ -89,13 +89,18 @@
     if (tracks.length === 0) return;
     showPlaylistMenu = false;
     busy = true;
-    // Un par un : un doublon refusé n'arrête pas les autres
+    // Un par un : un refus n'arrête pas les autres, le premier est montré
     let added = 0;
+    let failure: string | null = null;
     for (const track of tracks) {
-      const { result } = await sendJson(`/api/playlists/${pl.id}/tracks`, "POST", { track_id: track.id });
+      const { result, error } = await sendJson(`/api/playlists/${pl.id}/tracks`, "POST", { track_id: track.id });
       if (result?.valid) added++;
+      else failure ??= error ?? Object.values(result?.errors ?? {})[0] ?? "";
     }
     busy = false;
+    if (failure !== null) toasts.push({ type: "error", title: $t("notify.error"), message: failure });
+    // Rien d'ajouté : pas de succès annoncé, la sélection reste pour réessayer
+    if (added === 0) return;
     await invalidateAll();
     toasts.push({ type: "success", title: $t("notify.added"), message: count(added, "notify.added_to_one", "notify.added_to_n", { name: pl.name }) });
     selectionStore.stop();

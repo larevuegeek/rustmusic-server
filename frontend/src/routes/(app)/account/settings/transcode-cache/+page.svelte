@@ -6,7 +6,7 @@
     import Icon from "@iconify/svelte";
     import { untrack } from "svelte";
 
-    import { t } from "$lib/i18n/i18n";
+    import { t, tc } from "$lib/i18n/i18n";
     import { sendJson } from "$lib/api/json";
     import { sendOrToast } from "$lib/api/notify";
     import { formatSize } from "$lib/utils/format";
@@ -137,7 +137,7 @@
         cache && cache.settings.max_bytes > 0 ? Math.min(100, (cache.usage.bytes / cache.settings.max_bytes) * 100) : 0,
     );
     const pages = $derived(cache ? Math.max(1, Math.ceil(cache.entries.total / cache.entries.per_page)) : 1);
-    const plural = (count: number, one: string, many: string) => $t(count > 1 ? many : one, { count });
+    const plural = (count: number, one: string, many: string) => $tc(count, one, many, { count }, true);
 
     function details(entry: TranscodeCacheEntry): string {
         const parts = [entry.format.toUpperCase()];

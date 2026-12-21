@@ -3,7 +3,7 @@
   import Icon from "@iconify/svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import { refreshPlaylists, removePlaylist } from "$lib/actions/playlist/PlaylistAction";
   import { popinStore } from "$lib/stores/ui/popin/popin.store";
@@ -63,7 +63,7 @@
 </script>
 
 <PlaylistFields bind:name bind:description bind:colorIndex bind:iconIndex
-                apercuNom={depart.name} apercuSous="{n === 1 ? $t('home.track_one') : $t('home.tracks_n').replace('{n}', String(n))} · {$t('home.playlist')}"
+                apercuNom={depart.name} apercuSous="{$tc(n, 'home.track_one', 'home.tracks_n', { n: String(n) })} · {$t('home.playlist')}"
                 namePlaceholder={$t("popins.playlist_name")} error={errorName} disabled={isSubmitting} onsubmit={submit} />
 
 <PlaylistPopinFooter bleed cancelLabel={$t("common.cancel")} oncancel={() => popinStore.close()} cancelDisabled={isSubmitting}

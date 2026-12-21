@@ -4,7 +4,7 @@
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import Icon from "@iconify/svelte";
-  import { t, lang } from "$lib/i18n/i18n";
+  import { t, tc, lang } from "$lib/i18n/i18n";
   import { sendJson } from "$lib/api/json";
   import { ilYA, listenDuration } from "$lib/utils/date";
   import { formatSize, formatNumber } from "$lib/utils/format";
@@ -102,7 +102,7 @@
     </h1>
     <div class="flex flex-wrap items-baseline gap-x-4.5 gap-y-1.5 text-sm text-(--rg-mu)">
       {#each chiffres as c (c.un)}
-        <span class="whitespace-nowrap"><b class="font-bold text-(--rg-tx)">{formatNumber(c.n)}</b> {$t(c.n === 1 ? c.un : c.plusieurs)}</span>
+        <span class="whitespace-nowrap"><b class="font-bold text-(--rg-tx)">{formatNumber(c.n)}</b> {$tc(c.n, c.un, c.plusieurs)}</span>
       {/each}
       {#if $libraryHeader.chiffres}
         <!-- La page donne ses propres chiffres. -->

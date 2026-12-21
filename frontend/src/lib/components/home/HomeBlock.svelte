@@ -4,7 +4,7 @@
   // (bord droit) et de hauteur (bord bas, double-clic : automatique), bulle du geste.
   import Icon from "@iconify/svelte";
   import type { Snippet } from "svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { SIZES, span as spanOf, type Size } from "$lib/config/homeLayout";
   import type { HomeWidget } from "$lib/config/homeWidgets";
   import { isButtonShown, toggleShown } from "$lib/config/shownButtons";
@@ -56,7 +56,7 @@
   function sizeTitle(s: Size): string {
     const n = spanOf(s, cols);
     if (s === "XL") return $t("home.size_full");
-    return n === 1 ? $t("home.size_s") : $t("home.size_n").replace("{n}", String(n));
+    return $tc(n, "home.size_s", "home.size_n", { n: String(n) });
   }
 
   // Les blocs dont le titre porte une phrase : un bouton l'affiche ou la masque, pour

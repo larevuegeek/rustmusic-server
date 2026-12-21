@@ -3,7 +3,7 @@
 import Icon from "@iconify/svelte";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
-import { t, lang } from "$lib/i18n/i18n";
+import { t, tc, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
 import { sendJson } from "$lib/api/json";
 import { handleTracksPlay } from "$lib/actions/library/PlayAction";
@@ -98,7 +98,7 @@ const interpretes = $derived.by((): Artist[] => {
   return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => parId.get(id)).filter((a): a is Artist => !!a);
 });
 
-const plural = (n: number, un: string, n_: string) => $t(n === 1 ? un : n_);
+const plural = (n: number, un: string, n_: string) => $tc(n, un, n_);
 const duree = $derived(tracks.reduce((s, x) => s + (x.duration ?? 0), 0));
 
 // ─── Tous les titres (affichés par lots de 200) ───

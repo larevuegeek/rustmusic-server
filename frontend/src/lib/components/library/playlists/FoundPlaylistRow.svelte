@@ -1,7 +1,7 @@
 <script lang="ts">
   // Une liste trouvée sur le disque : sa case, sa mosaïque et la part de ses titres retrouvés.
   import Icon from "@iconify/svelte";
-  import { t } from "$lib/i18n/i18n";
+  import { t, tc } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import CoverMosaic from "$lib/components/ui/image/CoverMosaic.svelte";
   import type { FoundList } from "$lib/types/response/playlist";
@@ -13,8 +13,7 @@
   const state = $derived(
     empty ? $t("found_playlists.none")
       : complete ? $t("found_playlists.all_found")
-      : list.found === 1 ? $t("found_playlists.some_one")
-      : $t("found_playlists.some_n", { n: formatNumber(list.found) }),
+      : $tc(list.found, "found_playlists.some_one", "found_playlists.some_n", { n: formatNumber(list.found) }),
   );
 </script>
 
@@ -35,7 +34,7 @@
     <span class="block mt-0.5 truncate text-[13px] text-(--rg-mu)" title={list.file}>{list.file}</span>
   </span>
   <span class="shrink-0 flex flex-col items-end">
-    <span class="text-[14.5px] font-semibold">{list.total === 1 ? $t("home.track_one") : $t("home.tracks_n", { n: formatNumber(list.total) })}</span>
+    <span class="text-[14.5px] font-semibold">{$tc(list.total, "home.track_one", "home.tracks_n", { n: formatNumber(list.total) })}</span>
     <span class="mt-0.5 text-[13px] {complete ? 'text-(--rg-mu)' : 'text-(--rg-am)'}">{state}</span>
     <span class="mt-1.5 w-30 max-sm:w-20 h-1 rounded-full overflow-hidden bg-(--rg-bd2)">
       <span class="block h-1 rounded-full {complete ? 'bg-(--rg-g)' : 'bg-(--rg-am)'}" style:width="{(100 * list.found) / Math.max(1, list.total)}%"></span>

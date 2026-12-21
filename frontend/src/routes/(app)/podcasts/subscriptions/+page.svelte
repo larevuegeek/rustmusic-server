@@ -2,7 +2,7 @@
   // Tous les podcasts suivis par le profil (0.4) : filtre, tri, grille.
   import Icon from "@iconify/svelte";
   import { page } from "$app/state";
-  import { lang, t } from "$lib/i18n/i18n";
+  import { lang, t, tc } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import { podcastStore } from "$lib/stores/podcast/podcast.store";
   import { readPodcastSort, writePodcastSort, sortPodcasts, podcastSortOptions, type PodcastSort } from "$lib/utils/podcastSort";
@@ -38,7 +38,7 @@
     <div class="flex-[1_1_240px] min-w-60">
       <a href="/podcasts" class="text-xs font-bold uppercase tracking-widest text-(--rg-mu) hover:text-(--rg-tx)">{$t("podcasts.title")}</a>
       <h1 class="mt-0.5 mb-1.5 text-[34px] max-sm:text-2xl font-extrabold tracking-[-0.02em] leading-tight text-(--rg-tx)">{$t("podcasts.my_podcasts")}</h1>
-      <p class="text-sm text-(--rg-mu)"><b class="font-bold text-(--rg-tx)">{formatNumber(podcasts.length)}</b> {$t(podcasts.length === 1 ? "podcasts.count_one" : "podcasts.count_n")}</p>
+      <p class="text-sm text-(--rg-mu)"><b class="font-bold text-(--rg-tx)">{formatNumber(podcasts.length)}</b> {$tc(podcasts.length, "podcasts.count_one", "podcasts.count_n")}</p>
     </div>
   </div>
 

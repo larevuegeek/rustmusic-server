@@ -7,11 +7,11 @@ const PODCAST_COUNTRIES = [
   "DE", "AT",
   "ES", "MX", "AR",
   "IT",
-  "PT", "BR", "NL", "SE", "NO", "DK", "FI", "PL", "JP", "IN",
+  "PT", "BR", "NL", "SE", "NO", "DK", "FI", "PL", "RU", "JP", "IN",
 ];
 
 /** Pays par défaut d'une langue de l'appli, quand le navigateur ne dit rien d'utile. */
-const BY_LANGUAGE: Record<string, string> = { fr: "FR", en: "US", de: "DE", es: "ES", it: "IT" };
+const BY_LANGUAGE: Record<string, string> = { fr: "FR", en: "US", de: "DE", es: "ES", it: "IT", ru: "RU" };
 
 /**
  * Pays retenu : le réglage s'il y en a un ; sinon la région du navigateur si sa langue est
@@ -33,7 +33,7 @@ const FLAGS: Record<string, string> = {
   US: "circle-flags:us", GB: "circle-flags:gb", IE: "circle-flags:ie", AU: "circle-flags:au", NZ: "circle-flags:nz",
   DE: "circle-flags:de", AT: "circle-flags:at", ES: "circle-flags:es", MX: "circle-flags:mx", AR: "circle-flags:ar",
   IT: "circle-flags:it", PT: "circle-flags:pt", BR: "circle-flags:br", NL: "circle-flags:nl", SE: "circle-flags:se",
-  NO: "circle-flags:no", DK: "circle-flags:dk", FI: "circle-flags:fi", PL: "circle-flags:pl", JP: "circle-flags:jp",
+  NO: "circle-flags:no", DK: "circle-flags:dk", FI: "circle-flags:fi", PL: "circle-flags:pl", RU: "circle-flags:ru", JP: "circle-flags:jp",
   IN: "circle-flags:in",
 };
 

@@ -4,7 +4,7 @@
   import Icon from "@iconify/svelte";
   import { goto } from "$app/navigation";
   import { fade, scale } from "svelte/transition";
-  import { lang, t } from "$lib/i18n/i18n";
+  import { lang, t, tc } from "$lib/i18n/i18n";
   import { formatNumber } from "$lib/utils/format";
   import { podcastStore } from "$lib/stores/podcast/podcast.store";
   import { podcastPreview } from "$lib/stores/podcast/podcastPreview.store";
@@ -113,7 +113,7 @@
 
             <div class="mt-3 flex flex-wrap gap-1.5">
               {#if apercu}
-                <span class={pastille}><Icon icon="material-symbols:podcasts-rounded" width="14" />{formatNumber(apercu.episode_count)} {$t(apercu.episode_count === 1 ? "podcasts.episodes_one" : "podcasts.episodes_n")}</span>
+                <span class={pastille}><Icon icon="material-symbols:podcasts-rounded" width="14" />{formatNumber(apercu.episode_count)} {$tc(apercu.episode_count, "podcasts.episodes_one", "podcasts.episodes_n")}</span>
               {/if}
               {#if derniere}
                 <span class={pastille}><Icon icon="material-symbols:schedule-outline-rounded" width="14" />{episodeDate(derniere, $lang)}</span>

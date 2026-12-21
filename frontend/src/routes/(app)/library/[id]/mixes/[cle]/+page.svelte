@@ -6,9 +6,9 @@ import { page } from "$app/state";
 import { goto } from "$app/navigation";
 import { untrack } from "svelte";
 import Icon from "@iconify/svelte";
-import { t, lang } from "$lib/i18n/i18n";
+import { t, tc, lang } from "$lib/i18n/i18n";
 import { formatNumber } from "$lib/utils/format";
-import { listenDuration } from "$lib/utils/date";
+import { formatDayMonth, listenDuration } from "$lib/utils/date";
 import { genreBars, eraBars, yearSpan } from "$lib/utils/trackBreakdown";
 import { versions } from "$lib/stores/library/versions.store";
 import { trackTier, type PalierPiste } from "$lib/utils/audioFormat";
@@ -105,10 +105,10 @@ const tries = $derived(sortTracks(tracks, tri, sens));
 // ─── Chiffres ───
 const apercu = $derived(liste ? preview(liste, $t) : null);
 const pochettes = $derived(apercu?.pochettes ?? []);
-const plural = (n: number, un: string, n_: string) => $t(n === 1 ? un : n_);
+const plural = (n: number, un: string, n_: string) => $tc(n, un, n_);
 const duree = $derived(tracks.reduce((s, x) => s + (x.duration ?? 0), 0));
 const periode = $derived(yearSpan(tracks));
-const jour = $derived(new Date().toLocaleDateString($lang, { day: "numeric", month: "long" }));
+const jour = $derived(formatDayMonth(new Date(), $lang));
 
 // ─── Dans ce tirage : genres, époques, qualité ───
 const genres = $derived(genreBars(tracks, libraryId));
