@@ -15,7 +15,7 @@ use std::io::BufReader;
 use std::path::Path;
 
 use karbon_audio::tags::{
-    load_picture, read_tags, write_tags, Picture, PictureData, PictureKind, TagKey, Tags, WriteOptions,
+    load_picture, read_tags, write_tags, Id3v2Version, Picture, PictureData, PictureKind, TagKey, Tags, WriteOptions,
 };
 
 use crate::core::audio_metadata::injector::edit::{ExistingImage, FieldEdit, ImageSource, TagEdit};
@@ -167,7 +167,8 @@ pub fn apply(path: &Path, edit: &TagEdit) -> Result<(), InjectError> {
         }
     }
 
-    write_tags(path, &tags, &WriteOptions::default())?;
+    // Version ID3v2 du fichier gardée : une 2.3 reste lisible par les vieux lecteurs.
+    write_tags(path, &tags, &WriteOptions { id3v2_version: Id3v2Version::Original, ..WriteOptions::default() })?;
     Ok(())
 }
 
@@ -256,6 +257,31 @@ mod tests {
         assert_eq!(pictures.len(), 1);
         assert_eq!(pictures[0].1.kind, PictureKind::FrontCover);
         let _ = std::fs::remove_file(path);
+    }
+
+    /// La version ID3v2 d'un MP3 est gardée ; 2.3 pour un fichier sans tag.
+    #[test]
+    fn an_mp3_keeps_its_id3v2_version() {
+        // Trames MPEG-1 Layer III, 128 kb/s, 44,1 kHz : 417 octets chacune.
+        let frame: Vec<u8> = [0xFF, 0xFB, 0x90, 0x00].into_iter().chain(std::iter::repeat_n(0, 413)).collect();
+        let audio = frame.repeat(8);
+        for (before, after) in [(Some(Id3v2Version::V23), 3), (Some(Id3v2Version::V24), 4), (None, 3)] {
+            let path = std::env::temp_dir().join(format!("rm_inject_{}_id3_{before:?}.mp3", std::process::id()));
+            std::fs::write(&path, &audio).unwrap();
+            if let Some(version) = before {
+                let mut tags = Tags::default();
+                tags.set(TagKey::Artist, "Artiste");
+                write_tags(&path, &tags, &WriteOptions { id3v2_version: version, ..WriteOptions::default() }).unwrap();
+            }
+            apply(&path, &TagEdit { title: FieldEdit::Set("Été".into()), ..Default::default() }).unwrap();
+            let bytes = std::fs::read(&path).unwrap();
+            assert_eq!((&bytes[..3], bytes[3]), (&b"ID3"[..], after), "{before:?}");
+            assert!(bytes.ends_with(&audio), "son intact");
+            let tags = read_tags(&path).unwrap();
+            assert_eq!(tags.get(&TagKey::Title), Some("Été"));
+            assert_eq!(tags.get(&TagKey::Artist), before.map(|_| "Artiste"));
+            let _ = std::fs::remove_file(path);
+        }
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! Bornes d'une piste dans son fichier, en trames de 1/75 s, gardées dans `library_cache.extra_tags`.
 
+use karbon_audio::decoder::TrackRange;
 use serde::{Deserialize, Serialize};
 
 use super::model::{CueTrack, FRAMES_PER_SECOND};
@@ -9,6 +10,12 @@ pub struct CueBounds {
     pub start: u64,
     /// Absente : jusqu'à la fin du fichier.
     pub end: Option<u64>,
+}
+
+impl From<CueBounds> for TrackRange {
+    fn from(bounds: CueBounds) -> Self {
+        Self { start: bounds.start, end: bounds.end }
+    }
 }
 
 #[derive(Serialize, Deserialize)]

@@ -29,16 +29,41 @@ pub fn of(track: &TrackRef) -> io::Result<Option<CueBounds>> {
     find(&path).map(Some)
 }
 
-pub fn find(path: &str) -> io::Result<CueBounds> {
-    #[cfg(test)]
-    if let Some(known) = tests_registry().lock().unwrap().get(path) {
-        return Ok(*known);
+fn find(path: &str) -> io::Result<CueBounds> {
+    if let Some(bounds) = known(path) {
+        return Ok(bounds);
     }
-    let (handle, pool) = CONTEXT.get().ok_or_else(|| io::Error::other("Base non prête"))?;
-    let tags = handle.block_on(LibraryCacheRepository::find_extra_tags(pool, path)).map_err(io::Error::other)?;
+    let (handle, pool) = context()?;
+    handle.block_on(stored(pool, path))
+}
+
+/// Les bornes d'une piste, depuis une tâche async.
+pub async fn load(path: &str) -> io::Result<CueBounds> {
+    if let Some(bounds) = known(path) {
+        return Ok(bounds);
+    }
+    stored(&context()?.1, path).await
+}
+
+fn context() -> io::Result<&'static (Handle, SqlitePool)> {
+    CONTEXT.get().ok_or_else(|| io::Error::other("Base non prête"))
+}
+
+async fn stored(pool: &SqlitePool, path: &str) -> io::Result<CueBounds> {
+    let tags = LibraryCacheRepository::find_extra_tags(pool, path).await.map_err(io::Error::other)?;
     tags.as_deref()
         .and_then(CueBounds::from_extra_tags)
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("Piste CUE inconnue : {path}")))
+}
+
+#[cfg(not(test))]
+fn known(_: &str) -> Option<CueBounds> {
+    None
+}
+
+#[cfg(test)]
+fn known(path: &str) -> Option<CueBounds> {
+    tests_registry().lock().unwrap().get(path).copied()
 }
 
 /// Les bornes des tests, chacun sur ses propres chemins (pas de base commune).

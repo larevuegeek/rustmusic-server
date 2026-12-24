@@ -56,7 +56,6 @@ fn station(url: &str, favorites: Vec<RadioView>, recent: Vec<RadioRecent>) -> Op
             tags: f.tags.clone(),
             codec: f.codec.clone(),
             bitrate: f.bitrate,
-            reduced_quality: f.reduced_quality,
             played_at: f.last_played_at.clone().unwrap_or_default(),
         };
         return Some(ResumeMedia::Radio { radio, radio_id: Some(f.id) });

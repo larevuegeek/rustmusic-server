@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use karbon_audio::dsp::EqualizerSettings;
 use karbon_audio::output::{OutputDevice, OutputOptions, list_output_devices};
-use karbon_audio::player::{AudioPlayer, PlayerOptions, QualityProfile, ReplayGainSettings};
+use karbon_audio::player::{AudioPlayer, PlayerOptions, QualityProfile, ReplayGainSettings, system_opener};
 use karbon_audio::resampler::ResamplerQuality;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -142,9 +142,9 @@ impl LocalOutputService {
             return Ok(player);
         }
         let options = Self::settings(pool).await.player_options();
-        // Les radios et les pistes CUE passent par le serveur : le lecteur lui demande leur flux.
-        let sources = super::track_sources::provider();
-        let player = tokio::task::spawn_blocking(move || AudioPlayer::with_sources(options, sources))
+        // Les radios passent par le serveur : le lecteur lui demande leur flux.
+        let sources = super::local_radio::sources();
+        let player = tokio::task::spawn_blocking(move || AudioPlayer::with_output(options, system_opener(), sources))
             .await
             .map_err(|e| e.to_string())?
             .map_err(|e| format!("Sortie audio indisponible : {e}"))?;

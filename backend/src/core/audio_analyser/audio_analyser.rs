@@ -226,3 +226,17 @@ pub fn to_audio_file(track: &LibraryTrack, with_cover: bool) -> AudioFile {
         tags,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Un AC-3 brut n'annonce pas sa durée : elle est estimée d'après ses premières trames.
+    #[test]
+    fn a_raw_ac3_file_has_a_duration_and_a_bitrate() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ac3_51.ac3");
+        let audio = AudioAnalyser::analyse_for_scan(&path).unwrap();
+        assert!(audio.duration > 0.0 && audio.bitrate > 0, "{} s, {} kb/s", audio.duration, audio.bitrate);
+        assert_eq!(audio.channels, 6);
+    }
+}

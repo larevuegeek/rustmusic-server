@@ -83,7 +83,7 @@ impl Read for CueStream {
 }
 
 /// PCM d'un DSD converti : 88,2 kHz pour le DSD64, 176,4 kHz au-delà.
-pub fn dsd_pcm_rate(spec: AudioSpec) -> u32 {
+fn dsd_pcm_rate(spec: AudioSpec) -> u32 {
     if spec.sample_rate > 3_072_000 { 176_400 } else { 88_200 }
 }
 

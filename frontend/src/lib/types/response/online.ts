@@ -83,7 +83,7 @@ export type Episode = {
 export type LatestEpisode = Episode & { podcast_title: string; cover_path: string | null; new_count: number };
 
 // Une version du flux d'une station.
-export type StreamVariant = { stream_url: string; codec: string | null; bitrate: number | null; reduced_quality: boolean };
+export type StreamVariant = { stream_url: string; codec: string | null; bitrate: number | null };
 
 export type Chapter = { start: number; title: string; url?: string };
 
@@ -97,7 +97,6 @@ export type RadioStation = {
     tags: string[];
     codec: string | null;
     bitrate: number | null;
-    reduced_quality: boolean;
     variants: StreamVariant[];
 };
 
@@ -114,7 +113,6 @@ export type SavedRadio = {
     tags: string;
     codec: string | null;
     bitrate: number | null;
-    reduced_quality: boolean;
 };
 
 export type RadioTitle = { id: number; station: string; stream_url: string; title: string; played_at: string; logo_path: string | null };

@@ -178,7 +178,6 @@
             <Icon icon={actif ? "material-symbols:check-rounded" : "material-symbols:graphic-eq-rounded"} width="17"
                   class={actif ? "text-rose-600 dark:text-rose-300" : "opacity-60"} />
             <span class="flex-1 min-w-0 truncate">{label(v)}</span>
-            {#if v.reduced_quality}<span class="text-[11px] text-amber-600 dark:text-amber-400">{$t("radios.reduced_short")}</span>{/if}
           </button>
         {/each}
       {/if}

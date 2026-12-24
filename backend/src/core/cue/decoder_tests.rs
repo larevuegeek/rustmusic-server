@@ -1,6 +1,6 @@
 //! Coupe d'une piste : mêmes échantillons que le fichier, bout à bout sans trou ni doublon.
 
-use std::io::{Read, Seek, SeekFrom};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use axum::http::header::{ACCEPT_RANGES, CONTENT_LENGTH, CONTENT_TYPE, RANGE};
@@ -13,7 +13,6 @@ use karbon_audio::transcoder::{TranscodeContainer, TranscodeOptions, Transcoder}
 use super::bounds::CueBounds;
 use super::decoder::CueDecoder;
 use super::stream::CueStream;
-use super::wav::WavReader;
 use crate::service::library::cue_bounds;
 use crate::utils::http::audio_response::audio_response;
 
@@ -130,32 +129,6 @@ fn seeking_stays_inside_the_track() {
     assert!(samples(&mut track).is_empty(), "au-delà de la fin : rien de la piste suivante");
 
     assert!(CueDecoder::open(&file, CueBounds { start: 75 * 60, end: None }).is_err(), "début après la fin du fichier");
-}
-
-/// Ce que lisent la carte son et AirPlay : un WAVE ordinaire, parcouru dans tous les sens.
-#[test]
-fn a_track_reads_like_a_wave_file() {
-    let folder = Folder::new();
-    let album = std::fs::read(folder.wav()).unwrap();
-    let file = folder.converted("album.flac", TranscodeContainer::Flac);
-    let mut reader = WavReader::new(Box::new(CueDecoder::open(&file, CUTS[1]).unwrap())).unwrap();
-    let mut read = Vec::new();
-    reader.read_to_end(&mut read).unwrap();
-    assert_eq!(read.len() as u64, reader.len());
-    let header = album.len() - RATE as usize * 6 * 4;
-    let (from, to) = (101 * RATE as usize / 75 * 4, 260 * RATE as usize / 75 * 4);
-    assert!(read[header..] == album[header + from..header + to], "octet pour octet");
-
-    for at in [0u64, 7, 44, 100_001, 50_003, read.len() as u64 - 5] {
-        reader.seek(SeekFrom::Start(at)).unwrap();
-        let mut part = vec![0u8; 5];
-        reader.read_exact(&mut part).unwrap();
-        assert_eq!(part, read[at as usize..at as usize + 5], "depuis {at}");
-    }
-
-    // Le moteur l'ouvre comme un fichier.
-    let path = folder.write("piste.wav", &read);
-    assert!(whole(&path) == pieces(&file)[1]);
 }
 
 fn streamed(file: &Path, bounds: CueBounds, options: &StreamOptions) -> (Vec<u8>, &'static str) {

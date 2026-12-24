@@ -157,6 +157,35 @@ async fn live_radios_play_through_the_server_provider() {
     }
 }
 
+/// Fréquence du cœur AAC, lue dans le premier en-tête ADTS suivi d'un autre.
+async fn adts_core_rate(url: &str) -> Option<u32> {
+    const RATES: [u32; 9] = [96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000];
+    let mut response = relay_client().get(url).send().await.ok()?;
+    let mut data = Vec::new();
+    while data.len() < 16 * 1024 {
+        data.extend_from_slice(&response.chunk().await.ok()??);
+    }
+    let sync = |i: usize| data.get(i) == Some(&0xFF) && data.get(i + 1).is_some_and(|b| b & 0xF6 == 0xF0);
+    (0..data.len().saturating_sub(7)).find_map(|i| {
+        let length = usize::from(data[i + 3] & 3) << 11 | usize::from(data[i + 4]) << 3 | usize::from(data[i + 5] >> 5);
+        (sync(i) && sync(i + length)).then(|| RATES.get(usize::from(data[i + 2] >> 2 & 15)).copied())?
+    })
+}
+
+/// AAC+ : le cœur du flux est à demi-fréquence, le son entier (SBR) sort au double.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "réseau : vraie station"]
+async fn live_aac_plus_plays_at_full_rate() {
+    let url = "https://ice1.somafm.com/groovesalad-64-aac";
+    let core = adts_core_rate(url).await.expect("en-tête ADTS");
+    let (status, _, peak, _) = listen(url).await;
+    let rate = status.source.map(|s| s.sample_rate);
+    println!("cœur {core} Hz, sortie {rate:?}, crête {peak:.3}");
+    assert!(core <= 24_000, "la station n'est plus en AAC+");
+    assert_eq!(rate, Some(core * 2), "aigus perdus");
+    assert!(peak > 0.01, "rien que du silence");
+}
+
 #[test]
 #[ignore = "matériel : sorties audio de la machine"]
 fn live_output_capabilities() {

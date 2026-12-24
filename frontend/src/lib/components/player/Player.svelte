@@ -420,7 +420,6 @@
                 <div class="shrink-0 flex items-center gap-2 whitespace-nowrap">
                     {#if st?.codec}<span class="h-5 px-1.5 flex items-center rounded-[5px] text-[10px] font-bold tracking-[0.06em] bg-(--lc-fmt-bg) text-(--lc-fmt-tx)">{st.codec}</span>{/if}
                     {#if st?.bitrate}<span class="font-mono font-medium text-(--lc-tx)">{st.bitrate} kbit/s</span>{/if}
-                    {#if st?.reduced_quality}<span class="text-amber-600 dark:text-amber-400" title={$t("radios.reduced_quality")}>{$t("radios.reduced_short")}</span>{/if}
                 </div>
                 {#if st}
                     <span class="w-px h-3.5 shrink-0 bg-(--lc-trait) max-md:hidden"></span>

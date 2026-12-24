@@ -72,8 +72,8 @@ pub async fn player() -> Result<AudioPlayer, String> {
         AirplayTarget::new(to_karbon(&s.device))
     };
     let opener = target.opener();
-    let sources = super::track_sources::provider();
-    let player = tokio::task::spawn_blocking(move || AudioPlayer::with_output(PlayerOptions::default(), opener, Some(sources)))
+    let sources = super::local_radio::sources();
+    let player = tokio::task::spawn_blocking(move || AudioPlayer::with_output(PlayerOptions::default(), opener, sources))
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| format!("AirPlay indisponible : {e}"))?;

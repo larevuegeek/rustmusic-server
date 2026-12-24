@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.18] - 2026-12-24
+
+### Changed
+
+- CUE albums in DSD now reach the server's sound card as DSD. Each track used to be converted
+  to PCM. Tracks still follow each other without a gap, and seeking stays inside the track.
+- Radios: AAC+ streams no longer carry the "AAC+ sounds muffled" warning. The audio engine
+  decodes them in full, treble included. When a station has several streams, the highest
+  bitrate now comes first, AAC+ included.
+- Editing the tags of an MP3 keeps its ID3v2 version (2.3 or 2.4) instead of always writing
+  2.4. An MP3 without tags gets 2.3, which older players read.
+- The server's sound card stays open for a moment after a stop (5 s in exclusive mode, 30 s in
+  shared mode), so playback restarts at once. "Release the card while paused" is unchanged.
+- karbon-audio 0.3.7.
+
+### Fixed
+
+- DSD playback on the server's sound card: 20 s are now read ahead, so a slow disk or network
+  share no longer cuts the sound.
+- Tracks of a SACD image played by the server show their title and cover, in the server player
+  and on AirPlay devices, instead of the name of the image.
+- Raw AC-3 and E-AC-3 files added to the library now have a duration and a bitrate. Files
+  scanned by an earlier version are read again once they change on disk.
+- Quality labels: DTS and AC-3 tracks show their real bitrate ("DTS 768", "AC3 448") instead of
+  "320".
+
 ## [0.5.17] - 2026-12-21
 
 ### Added

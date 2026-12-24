@@ -53,9 +53,6 @@
       {#if rang != null}
         <span class="absolute left-2 top-2 min-w-7 h-7 px-1.5 inline-flex items-center justify-center rounded-full text-[12px] font-extrabold tabular-nums bg-black/60 text-white backdrop-blur-sm">{rang}</span>
       {/if}
-      {#if station.reduced_quality}
-        <span class="absolute left-2 bottom-2 h-5.5 px-2 inline-flex items-center rounded-full text-[10.5px] font-bold bg-amber-500/90 text-black" title={$t("radios.reduced_quality")}>AAC+</span>
-      {/if}
       <span class="absolute right-2.5 bottom-2.5 w-11 h-11 rounded-full flex items-center justify-center text-white bg-rose-600 shadow-[0_8px_20px_rgba(244,63,94,0.45)]
                    opacity-0 translate-y-1 transition group-hover:opacity-100 group-hover:translate-y-0" aria-hidden="true">
         <Icon icon="material-symbols:play-arrow-rounded" width="26" />

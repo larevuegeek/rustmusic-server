@@ -25,7 +25,7 @@ use crate::request::output::output::{ApoImportRequest, CapabilitiesQuery, LocalE
 use crate::request::online::online::RadioPlayRequest;
 use crate::security::guard::{ActiveProfil, ensure_radio};
 use crate::service::output::local_radio::{self, LocalRadio};
-use crate::service::output::{LocalOutputService, LocalOutputSettings};
+use crate::service::output::{LocalOutputService, LocalOutputSettings, player_tracks};
 use crate::service::radio::radio_service;
 use crate::utils::http::public_url::is_public_url;
 use crate::utils::http::http_response::HttpResponse;
@@ -39,9 +39,16 @@ fn failed(e: impl std::fmt::Display) -> AppError {
 fn snapshot(player: Option<&AudioPlayer>) -> Value {
     match player {
         Some(player) => {
-            let status = player.status();
+            let (mut status, mut queue) = (player.status(), player.queue());
             let radio = local_radio::station_heard(&status);
-            json!({ "status": status, "queue": player.queue(), "radio": radio })
+            // Les chemins de la bibliothèque : l'interface y retrouve titres et pochettes.
+            for item in &mut queue.items {
+                item.path = player_tracks::library_path_of(item);
+                if status.item == Some(item.id) {
+                    status.path = Some(item.path.clone());
+                }
+            }
+            json!({ "status": status, "queue": queue, "radio": radio })
         }
         None => json!({ "status": null, "queue": null, "radio": null }),
     }
@@ -60,7 +67,7 @@ async fn paths(state: &AppState, auth: &AuthGuard, track_ids: &[String]) -> AppR
         let path = LibraryAccessRepository::track_path_for_user(state.db.pool(), id, user)
             .await?
             .ok_or_else(|| AppError::NotFound("Morceau introuvable.".into()))?;
-        paths.push(crate::utils::files::track_path::track_ref(&path));
+        paths.push(player_tracks::player_track(&path).await);
     }
     Ok(paths)
 }

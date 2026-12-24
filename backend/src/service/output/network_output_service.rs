@@ -18,7 +18,7 @@ use crate::core::network_player::session;
 use crate::service::output::airplay_output;
 use crate::service::output::local_radio::{self, LocalRadio};
 use crate::service::output::network_player::{self, Device};
-use crate::utils::files::track_path::track_ref;
+use crate::service::output::player_tracks::player_tracks;
 
 #[derive(Default)]
 struct Queue {
@@ -67,7 +67,7 @@ impl NetworkOutputService {
         };
         if !start && let Some(player) = airplay_player() {
             // La file du lecteur suit celle du serveur, dans le même ordre.
-            if let Err(e) = player.enqueue_all(tracks.iter().map(|p| track_ref(&p.to_string_lossy()))) {
+            if let Err(e) = player.enqueue_all(player_tracks(&tracks).await) {
                 tracing::warn!("📡 File AirPlay non complétée : {e}");
             }
             return;
@@ -99,7 +99,7 @@ impl NetworkOutputService {
                     (q.tracks.clone(), q.index)
                 };
                 let player = airplay_output::player().await?;
-                player.play_all(tracks.iter().map(|p| track_ref(&p.to_string_lossy())), index).map_err(|e| e.to_string())?;
+                player.play_all(player_tracks(&tracks).await, index).map_err(|e| e.to_string())?;
                 airplay_output::show(&path, 0.0);
             }
             None => return Err("Aucun lecteur réseau choisi.".into()),
@@ -372,10 +372,16 @@ fn watch() {
                     let snapshot = player.queue();
                     let heard = status.item.and_then(|item| snapshot.items.iter().position(|i| i.id == item));
                     if let Some(index) = heard {
-                        queue().index = index;
-                    }
-                    if let Some(path) = status.path.as_deref() {
-                        airplay_output::show(path, status.position_seconds);
+                        // Le chemin de la file : celui du lecteur est le fichier de tout l'album
+                        // pour une piste CUE ou SACD.
+                        let path = {
+                            let mut q = queue();
+                            q.index = index;
+                            q.tracks.get(index).cloned()
+                        };
+                        if let Some(path) = path {
+                            airplay_output::show(&path, status.position_seconds);
+                        }
                     }
                     if status.state == PlaybackState::Idle && heard.is_none() {
                         queue().playing = false;

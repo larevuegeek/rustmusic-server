@@ -37,6 +37,8 @@ export const tierDot = (t: QualityTier) => `oklch(0.42 ${+(0.1 * t.chroma).toFix
 
 /** Débits nominaux : un débit moyen se range sous le plus proche. */
 const BITRATES = [320, 256, 192, 128, 96, 64];
+const AC3_BITRATES = [640, 448, 384, ...BITRATES];
+const FORMAT_BITRATES: Record<string, number[]> = { DTS: [1536, 1235, 768], AC3: AC3_BITRATES, EAC3: AC3_BITRATES };
 
 /** Des titres d'un album de même niveau, format et groupe (24/96, DSD64, MP3 320…). */
 export type AlbumQuality = {
@@ -63,7 +65,7 @@ export function qualityGroup(tier: QualityTierKey, format: string, bits: number,
             return { group: `${bits}/${khz(rate)}`, order: bits * 1_000_000 + rate };
         case "high":
         case "standard": {
-            const nominal = nominalBitrate(kbps);
+            const nominal = nominalBitrate(kbps, format);
             return { group: `${format} ${nominal}`.trim(), order: nominal };
         }
         default:
@@ -146,8 +148,8 @@ export function dsdLabel(rate: number): string {
 }
 
 /** Le débit nominal le plus proche : un MP3 V0 à 245 kbit/s donne 256. */
-export function nominalBitrate(avg: number): number {
-    return BITRATES.reduce((best, b) => (Math.abs(b - avg) < Math.abs(best - avg) ? b : best));
+export function nominalBitrate(avg: number, format = ""): number {
+    return (FORMAT_BITRATES[format] ?? BITRATES).reduce((best, b) => (Math.abs(b - avg) < Math.abs(best - avg) ? b : best));
 }
 
 /** Un niveau, et éventuellement un de ses groupes. */

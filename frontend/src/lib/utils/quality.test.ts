@@ -54,6 +54,7 @@ describe("onglet Qualité : libellés", () => {
         expect([khz(96_000), khz(44_100), khz(176_400)]).toEqual(["96", "44.1", "176.4"]);
         expect([dsdLabel(2_822_400), dsdLabel(6_144_000), dsdLabel(1_000_000)]).toEqual(["DSD64", "DSD128 (48k base)", "DSD"]);
         expect([nominalBitrate(245), nominalBitrate(320), nominalBitrate(100), nominalBitrate(0)]).toEqual([256, 320, 96, 64]);
+        expect([nominalBitrate(755, "DTS"), nominalBitrate(1509, "DTS"), nominalBitrate(448, "AC3")]).toEqual([768, 1536, 448]);
     });
 });
 

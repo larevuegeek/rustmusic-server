@@ -45,7 +45,6 @@ export function asStation(radio: SavedRadio): RadioStation {
         tags: radio.tags ? radio.tags.split(",").map((t) => t.trim()).filter(Boolean) : [],
         codec: radio.codec,
         bitrate: radio.bitrate,
-        reduced_quality: radio.reduced_quality,
         variants: [],
     };
 }
