@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Pointing a library to its new folder (a network share mounted under another name) no longer
+  fails when some of its files had already been opened from there. Listening history and liked
+  tracks follow.
+
 ## [0.5.18] - 2026-12-24
 
 ### Changed
