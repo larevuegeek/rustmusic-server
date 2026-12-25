@@ -49,6 +49,13 @@ pub struct RescanProgressPayload {
     pub library_id: i64,
     pub current: usize,
     pub total: usize,
+    pub directory: String,
+    pub file_name: String,
+}
+
+/// Import ou rescan qui commence : l'avancement du précédent, quel qu'il soit, est oublié.
+pub fn forget_previous_scan() {
+    crate::app::events::clear(&["import-start", "import-listing", "import-progress", "rescan-start", "rescan-progress"]);
 }
 
 /// Progression d'un rescan, cumulée sur tous les dossiers de la bibliothèque.
@@ -65,7 +72,7 @@ impl RescanProgress {
     }
 
     /// Au plus un évènement toutes les 100 ms ; le premier et le dernier passent toujours.
-    pub fn emit_progress(&mut self) {
+    pub fn emit_progress(&mut self, directory: &str, file_name: &str) {
         let due = self.last_emit
             .is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(100));
         if !due && self.current < self.total {
@@ -76,11 +83,13 @@ impl RescanProgress {
             library_id: self.library_id,
             current: self.current,
             total: self.total,
+            directory: directory.to_string(),
+            file_name: file_name.to_string(),
         });
     }
 
-    pub(super) fn advance(&mut self) {
+    pub(super) fn advance(&mut self, directory: &str, file_name: &str) {
         self.current += 1;
-        self.emit_progress();
+        self.emit_progress(directory, file_name);
     }
 }

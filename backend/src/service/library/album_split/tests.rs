@@ -71,7 +71,7 @@ impl Bench {
 
     async fn scan(&self) {
         let dir = self.root.to_str().unwrap().to_string();
-        let l = list_files(1, &dir).await.unwrap();
+        let l = list_files(1, &dir, 0).await.unwrap();
         relink_renamed(&self.pool, 1, std::slice::from_ref(&dir), &l.files, &l.unreadable).await.unwrap();
         let task: &'static Task = Box::leak(Box::new(Task::new()));
         save_files_to_library(&self.pool, 1, dir.clone(), &l, None, &task.start().unwrap()).await.unwrap();

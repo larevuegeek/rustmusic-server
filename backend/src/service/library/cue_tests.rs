@@ -56,7 +56,7 @@ impl Bench {
     }
 
     async fn list(&self) -> Listing {
-        let mut listing = list_files(1, self.root.to_str().unwrap()).await.unwrap();
+        let mut listing = list_files(1, self.root.to_str().unwrap(), 0).await.unwrap();
         listing.unreadable.extend(self.unreadable.iter().cloned());
         listing.files.retain(|f| !self.unreadable.iter().any(|u| f.starts_with(u)));
         listing.sheets.retain(|f| !self.unreadable.iter().any(|u| f.starts_with(u)));

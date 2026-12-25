@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.19] - 2026-12-25
+
 ### Fixed
 
 - Pointing a library to its new folder (a network share mounted under another name) no longer
   fails when some of its files had already been opened from there. Listening history and liked
   tracks follow.
+- Library scan progress in the status bar covers the whole library and shows the current file,
+  instead of starting again from zero for each folder. A new scan no longer shows the progress of
+  the previous one while it starts.
 
 ## [0.5.18] - 2026-12-24
 

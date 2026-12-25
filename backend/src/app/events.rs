@@ -29,7 +29,28 @@ pub fn emit<T: Serialize>(event: &str, payload: T) {
     }
 }
 
+/// Oublie ces événements : une tâche qui commence ne montre pas l'avancement de la précédente.
+pub fn clear(names: &[&str]) {
+    if let Ok(mut map) = events().write() {
+        map.retain(|name, _| !names.contains(&name.as_str()));
+    }
+}
+
 /// Le dernier événement publié sous ce nom.
 pub fn latest(event: &str) -> Option<Value> {
     events().read().ok()?.get(event).cloned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clearing_forgets_only_the_named_events() {
+        emit("test-clear-a", 1);
+        emit("test-clear-b", 2);
+        clear(&["test-clear-a"]);
+        assert_eq!(latest("test-clear-a"), None);
+        assert_eq!(latest("test-clear-b"), Some(Value::from(2)));
+    }
 }

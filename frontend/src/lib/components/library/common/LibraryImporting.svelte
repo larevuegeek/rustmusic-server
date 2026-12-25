@@ -18,7 +18,7 @@
         }
         const scan = tasks?.["rescan-progress"];
         if (scan?.library_id === libraryId) {
-            return { current: scan.current, total: scan.total, percent: scan.total > 0 ? Math.min(100, Math.round((scan.current * 100) / scan.total)) : 0, file: null, found: null };
+            return { current: scan.current, total: scan.total, percent: scan.total > 0 ? Math.min(100, Math.round((scan.current * 100) / scan.total)) : 0, file: scan.file_name || null, found: null };
         }
         const listing = tasks?.["import-listing"];
         return { current: 0, total: 0, percent: 0, file: null, found: listing?.library_id === libraryId ? listing.found : null };

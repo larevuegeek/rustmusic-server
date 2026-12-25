@@ -20,7 +20,7 @@ use crate::repository::library::library_files_repository::LibraryFilesRepository
 use crate::repository::settings::settings_repository::SettingsRepository;
 use crate::query::track::track_list_row::TrackListRow;
 use crate::service::library::scan_analysis::{FolderCovers, ScanIndex, Step, analyse_or_reuse, analyse_track_sync};
-use crate::service::library::scan_progress::{ImportComplete, ImportListing, ImportProgress, ImportStart, RescanProgress};
+use crate::service::library::scan_progress::{forget_previous_scan, ImportComplete, ImportListing, ImportProgress, ImportStart, RescanProgress};
 use crate::service::library::scan_store::store_file;
 use crate::service::library::track_store::save_analysed_to_db;
 
@@ -79,9 +79,10 @@ pub async fn save_dir_to_library(
 
     // Enregistré avant le listage pour apparaître tout de suite.
     let library_dir = find_or_create_dir(pool_api, library_id, &directory).await?;
+    forget_previous_scan();
     crate::app::events::emit("import-start", ImportStart { library_id, directory: directory.clone() });
 
-    let Some(listing) = list_files(library_id, &directory).await else {
+    let Some(listing) = list_files(library_id, &directory, 0).await else {
         if let Err(e) = LibraryDirRepository::update_scan_result(
             pool_api, &library_dir.id, 0, 0, "cancelled", None,
         ).await {
@@ -111,12 +112,13 @@ pub async fn save_dir_to_library(
 pub async fn list_files(
     library_id: i64,
     directory: &str,
+    already_found: usize,
 ) -> Option<Listing> {
     let directory = directory.to_string();
     crate::app::platform::runtime::spawn_blocking(move || {
         let emit = |found: usize| {
             crate::app::events::emit("import-listing", ImportListing {
-                library_id, directory: directory.clone(), found,
+                library_id, directory: directory.clone(), found: already_found + found,
             });
         };
         let mut listing = Listing::default();
@@ -285,9 +287,12 @@ pub async fn save_files_to_library(
                 .unwrap_or("?")
                 .to_string();
 
-            // Émettre la progression (le premier et le dernier fichier passent toujours)
-            let due = last_emit.is_none_or(|t| t.elapsed() >= Duration::from_millis(100));
-            if due || processed == total {
+            // Rescan : seule la progression de toute la bibliothèque est annoncée. Celle du dossier
+            // en plus repartait de zéro à chaque dossier.
+            if let Some(p) = progression.as_deref_mut() {
+                p.advance(&directory, &file_name);
+            } else if last_emit.is_none_or(|t| t.elapsed() >= Duration::from_millis(100)) || processed == total {
+                // Le premier et le dernier fichier passent toujours.
                 last_emit = Some(Instant::now());
                 crate::app::events::emit("import-progress", ImportProgress {
                     library_id,
@@ -298,10 +303,6 @@ pub async fn save_files_to_library(
                     file_name: file_name.clone(),
                     added: added_items,
                 });
-            }
-
-            if let Some(p) = progression.as_deref_mut() {
-                p.advance();
             }
 
             let stored = store_file(
