@@ -294,6 +294,23 @@ describe("file, radio et épisode", () => {
         expect(heard().map((el) => el.src)).toEqual(["/radio"]);
     });
 
+    it("une durée fausse de la bibliothèque est corrigée pendant la lecture", async () => {
+        const before = send.getMockImplementation()!;
+        send.mockImplementation(async (url) => ({
+            result: { valid: true, data: url === "/api/playback/recent" ? { duration: 10_800 } : null, errors: {} },
+            error: null,
+        }) as never);
+        player.playList([track("set", 1), track("b")], 0);
+        const [el] = heard();
+        el.ready(10_799);
+        await settle();
+        expect(get(playerTime).duration).toBe(10_800);
+        player.seek(5400);
+        expect(el.currentTime).toBe(5400);
+        expect(heard()).toEqual([el]);
+        send.mockImplementation(before);
+    });
+
     it("la durée du fichier d'un épisode l'emporte sur celle de son flux", () => {
         player.playMedia(episode);
         heard()[0].ready(3300);

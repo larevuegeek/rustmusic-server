@@ -4,7 +4,8 @@
 //!   GET/PUT/DELETE /api/playback/queue          → la file
 //!   GET/PUT        /api/playback/media          → la radio ou l'épisode dans le lecteur
 //!   GET            /api/playback/recent         → récemment joués
-//!   POST           /api/playback/recent         → un morceau joué
+//!   POST           /api/playback/recent         → un morceau joué ; sa vraie durée si la
+//!                                                 bibliothèque en gardait une fausse
 //!   POST           /api/playback/recent/remove  → en retire un
 //!   DELETE         /api/playback/recent         → vide l'historique
 //!   PUT            /api/playback/position       → où l'on en est
@@ -14,12 +15,12 @@ use axum::Json;
 use axum::extract::State;
 use karbon::http::AppState;
 
-use crate::service::playback::{queue_service, recent_files, resume_media};
+use crate::service::playback::{queue_service, recent_files, resume_media, track_duration};
 use crate::service::playlist::playlist_view;
 use crate::request::playlist::playback::{MediaRequest, PathsRequest, PositionRequest, QueueRequest};
 use crate::request::playlist::playlist::PathRequest;
 use crate::security::guard::{ActiveProfil, ensure_episode, ensure_path};
-use crate::utils::http::command_reply::{Reply, json};
+use crate::utils::http::command_reply::{Reply, json, ok};
 
 pub struct PlaybackController;
 
@@ -85,7 +86,12 @@ impl PlaybackController {
     #[karbon::post("/recent")]
     async fn played(State(state): State<AppState>, profil: ActiveProfil, Json(payload): Json<PathRequest>) -> Reply {
         ensure_path(&state, &profil, &payload.path).await?;
-        json(recent_files::insert_recent_file(state.db.pool(), profil.id, payload.path).await)
+        let pool = state.db.pool();
+        if let Err(e) = recent_files::insert_recent_file(pool, profil.id, payload.path.clone()).await {
+            return json(Err::<(), _>(e));
+        }
+        let duration = track_duration::correct(pool, &payload.path).await;
+        ok(duration.map(|duration| serde_json::json!({ "duration": duration })))
     }
 
     #[karbon::post("/recent/remove")]

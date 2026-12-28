@@ -3,6 +3,7 @@
 #   - serveur DLNA (téléviseurs, amplis, Kodi…) ;
 #   - annonce aux applications RustMusic (mDNS), qui trouvent le serveur seules ;
 #   - lecteurs réseau (UPnP, AirPlay, Sonos) et télécommande d'ampli ;
+#     AirPlay 2 (à l'essai) : le pare-feu du NAS doit laisser entrer l'UDP du réseau local ;
 #   - sortie sur la carte son ou le DAC USB branché au NAS.
 #
 #   docker compose -f deploy/docker/compose.host.yaml up -d

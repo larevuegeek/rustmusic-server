@@ -8,6 +8,7 @@
   import { rechercheReglages } from "#lib/stores/ui/settingsSearch.store.ts";
   import { settingsStore, type SettingKey } from "#lib/stores/settings/settings.store.ts";
   import { highContrast, theme } from "#lib/stores/ui/theme.store.ts";
+  import { ecoMode, setEcoMode } from "#lib/stores/ui/ecoMode.store.ts";
   import { setStage, stageEnabled, stageFade, stageOnCover } from "#lib/stores/ui/nowPlayingStage.store.ts";
   import { t } from "#lib/i18n/i18n.ts";
   import OptionGroup from "#lib/components/ui/input/OptionGroup.svelte";
@@ -50,6 +51,9 @@
     // « Auto » garde le contraste élevé s'il était posé par le thème « contraste »
     theme.set(valeur === "auto" ? ($theme === "contrast" ? "contrast" : "system") : valeur);
   }
+
+  /** Description d'un réglage que le mode économe coupe : le choix fait reste gardé. */
+  const ecoDesc = $derived((key: string) => $t($ecoMode ? "settings.eco_mode_overrides" : key));
 
   // ─── Barre latérale ───
   const ouvrir = $derived($settingsStore.show_open_buttons === "true");
@@ -114,15 +118,6 @@
     await tick();
     requestAnimationFrame(() => document.getElementById("onglets")?.scrollIntoView({ block: "start" }));
   });
-
-  // ─── Effets : « auto » allège quand le navigateur demande moins d'animations ───
-  const mouvementReduit = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const descEffets = $derived(
-    [
-      $t("settings.visual_effects_desc"),
-      mouvementReduit ? $t("server.settings_effects_auto_reduced") : $t("settings.visual_effects_auto_full"),
-    ].join(" "),
-  );
 </script>
 
 <!-- ─── Thème ─── -->
@@ -152,6 +147,14 @@
       label={$t("settings.contrast")}
       onchange={(v) => theme.setContrast(v === "high")}
     />
+  </OptionItem>
+  <OptionItem
+    title={$t("settings.eco_mode")}
+    desc={$t("settings.eco_mode_desc")}
+    keywords="eco économe effets flou animation fondu lent performance batterie"
+    onclick={() => setEcoMode(!$ecoMode)}
+  >
+    <ToggleSwitch checked={$ecoMode} label={$t("settings.eco_mode")} onclick={() => setEcoMode(!$ecoMode)} />
   </OptionItem>
   <OptionItem
     title={$t("settings.help_bubbles")}
@@ -315,7 +318,7 @@
       onchange={(v) => setStage(v === "stage")}
     />
   </OptionItem>
-  <OptionItem title={$t("settings.now_playing_backdrop")} desc={$t("settings.now_playing_backdrop_desc")} keywords="en cours now playing fond pochette cover flou blur transparence">
+  <OptionItem title={$t("settings.now_playing_backdrop")} desc={ecoDesc("settings.now_playing_backdrop_desc")} disabled={$ecoMode} keywords="en cours now playing fond pochette cover flou blur transparence">
     <SegmentedControl
       value={$stageOnCover ? "cover" : "interface"}
       options={[
@@ -326,7 +329,7 @@
       onchange={(v) => settingsStore.set("now_playing_backdrop", v)}
     />
   </OptionItem>
-  <OptionItem title={$t("settings.now_playing_motion")} desc={$t("settings.now_playing_motion_desc")} keywords="en cours now playing animation volets fondu fade motion">
+  <OptionItem title={$t("settings.now_playing_motion")} desc={ecoDesc("settings.now_playing_motion_desc")} disabled={$ecoMode} keywords="en cours now playing animation volets fondu fade motion">
     <SegmentedControl
       value={$stageFade ? "fade" : "shutters"}
       options={[
@@ -356,7 +359,7 @@
 
 <!-- ─── Options expert : à n'ajuster qu'en cas de lenteur ─── -->
 <OptionGroup foldKey="settings.expert_group" title={$t("settings.expert_group")} hint={$t("settings.expert_group_hint")}>
-  <OptionItem title={$t("settings.blurred_backgrounds")} desc={$t("settings.blurred_backgrounds_desc")} keywords="flou blur pochette fond">
+  <OptionItem title={$t("settings.blurred_backgrounds")} desc={ecoDesc("settings.blurred_backgrounds_desc")} disabled={$ecoMode} keywords="flou blur pochette fond">
     <SegmentedControl
       value={$settingsStore.blurred_backgrounds === "live" ? "live" : "precomputed"}
       options={[
@@ -365,18 +368,6 @@
       ]}
       label={$t("settings.blurred_backgrounds")}
       onchange={(v) => settingsStore.set("blurred_backgrounds", v)}
-    />
-  </OptionItem>
-  <OptionItem title={$t("settings.visual_effects")} desc={descEffets} keywords="effets flou fondu lent performance">
-    <SegmentedControl
-      value={["full", "light"].includes($settingsStore.visual_effects) ? $settingsStore.visual_effects : "auto"}
-      options={[
-        { value: "auto", label: $t("settings.visual_effects_auto") },
-        { value: "full", label: $t("settings.visual_effects_full") },
-        { value: "light", label: $t("settings.visual_effects_light") },
-      ]}
-      label={$t("settings.visual_effects")}
-      onchange={(v) => settingsStore.set("visual_effects", v)}
     />
   </OptionItem>
 </OptionGroup>

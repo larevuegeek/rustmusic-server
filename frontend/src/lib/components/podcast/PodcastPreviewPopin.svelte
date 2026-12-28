@@ -95,9 +95,9 @@
         <!-- La fiche, sur le reflet flouté de sa pochette. Fond fixe ; seul le contenu défile s'il le faut. -->
         <aside class="relative overflow-hidden min-h-0 border-r border-(--rg-line) max-md:border-r-0 max-md:border-b">
           {#if locale}
-            <PodcastCover path={locale} size="thumb" class="absolute! inset-0 w-full h-full scale-150 blur-3xl opacity-45 dark:opacity-35" />
+            <PodcastCover path={locale} size="thumb" class="decor-flou absolute! inset-0 w-full h-full scale-150 blur-3xl opacity-45 dark:opacity-35" />
           {:else if image}
-            <img src={image} alt="" aria-hidden="true" class="absolute inset-0 w-full h-full object-cover scale-150 blur-3xl opacity-45 dark:opacity-35" />
+            <img src={image} alt="" aria-hidden="true" class="decor-flou absolute inset-0 w-full h-full object-cover scale-150 blur-3xl opacity-45 dark:opacity-35" />
           {/if}
           <div class="absolute inset-0 bg-linear-to-b from-transparent via-(--rg-carte)/60 to-(--rg-carte)"></div>
 

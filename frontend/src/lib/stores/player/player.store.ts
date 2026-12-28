@@ -242,8 +242,16 @@ function load(index: number) {
     startListening(track);
     play(el);
     announceTrack(track);
-    void sendJson("/api/playback/recent", "POST", { path: track.path });
+    void sendJson<{ duration: number } | null>("/api/playback/recent", "POST", { path: track.path }).then(({ result }) => {
+        if (result?.valid && result.data) correctDuration(track.path, result.data.duration);
+    });
     persistQueue();
+}
+
+/** La bibliothèque gardait une durée fausse : la file et la barre de lecture prennent la vraie. */
+function correctDuration(path: string, duration: number) {
+    state.update((s) => ({ ...s, queue: s.queue.map((t) => (t.path === path ? { ...t, duration } : t)) }));
+    if (!get(state).media && current()?.path === path) time.update((tm) => ({ ...tm, duration }));
 }
 
 function announceTrack(track: TrackListRow) {

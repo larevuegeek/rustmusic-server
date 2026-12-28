@@ -88,6 +88,8 @@ Open `http://<your-server>:3000`, enter the installation code, create your accou
 
 For network players (DLNA, UPnP, Sonos, AirPlay) and LAN discovery, use host networking: see [`deploy/docker/compose.host.yaml`](deploy/docker/compose.host.yaml).
 
+AirPlay 2 (on trial, off by default) needs it too, and the machine's firewall must let in UDP from the local network: the device queries the server on a port that changes with every session.
+
 ### NAS
 
 Step-by-step guides for **Synology**, **QNAP**, **Unraid** (template included) and **TrueNAS**: [docs/NAS.md](docs/NAS.md).

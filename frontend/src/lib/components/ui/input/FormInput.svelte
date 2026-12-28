@@ -10,6 +10,7 @@
     invalid = false,
     password = false,
     mono = false,
+    inputmode,
     oninput,
     onenter,
   }: {
@@ -24,6 +25,8 @@
     password?: boolean;
     /** Adresse, clé : chasse fixe, sans correction. */
     mono?: boolean;
+    /** Clavier proposé par un téléphone. */
+    inputmode?: "numeric";
     oninput?: () => void;
     /** Entrée dans un champ d'une ligne. */
     onenter?: () => void;
@@ -46,6 +49,7 @@
     spellcheck={!(password || mono)}
     {placeholder}
     {disabled}
+    {inputmode}
     bind:value
     {oninput}
     onkeydown={(e) => { if (e.key === "Enter") onenter?.(); }}

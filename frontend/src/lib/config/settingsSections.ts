@@ -40,7 +40,7 @@ export const settingsSections: SettingsSection[] = [
       "library_tabs_position", "library_tabs", "sidebar_order", "sidebar_playlists_order", "pins_hint_dismissed",
       "home_order", "home_hidden", "home_sizes", "home_heights", "hidden_buttons", "top_search_align",
       "show_sleep_timer", "show_whats_new_button", "show_theme_toggle",
-      "mini_volume_layout", "blurred_backgrounds", "visual_effects",
+      "mini_volume_layout", "blurred_backgrounds", "eco_mode", "visual_effects",
       // L'historique lui-même n'est pas un réglage : « Rétablir » ne l'efface pas.
       "search_history_size", "search_history_view", "now_playing_stage", "now_playing_backdrop", "now_playing_motion",
     ],

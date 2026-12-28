@@ -19,13 +19,13 @@
   ></div>
 
   <div
-    class="absolute -top-24 -left-24 w-96 h-96 rounded-full
+    class="decor-flou absolute -top-24 -left-24 w-96 h-96 rounded-full
            blur-[110px] opacity-15 pointer-events-none
            bg-emerald-500"
   ></div>
 
   <div
-    class="absolute -bottom-32 -right-24 w-md h-112 rounded-full
+    class="decor-flou absolute -bottom-32 -right-24 w-md h-112 rounded-full
            blur-[130px] opacity-10 pointer-events-none
            bg-emerald-500"
   ></div>

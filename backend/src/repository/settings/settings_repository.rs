@@ -77,6 +77,32 @@ impl SettingsRepository {
         Ok(value.flatten())
     }
 
+    /// Retire un réglage.
+    pub async fn delete<'e, E>(exec: E, key: &str) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query("DELETE FROM settings WHERE key = ?").bind(key).execute(exec).await?;
+        Ok(())
+    }
+
+    /// Retire les réglages dont la clé commence par `prefix`.
+    pub async fn delete_by_prefix<'e, E>(exec: E, prefix: &str) -> Result<(), sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query("DELETE FROM settings WHERE substr(key, 1, length(?)) = ?").bind(prefix).bind(prefix).execute(exec).await?;
+        Ok(())
+    }
+
+    /// Nombre de réglages dont la clé commence par `prefix`.
+    pub async fn count_by_prefix<'e, E>(exec: E, prefix: &str) -> Result<i64, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_scalar("SELECT COUNT(*) FROM settings WHERE substr(key, 1, length(?)) = ?").bind(prefix).bind(prefix).fetch_one(exec).await
+    }
+
     /// Tous les réglages (export).
     pub async fn get_all<'e, E>(exec: E) -> Result<Vec<(String, String)>, sqlx::Error>
     where

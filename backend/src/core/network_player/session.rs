@@ -10,8 +10,10 @@ use std::time::{Duration, Instant};
 use super::control::{is_unreachable, Controller, TransportState};
 use super::didl::{self, TrackMeta};
 use super::discovery::Renderer;
+use super::formats;
 use super::interfaces::local_ip_toward;
 use super::media::{self, Conversion};
+use super::wav_stream::WavPlan;
 use karbon_audio::streaming::{ClientFormats, StreamFormat};
 use crate::utils::files::track_path::{fs_path, is_virtual};
 
@@ -25,6 +27,12 @@ const LOST_AFTER: Duration = Duration::from_secs(10);
 struct Loaded {
     path: PathBuf,
     url: String,
+    /// Durée lue dans le fichier ; 0 : inconnue.
+    seconds: f64,
+    /// Converti en WAV pour ce lecteur, et le format d'origine.
+    wav: Option<(WavPlan, String)>,
+    /// « ALAC → FLAC » quand le lecteur ne reçoit pas le fichier lui-même.
+    converted: Option<String>,
 }
 
 #[derive(Default)]
@@ -48,6 +56,13 @@ struct State {
     ended_sent: bool,
     /// Muet et introuvable sur le réseau ; il peut revenir.
     lost: bool,
+    /// Début de la lecture annoncé par le lecteur, et secondes avancées depuis.
+    playing_since: Option<Instant>,
+    heard: f64,
+    /// Dernier saut demandé sur ce morceau.
+    sought: f64,
+    /// Second essai en WAV déjà fait pour ce morceau.
+    retried: bool,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -64,6 +79,10 @@ static STATE: Mutex<State> = Mutex::new(State {
     saw_playing: false,
     ended_sent: false,
     lost: false,
+    playing_since: None,
+    heard: 0.0,
+    sought: 0.0,
+    retried: false,
 });
 /// Compte les passages à la piste préparée faits par le lecteur lui-même.
 static ADVANCES: AtomicU64 = AtomicU64::new(0);
@@ -76,6 +95,12 @@ const NEVER_STARTED_AFTER: u32 = 20;
 /// Avec une suite préparée, tours à l'arrêt tolérés (~2 s) avant de déclarer la fin : certains
 /// lecteurs (WiiM) passent par STOPPED en enchaînant eux-mêmes sur la piste suivante.
 const ADVANCE_GRACE: u32 = 4;
+/// Tours à l'arrêt (~2 s) avant de croire un lecteur qui annonce lui-même une erreur.
+const TROUBLE_AFTER: u32 = 4;
+/// Arrêt sans avancer dans ce délai (s) : le lecteur n'a pas su lire le morceau.
+const EARLY: f64 = 10.0;
+/// Plus court, un arrêt rapide est une fin normale.
+const SHORTEST: f64 = 8.0;
 
 fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
@@ -160,29 +185,113 @@ fn set_current(loaded: Loaded, duration: f64) {
     s.saw_playing = false;
     s.ended_sent = false;
     s.lost = false;
+    (s.playing_since, s.heard, s.sought, s.retried) = (None, 0.0, 0.0, false);
 }
 
 async fn start(ctl: Controller, generation: u64, path: PathBuf) -> Result<(), String> {
-    let (loaded, meta, didl) = prepare(&ctl, &path).await?;
+    let (loaded, meta, didl) = prepare(&ctl, &path, false).await?;
     // Une lecture plus récente a été demandée pendant la préparation.
     if GENERATION.load(Ordering::Relaxed) != generation {
         return Ok(());
     }
     set_current(loaded.clone(), meta.duration.unwrap_or(0.0));
-    let Some(ctl) = load_or_rediscover(ctl, &loaded.url, &didl, generation).await? else { return Ok(()) };
+    let ctl = match load_or_rediscover(ctl.clone(), &loaded.url, &didl, generation).await {
+        Ok(Some(ctl)) => ctl,
+        Ok(None) => return Ok(()),
+        // Le lecteur refuse ce contenu : une seule fois, le même morceau en WAV.
+        Err(e) if formats::refuses_format(&e) && may_retry(&state()) => match retry_as_wav(&ctl, generation).await {
+            Retry::Loaded => ctl,
+            Retry::Impossible | Retry::Failed => return Err(e),
+        },
+        Err(e) => return Err(e),
+    };
     tracing::info!("📡 Lecture sur {} : {}", ctl.renderer().name, path.display());
 
-    // Suite annoncée pendant le chargement : préparée maintenant, si l'enchaînement est voulu.
+    chain_wanted(&ctl).await;
+    tokio::spawn(poll(ctl, generation));
+    Ok(())
+}
+
+/// Suite annoncée pendant le chargement : préparée maintenant, si l'enchaînement est voulu.
+async fn chain_wanted(ctl: &Controller) {
     let wanted = state().wanted_next.clone();
     if let Some(next) = wanted {
         let seq = NEXT_SEQ.load(Ordering::Relaxed);
-        if let Err(e) = prepare_next(&ctl, &next, seq).await {
+        if let Err(e) = prepare_next(ctl, &next, seq).await {
             tracing::debug!("📡 Suite non préparée sur le lecteur : {e}");
         }
     }
+}
 
-    tokio::spawn(poll(ctl, generation));
-    Ok(())
+/// Issue d'un second essai en WAV.
+#[derive(PartialEq)]
+enum Retry {
+    /// Le lecteur a accepté le WAV.
+    Loaded,
+    /// Rien à convertir, ou pas de WAV pour ce lecteur : il n'a rien reçu.
+    Impossible,
+    /// Le WAV n'a pas fait mieux.
+    Failed,
+}
+
+/// Un fichier parti tel quel, jamais réessayé et pas arrêté par l'utilisateur ?
+fn may_retry(s: &State) -> bool {
+    !s.retried
+        && !s.user_stopped
+        && s.current.as_ref().is_some_and(|c| c.wav.is_none() && c.path != Path::new(LIVE_PATH))
+}
+
+/// Le lecteur a dit jouer mais n'a pas avancé : format qu'il ne sait pas lire. Une pause ou un
+/// morceau très court ne comptent pas.
+fn failed_early(s: &State) -> bool {
+    let seconds = s.current.as_ref().map_or(0.0, |c| c.seconds);
+    let limit = EARLY.min(seconds / 2.0);
+    may_retry(s)
+        && !s.paused
+        && seconds >= SHORTEST
+        && s.heard < 1.0
+        && s.playing_since.is_some_and(|t| t.elapsed().as_secs_f64() < limit)
+}
+
+/// Le morceau en cours a échoué tel quel : le même en WAV, retenu pour ce lecteur et ce format
+/// jusqu'à la fermeture de l'application. En cas d'échec, tout redevient comme avant l'essai.
+async fn retry_as_wav(ctl: &Controller, generation: u64) -> Retry {
+    let (path, sought) = {
+        let mut s = state();
+        s.retried = true;
+        let Some(current) = &s.current else { return Retry::Impossible };
+        (current.path.clone(), s.sought)
+    };
+    let Ok((loaded, meta, didl)) = prepare(ctl, &path, true).await else { return Retry::Impossible };
+    let Some((_, format)) = loaded.wav.clone() else { return Retry::Impossible };
+    if GENERATION.load(Ordering::Relaxed) != generation {
+        return Retry::Impossible;
+    }
+    tracing::warn!("📡 {} n'a pas lu {} tel quel, nouvel essai en WAV", ctl.renderer().name, path.display());
+    crate::app::events::emit("playback-preparing", true);
+    let (before, saw_playing) = {
+        let s = state();
+        (s.current.clone(), s.saw_playing)
+    };
+    formats::remember_failure(&ctl.renderer().id, &format);
+    set_current(loaded.clone(), meta.duration.unwrap_or(0.0));
+    {
+        let mut s = state();
+        (s.sought, s.retried) = (sought, true);
+    }
+    if let Err(e) = load(ctl, &loaded.url, &didl, generation).await {
+        tracing::warn!("📡 WAV refusé aussi : {e}");
+        formats::forget_failure(&ctl.renderer().id, &format);
+        if GENERATION.load(Ordering::Relaxed) == generation {
+            let mut s = state();
+            (s.current, s.saw_playing) = (before, saw_playing);
+        }
+        if saw_playing {
+            crate::app::events::emit("playback-preparing", false);
+        }
+        return Retry::Failed;
+    }
+    Retry::Loaded
 }
 
 /// Charge l'adresse et la joue ; injoignable, le lecteur est cherché sur le réseau (adresse ou
@@ -273,7 +382,7 @@ async fn start_stream(ctl: Controller, generation: u64, url: &str, station: &str
     if GENERATION.load(Ordering::Relaxed) != generation {
         return Ok(());
     }
-    set_current(Loaded { path: PathBuf::from(LIVE_PATH), url: uri.clone() }, 0.0);
+    set_current(Loaded { path: PathBuf::from(LIVE_PATH), url: uri.clone(), seconds: 0.0, wav: None, converted: None }, 0.0);
     let Some(ctl) = load_or_rediscover(ctl, &uri, &didl, generation).await? else { return Ok(()) };
     tracing::info!("📡 Radio sur {} : {station}", ctl.renderer().name);
     tokio::spawn(poll(ctl, generation));
@@ -310,7 +419,7 @@ async fn prepare_next(ctl: &Controller, path: &Path, seq: u64) -> Result<(), Str
     if state().next.as_ref().is_some_and(|n| n.path == path) {
         return Ok(());
     }
-    let (loaded, _, didl) = prepare(ctl, path).await?;
+    let (loaded, _, didl) = prepare(ctl, path, false).await?;
     if NEXT_SEQ.load(Ordering::Relaxed) != seq {
         return Ok(());
     }
@@ -319,23 +428,46 @@ async fn prepare_next(ctl: &Controller, path: &Path, seq: u64) -> Result<(), Str
     Ok(())
 }
 
-/// Publie `path` et prépare ses métadonnées.
-async fn prepare(ctl: &Controller, path: &Path) -> Result<(Loaded, TrackMeta, String), String> {
+/// Publie `path` et prépare ses métadonnées. `failed` : le lecteur vient d'échouer dessus.
+async fn prepare(ctl: &Controller, path: &Path, failed: bool) -> Result<(Loaded, TrackMeta, String), String> {
     let host = local_ip_toward(ctl.renderer().ip).ok_or("adresse locale introuvable vers le lecteur")?;
     let file = path.to_path_buf();
     let owned = file.clone();
     let (mut meta, cover) = tokio::task::spawn_blocking(move || read_meta(&owned))
         .await
         .map_err(|e| e.to_string())?;
-    let transcode = choose_format(ctl, &file, meta.channels).await?;
-    let published = media::publish(&file, cover, host, transcode, meta.duration).await?;
-    meta.cover_url = published.cover_url.clone();
-    let described = match transcode {
-        Some(conversion) => converted_meta(&meta, conversion),
-        None => meta.clone(),
+    let (mut wav, mut converted) = (None, None);
+    let (published, described) = match delivery(ctl, &file, meta.channels, failed).await? {
+        Delivery::AsIs => (media::publish(&file, cover, host, None, meta.duration).await?, meta.clone()),
+        Delivery::Renamed(mime) => (media::publish_as(&file, &mime, cover, host).await?, meta.clone()),
+        Delivery::Converted { conversion, from } => {
+            let format = match conversion.format {
+                StreamFormat::Wav => "WAV",
+                StreamFormat::Aac => "AAC",
+                _ => "FLAC",
+            };
+            converted = Some(format!("{from} → {format}"));
+            (media::publish(&file, cover, host, Some(conversion), meta.duration).await?, converted_meta(&meta, conversion))
+        }
+        Delivery::Wav { plan, mime, format } => {
+            meta.duration = Some(plan.seconds());
+            let described = TrackMeta {
+                size: Some(plan.size()),
+                sample_rate: Some(plan.rate),
+                bits: Some(plan.bits),
+                channels: Some(plan.channels as u32),
+                ..meta.clone()
+            };
+            let published = media::publish_wav(&file, &plan, &mime, cover, host).await?;
+            converted = Some(format!("{} → WAV", plan.codec));
+            wav = Some((*plan, format));
+            (published, described)
+        }
     };
+    meta.cover_url = published.cover_url.clone();
+    let described = TrackMeta { cover_url: published.cover_url.clone(), ..described };
     let didl = didl::item(&described, &published.url, &published.mime, published.features);
-    Ok((Loaded { path: path.to_path_buf(), url: published.url }, meta, didl))
+    Ok((Loaded { path: path.to_path_buf(), url: published.url, seconds: meta.duration.unwrap_or(0.0), wav, converted }, meta, didl))
 }
 
 /// Ce qu'on annonce d'un flux converti : ni taille (inconnue), ni fréquence ou profondeur
@@ -350,16 +482,76 @@ fn converted_meta(meta: &TrackMeta, conversion: Conversion) -> TrackMeta {
     }
 }
 
-/// Tel quel (`None`) si le lecteur annonce lire le fichier, sinon le format de conversion
-/// qu'il accepte (FLAC, puis WAVE, puis AAC). Une piste d'image SACD ou de feuille CUE est toujours convertie.
+/// Sous quelle forme un morceau part vers le lecteur.
+enum Delivery {
+    /// Le fichier et son type habituel : le lecteur l'annonce, ou n'annonce rien.
+    AsIs,
+    /// Le fichier, sous le nom que le lecteur donne à son format.
+    Renamed(String),
+    /// Converti au fil de l'eau, sans taille connue ; `from` : le format d'origine.
+    Converted { conversion: Conversion, from: String },
+    /// Morceau entier converti en WAV de taille connue, `format` étant celui d'origine.
+    Wav { plan: Box<WavPlan>, mime: String, format: String },
+}
+
+/// Tel quel dès que le lecteur annonce ce format, sinon le format de conversion qu'il accepte
+/// (FLAC, puis WAV, puis un autre nom du format plutôt que l'AAC). Un format en échec sur ce
+/// lecteur part en WAV. Une piste d'image SACD ou de feuille CUE est toujours convertie.
 /// `channels` : canaux du fichier, s'ils sont connus.
-async fn choose_format(ctl: &Controller, path: &Path, channels: Option<u32>) -> Result<Option<Conversion>, String> {
+async fn delivery(ctl: &Controller, path: &Path, channels: Option<u32>, failed: bool) -> Result<Delivery, String> {
+    let (sinks, choice) = choose_format(ctl, path, channels).await;
+    let player = &ctl.renderer().id;
+    let as_is = matches!(choice, Ok(None));
+    if as_is && !failed && !formats::any_failure(player) {
+        return Ok(Delivery::AsIs);
+    }
+    let text = path.to_string_lossy();
+    if is_virtual(&text) {
+        let from = Path::new(fs_path(&text)).extension().and_then(|e| e.to_str()).unwrap_or("").to_uppercase();
+        return choice.map(|conversion| conversion.map_or(Delivery::AsIs, |conversion| Delivery::Converted { conversion, from }));
+    }
+    let blocking = |e: tokio::task::JoinError| e.to_string();
+    let owned = path.to_path_buf();
+    let format = tokio::task::spawn_blocking(move || formats::format_of(&owned)).await.map_err(blocking)?;
+    let wav_wanted = failed || formats::has_failed(player, &format);
+    let target = choice.as_ref().ok().and_then(|c| *c);
+    if as_is && !wav_wanted {
+        return Ok(Delivery::AsIs);
+    }
+    let lossless = target.is_some_and(|c| matches!(c.format, StreamFormat::Flac | StreamFormat::Wav));
+    if !wav_wanted && !lossless && channels.is_none_or(|c| c <= 2)
+        && let Some(mime) = formats::other_name(&sinks, &format)
+    {
+        return Ok(Delivery::Renamed(mime));
+    }
+    // Le multicanal voulu par le lecteur reste au flux converti, ce WAV est stéréo au plus.
+    let to_wav = wav_wanted || target.is_some_and(|c| c.format == StreamFormat::Wav && (c.max_channels <= 2 || channels.is_some_and(|n| n <= 2)));
+    if to_wav && formats::convertible(&format) && let Some(mime) = formats::wav_name(&sinks) {
+        let (owned, max_rate) = (path.to_path_buf(), formats::wav_max_rate(&sinks));
+        match tokio::task::spawn_blocking(move || WavPlan::new(&owned, max_rate)).await.map_err(blocking)? {
+            Ok(plan) => {
+                tracing::info!("📡 {} converti en WAV {} Hz {} bits pour {}", path.display(), plan.rate, plan.bits, ctl.renderer().name);
+                return Ok(Delivery::Wav { plan: Box::new(plan), mime, format });
+            }
+            Err(e) => tracing::warn!("📡 Conversion en WAV impossible : {e}"),
+        }
+    }
+    choice.map(|conversion| conversion.map_or(Delivery::AsIs, |conversion| Delivery::Converted { conversion, from: format.to_uppercase() }))
+}
+
+/// Ce que le lecteur annonce, et son choix : tel quel (`None`) s'il lit le fichier, sinon le
+/// format de conversion qu'il accepte (FLAC, puis WAVE, puis AAC).
+async fn choose_format(ctl: &Controller, path: &Path, channels: Option<u32>) -> (Vec<String>, Result<Option<Conversion>, String>) {
     let known = state().sinks.clone();
     let sinks = match known {
         Some(s) => s,
         // Sans réponse : le fichier est tenté tel quel, et la liste redemandée au suivant.
         None => match ctl.sink_protocols().await {
             Ok(sinks) => {
+                let mut mimes: Vec<&str> = sinks.iter().filter_map(|s| s.split(':').nth(2)).collect();
+                mimes.sort_unstable();
+                mimes.dedup();
+                tracing::info!("📡 {} annonce lire : {}", ctl.renderer().name, if mimes.is_empty() { "rien".to_string() } else { mimes.join(", ") });
                 state().sinks = Some(sinks.clone());
                 sinks
             }
@@ -368,8 +560,9 @@ async fn choose_format(ctl: &Controller, path: &Path, channels: Option<u32>) -> 
     };
     let path = path.to_string_lossy();
     let ext = Path::new(fs_path(&path)).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-    conversion_for(&sinks, &ext, !is_virtual(&path), channels)
-        .map_err(|()| format!("{} ne lit ni les fichiers .{ext}, ni le FLAC, le WAVE ou l'AAC", ctl.renderer().name))
+    let choice = conversion_for(&sinks, &ext, !is_virtual(&path), channels)
+        .map_err(|()| format!("{} ne lit ni les fichiers .{ext}, ni le FLAC, le WAVE ou l'AAC", ctl.renderer().name));
+    (sinks, choice)
 }
 
 /// Le choix de [`choose_format`] d'après la liste du lecteur (vide : il ne dit rien,
@@ -453,6 +646,8 @@ pub async fn stop() -> Result<(), String> {
 }
 
 pub async fn seek(seconds: f64) -> Result<(), String> {
+    // Noté même si le lecteur refuse : un second essai en WAV reprendra là.
+    state().sought = seconds;
     transport()?.seek(seconds).await?;
     state().position = seconds;
     Ok(())
@@ -477,6 +672,11 @@ pub fn snapshot() -> Snapshot {
 /// Passages à la piste préparée faits par le lecteur lui-même, depuis le lancement.
 pub fn advances() -> u64 {
     ADVANCES.load(Ordering::Relaxed)
+}
+
+/// « ALAC → WAV » quand le lecteur reçoit une conversion et non le fichier.
+pub fn converted() -> Option<String> {
+    state().current.as_ref().and_then(|c| c.converted.clone())
 }
 
 /// (position, durée) en secondes, pour la barre de progression.
@@ -507,11 +707,11 @@ async fn poll(mut ctl: Controller, generation: u64) {
             return;
         }
         // L'une après l'autre : certains lecteurs supportent mal deux requêtes à la fois.
-        let answers = match ctl.transport_state().await {
+        let answers = match ctl.transport_info().await {
             Ok(transport) => ctl.position().await.map(|position| (transport, position)),
             Err(e) => Err(e),
         };
-        let Ok((transport, position)) = answers else {
+        let Ok(((transport, trouble), position)) = answers else {
             let since = *silent_since.get_or_insert_with(Instant::now);
             if !lost && since.elapsed() >= LOST_AFTER {
                 lost = true;
@@ -538,7 +738,31 @@ async fn poll(mut ctl: Controller, generation: u64) {
             return;
         }
 
+        // Échec sur un fichier qui ne part pas : un seul nouvel essai, en WAV.
+        let failed = {
+            let s = state();
+            let silent = matches!(transport, TransportState::Stopped | TransportState::NoMedia);
+            let never = !s.saw_playing && (idle + 1 == NEVER_STARTED_AFTER || (trouble && idle + 1 >= TROUBLE_AFTER));
+            let at_once = s.saw_playing && !s.ended_sent && position.elapsed.is_some() && failed_early(&s) && (s.next.is_none() || stopped >= ADVANCE_GRACE);
+            let skipped = failed_early(&s) && position.elapsed.is_some() && s.next.as_ref().is_some_and(|n| uri_matches(&position.track_uri, &n.url));
+            may_retry(&s) && ((silent && (never || at_once)) || skipped)
+        };
+        if failed {
+            let outcome = retry_as_wav(&ctl, generation).await;
+            if GENERATION.load(Ordering::Relaxed) != generation {
+                return;
+            }
+            if outcome == Retry::Loaded {
+                (idle, stopped, last_state) = (0, 0, None);
+                chain_wanted(&ctl).await;
+            }
+            if outcome != Retry::Impossible {
+                continue;
+            }
+        }
+
         let mut events: Vec<(&str, String)> = Vec::new();
+        let mut resume = None;
         {
             let mut s = state();
             s.lost = false;
@@ -552,10 +776,12 @@ async fn poll(mut ctl: Controller, generation: u64) {
                 s.wanted_next = None;
                 s.ended_sent = false;
                 s.duration = 0.0;
+                (s.playing_since, s.heard, s.sought, s.retried) = (Some(Instant::now()), 0.0, 0.0, false);
                 ADVANCES.fetch_add(1, Ordering::Relaxed);
             }
             if let Some(e) = position.elapsed {
                 s.position = e;
+                s.heard = s.heard.max(e - s.sought);
             }
             if let Some(d) = position.duration.filter(|d| *d > 0.0) {
                 s.duration = d;
@@ -573,6 +799,9 @@ async fn poll(mut ctl: Controller, generation: u64) {
                 TransportState::Playing => {
                     if !s.saw_playing {
                         s.saw_playing = true;
+                        s.playing_since = Some(Instant::now());
+                        // Second essai : le saut demandé pendant le premier est refait.
+                        resume = Some(s.sought).filter(|at| s.retried && *at > 0.0);
                         events.push(("playback-preparing", "false".into()));
                     }
                     s.paused = false;
@@ -582,6 +811,10 @@ async fn poll(mut ctl: Controller, generation: u64) {
                     if s.saw_playing && !s.user_stopped && !s.ended_sent =>
                 {
                     s.ended_sent = true;
+                    // Le WAV s'arrête aussitôt lui aussi : le format n'était pas en cause.
+                    if let Some((_, format)) = s.current.as_ref().filter(|_| s.retried && s.heard < 1.0).and_then(|c| c.wav.as_ref()) {
+                        formats::forget_failure(&ctl.renderer().id, format);
+                    }
                     tracing::info!(
                         "📡 Fin de piste sur {} ({})",
                         ctl.renderer().name,
@@ -594,6 +827,10 @@ async fn poll(mut ctl: Controller, generation: u64) {
                 TransportState::Stopped | TransportState::NoMedia if !s.saw_playing && !s.user_stopped => {
                     idle += 1;
                     if idle == NEVER_STARTED_AFTER {
+                        // Converti sans plus de succès : le format n'était pas en cause.
+                        if let Some((_, format)) = s.current.as_ref().and_then(|c| c.wav.as_ref()) {
+                            formats::forget_failure(&ctl.renderer().id, format);
+                        }
                         s.ended_sent = true;
                         events.push(("playback-preparing", "false".into()));
                         events.push(("network-player-error", format!("{} n'a pas démarré la lecture", ctl.renderer().name)));
@@ -601,6 +838,9 @@ async fn poll(mut ctl: Controller, generation: u64) {
                 }
                 _ => {}
             }
+        }
+        if let Some(at) = resume {
+            let _ = ctl.seek(at).await;
         }
         for (name, payload) in events {
             tracing::debug!("📡 {name} {payload}");
@@ -678,3 +918,10 @@ mod tests {
         assert!(!uri_matches("", ours));
     }
 }
+
+#[cfg(test)]
+pub(crate) mod fake_renderer;
+#[cfg(test)]
+mod frozen_tests;
+#[cfg(test)]
+mod wav_tests;

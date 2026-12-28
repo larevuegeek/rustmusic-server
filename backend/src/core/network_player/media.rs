@@ -8,7 +8,8 @@
 //! sur un ampli qui ne le lit pas, piste d'image SACD, APE…), il part converti au fil
 //! de l'eau dans le format choisi par la session (FLAC, WAVE ou AAC), réduit en stéréo
 //! si la source a plus de canaux que le lecteur n'en accepte. Un flux converti se
-//! parcourt par le temps (`TimeSeekRange.dlna.org`), pas par les octets.
+//! parcourt par le temps (`TimeSeekRange.dlna.org`), pas par les octets. Un morceau entier
+//! converti en WAV a sa taille connue d'avance et ses plages d'octets, comme un fichier.
 
 use std::net::Ipv4Addr;
 use std::path::Path;
@@ -21,11 +22,12 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
 use tower::ServiceExt;
-use tower_http::services::ServeFile;
+use tower_http::services::{ServeDir, ServeFile};
 
 use karbon_audio::library::TrackRef;
 use karbon_audio::streaming::{ClientFormats, StreamFormat, StreamOptions};
 
+use super::wav_stream::WavPlan;
 use crate::core::dlna_server::http::time_seek;
 use crate::utils::files::audio_formats::mime_of_extension;
 use crate::utils::files::track_path::track_ref;
@@ -68,6 +70,8 @@ struct Entry {
     track: TrackRef,
     /// Converti ainsi ; `None` : le fichier tel quel.
     transcode: Option<Conversion>,
+    /// Servi en WAV de taille connue (avant `transcode`).
+    wav: Option<WavPlan>,
     /// Durée de la piste, rendue au lecteur après un saut temporel.
     duration: Option<f64>,
     mime: String,
@@ -130,7 +134,6 @@ pub async fn publish(
     transcode: Option<Conversion>,
     duration: Option<f64>,
 ) -> Result<Published, String> {
-    let port = ensure_started().await?;
     let track = track_ref(&path.to_string_lossy());
     let (ext, mime) = match transcode.map(|c| c.format) {
         Some(StreamFormat::Wav) => ("wav".to_string(), "audio/wav".to_string()),
@@ -142,15 +145,35 @@ pub async fn publish(
             (ext, mime)
         }
     };
+    let features = if transcode.is_some() { DLNA_TRANSCODED } else { DLNA_FLAGS };
+    add(Entry { token: String::new(), track, transcode, wav: None, duration, mime, cover: cover.map(std::sync::Arc::new) }, &ext, features, host).await
+}
 
-    let has_cover = cover.is_some();
-    let cover = cover.map(std::sync::Arc::new);
+/// Le fichier tel quel, sous le nom que le lecteur donne à son format.
+pub async fn publish_as(path: &Path, mime: &str, cover: Option<(Vec<u8>, String)>, host: Ipv4Addr) -> Result<Published, String> {
+    let track = track_ref(&path.to_string_lossy());
+    let ext = track.path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let entry = Entry { token: String::new(), track, transcode: None, wav: None, duration: None, mime: mime.to_string(), cover: cover.map(std::sync::Arc::new) };
+    add(entry, &ext, DLNA_FLAGS, host).await
+}
+
+/// Le morceau entier converti en WAV à mesure que le lecteur le demande.
+pub async fn publish_wav(path: &Path, plan: &WavPlan, mime: &str, cover: Option<(Vec<u8>, String)>, host: Ipv4Addr) -> Result<Published, String> {
+    let track = track_ref(&path.to_string_lossy());
+    let entry = Entry { token: String::new(), track, transcode: None, wav: Some(plan.clone()), duration: None, mime: mime.to_string(), cover: cover.map(std::sync::Arc::new) };
+    add(entry, "wav", DLNA_FLAGS, host).await
+}
+
+async fn add(entry: Entry, ext: &str, features: &'static str, host: Ipv4Addr) -> Result<Published, String> {
+    let port = ensure_started().await?;
+    let mime = entry.mime.clone();
+    let has_cover = entry.cover.is_some();
     // Jeton neuf à chaque publication : la même piste rejouée (répéter une)
     // doit avoir une autre adresse, sinon l'enchaînement est indiscernable.
     let token = {
         let mut list = entries();
         let token = uuid::Uuid::new_v4().simple().to_string();
-        list.push(Entry { token: token.clone(), track, transcode, duration, mime: mime.clone(), cover });
+        list.push(Entry { token: token.clone(), ..entry });
         if list.len() > MAX_ENTRIES {
             list.remove(0);
         }
@@ -167,7 +190,7 @@ pub async fn publish(
         url: format!("{base}/stream/{token}.{ext}"),
         cover_url: has_cover.then(|| format!("{base}/art/{token}")),
         mime,
-        features: if transcode.is_some() { DLNA_TRANSCODED } else { DLNA_FLAGS },
+        features,
     })
 }
 
@@ -183,12 +206,15 @@ async fn stream(UrlPath(token): UrlPath<String>, request: Request<Body>) -> Resp
         "📡 Lecteur réseau : {} (piste {}, {}, plage {}{})",
         entry.track.path.display(),
         entry.track.track,
-        entry.transcode.map_or("tel quel".to_string(), |c| format!("converti {:?}, {} canaux au plus", c.format, c.max_channels)),
+        entry.transcode.map_or(if entry.wav.is_some() { "converti en WAV" } else { "tel quel" }.to_string(), |c| format!("converti {:?}, {} canaux au plus", c.format, c.max_channels)),
         request.headers().get(header::RANGE).and_then(|v| v.to_str().ok()).unwrap_or("aucune"),
         seek.map_or(String::new(), |s| format!(", depuis {:.1} s", s.start))
     );
     let (mut response, features) = match entry.transcode {
-        None => (serve(&entry.track.path, request).await, DLNA_FLAGS),
+        None => match &entry.wav {
+            Some(plan) => (serve_wav(plan, request).await, DLNA_FLAGS),
+            None => (serve(&entry.track.path, request).await, DLNA_FLAGS),
+        },
         Some(_) if seek.is_some_and(|s| time_seek::beyond_end(&s, entry.duration)) => {
             return StatusCode::RANGE_NOT_SATISFIABLE.into_response();
         }
@@ -240,12 +266,27 @@ async fn serve(path: &Path, request: Request<Body>) -> Response {
     }
 }
 
+/// Morceau converti, avec les mêmes plages, dates et `HEAD` qu'un fichier.
+async fn serve_wav(plan: &WavPlan, request: Request<Body>) -> Response {
+    let service = ServeDir::with_backend("", plan.clone()).append_index_html_on_directories(false).with_buf_chunk_size(64 * 1024);
+    match service.oneshot(request).await {
+        Ok(resp) => resp.map(Body::new).into_response(),
+        Err(never) => match never {},
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::network_player::session::fake_renderer::block_on;
 
-    #[tokio::test]
-    async fn serves_only_published_files_with_dlna_headers() {
+    #[test]
+    fn serves_only_published_files_with_dlna_headers() {
+        // Le serveur vit sur le runtime commun à ces essais.
+        block_on(published_files_only());
+    }
+
+    async fn published_files_only() {
         let dir = std::env::temp_dir().join(format!("rm-media-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("piste.flac");

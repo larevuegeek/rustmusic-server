@@ -8,9 +8,10 @@
 
     import { t } from "#lib/i18n/i18n.ts";
     import { player } from "#lib/stores/player/player.store.ts";
-    import { outputStore, type NetworkRenderer } from "#lib/stores/audio/output.store.ts";
+    import { outputStore, rendererKind, type NetworkRenderer } from "#lib/stores/audio/output.store.ts";
     import { motion } from "#lib/utils/motion.ts";
     import { closeOnOutside } from "#lib/utils/portal.ts";
+    import { volumeWheel } from "#lib/utils/volumeWheel.ts";
 
     const isAdmin = $derived(page.data.me?.user.role === "admin");
 
@@ -135,7 +136,7 @@
                         </button>
                     </div>
                     {#each $outputStore.renderers as r (r.id)}
-                        {@render ligne(networkIcon(r), r.name, [r.kind === "airplay" ? "AirPlay" : r.manufacturer, r.model].filter(Boolean).join(" · ") || r.ip,
+                        {@render ligne(networkIcon(r), r.name, [r.kind === "airplay" ? rendererKind(distant?.id === r.id ? distant : r) : r.manufacturer, r.model].filter(Boolean).join(" · ") || r.ip,
                             distant?.id === r.id, !envoyable && distant?.id !== r.id, r.id, () => outputStore.useRenderer(r))}
                     {:else}
                         {#if $outputStore.searched && !$outputStore.searching}
@@ -154,6 +155,7 @@
     title={isMuted ? $t("player.unmute") : $t("player.mute")}
     aria-label={isMuted ? $t("player.unmute") : $t("player.mute")}
     onclick={() => player.toggleMute()}
+    use:volumeWheel
 >
     <Icon
         icon={isMuted ? "material-symbols-light:no-sound-outline-rounded" : value < 50 ? "material-symbols-light:volume-down-outline-rounded" : "material-symbols-light:volume-up-outline-rounded"}
@@ -162,7 +164,7 @@
 </button>
 
 <!-- Volume : rail épais, couleur du morceau ; la pastille reste dans le rail, même à 0. -->
-<div class="group/vol relative w-30 max-[1250px]:w-22 h-5 ml-1.5 shrink-0 flex items-center max-md:hidden" title="{value} %">
+<div class="group/vol relative w-30 max-[1250px]:w-22 h-5 ml-1.5 shrink-0 flex items-center max-md:hidden" title="{value} %" use:volumeWheel>
     <div class="relative w-full h-1.25 group-hover/vol:h-1.5 rounded-full bg-(--lc-rail) transition-[height] duration-150">
         <div
             class="absolute inset-y-0 left-0 rounded-full {isMuted ? 'bg-red-500/60' : 'bg-(--lc-acc)'}"

@@ -17,6 +17,7 @@
     import PanelBackdrop from "./PanelBackdrop.svelte";
     import { minutesSeconds, soundLabel } from "#lib/utils/audioChain.ts";
     import { dateToYear } from "#lib/utils/date.ts";
+    import { volumeWheel } from "#lib/utils/volumeWheel.ts";
 
     const media = $derived($player.media);
     const track = $derived(media ? null : ($player.queue[$player.index] ?? null));
@@ -162,7 +163,7 @@
                     </div>
                 {/if}
 
-                <div class="mt-4 flex items-center gap-2.5 text-white/75">
+                <div class="mt-4 flex items-center gap-2.5 text-white/75" use:volumeWheel>
                     <button type="button" class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer hover:text-white hover:bg-white/10"
                             onclick={() => player.toggleMute()} aria-label={$t("player.mute")} title={$t("player.mute")}>
                         <Icon icon={iconeVolume} width="22" />

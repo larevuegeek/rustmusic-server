@@ -29,6 +29,10 @@ de `/data` sont reprises telles quelles (les migrations de la base s'appliquent 
 flux vers les lecteurs réseau, 1900/udp SSDP, 5353/udp mDNS. Couper l'annonce mDNS :
 `MDNS_ENABLED=false`.
 
+**AirPlay 2** (à l'essai, éteint par défaut) : réseau hôte obligatoire. L'appareil interroge le
+serveur en UDP, sur un port différent à chaque session : le pare-feu du NAS doit laisser entrer
+l'UDP venant du réseau local (jamais d'Internet).
+
 **Accès depuis l'extérieur** (4G, hors de la maison) : n'ouvrez aucun de ces ports sur la box, voir [ACCES_EXTERIEUR.md](ACCES_EXTERIEUR.md).
 
 ## Synology (DSM 7.2+, Container Manager)

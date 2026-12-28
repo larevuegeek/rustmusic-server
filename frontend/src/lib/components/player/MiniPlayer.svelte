@@ -16,6 +16,7 @@
     import MiniVolume from "./MiniVolume.svelte";
     import PlayerProgressBar from "./PlayerProgressBar.svelte";
     import { lossyBitrate, player, playerTime } from "#lib/stores/player/player.store.ts";
+    import { lyricsPosition, seekLyrics } from "#lib/stores/player/lyricsOffset.store.ts";
     import { liked } from "#lib/stores/playlist/like.store.ts";
     import { couleurMorceau } from "#lib/stores/player/trackColor.store.ts";
     import { enterMicroPlayer, exitMiniPlayer, microPlayerActive, reportCollapsedHeight, setMiniExpanded } from "#lib/stores/ui/miniPlayer.store.ts";
@@ -101,7 +102,21 @@
     }
 
     // Glisser-déposer par la poignée (elle capture le pointeur), comme dans la file complète.
-    const dragging = new QueueDrag((from, to) => player.move(absoluteIndex(from), absoluteIndex(to)));
+    const dragging = new QueueDrag((from, to) => player.move(from, to), () => absoluteIndex(0));
+
+    /** Entrée lit le titre ; Alt + ↑ ou ↓ le déplace d'un rang, le focus le suit. */
+    function onRowKey(e: KeyboardEvent, rang: number) {
+        const row = e.currentTarget as HTMLElement;
+        if (e.target !== row) return;
+        if (e.key === "Enter") return lireRang(rang);
+        const to = rang + (e.key === "ArrowUp" ? -1 : 1);
+        if (!e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (to < absoluteIndex(0) || to >= $player.queue.length) return;
+        player.move(rang, to);
+        void tick().then(() => row.parentElement?.querySelector<HTMLElement>(`[data-qi="${to}"]`)?.focus());
+    }
 
     // Une file de milliers de titres : un lot à la fois, comme la file complète.
     const LOT = 150;
@@ -116,7 +131,7 @@
     let boite = $state<HTMLDivElement | null>(null);
     const elLignes: Record<number, HTMLElement> = {};
     const lignes = $derived(parseLrc(lyrics?.synced));
-    const active = $derived(lignes.length > 0 ? activeLine(lignes, position) : -1);
+    const active = $derived(lignes.length > 0 ? activeLine(lignes, $lyricsPosition) : -1);
 
     async function loadLyrics(path: string) {
         etat = "loading";
@@ -399,23 +414,24 @@
                             <p class="px-4 py-4 text-xs text-(--lc-mu)">{$t("mini.queue_empty")}</p>
                         {:else}
                             {#each suite.slice(0, affiches) as item, i (absoluteIndex(i) + ":" + item.id)}
-                                {@const mark = dragging.mark(i)}
+                                {@const rang = absoluteIndex(i)}
+                                {@const mark = dragging.mark(rang)}
                                 <div
-                                    data-qi={i}
+                                    data-qi={rang}
                                     role="button"
                                     tabindex="0"
                                     class="group flex items-center gap-3 mx-1.5 py-1.5 pl-2 pr-2.5 rounded-[10px] cursor-pointer transition-colors hover:bg-(--lc-survol)
-                                           {dragging.from === i ? 'opacity-50' : ''} {mark === 'above' ? 'shadow-[inset_0_2px_0_var(--lc-acc)]' : mark === 'below' ? 'shadow-[inset_0_-2px_0_var(--lc-acc)]' : ''}"
-                                    onclick={() => lireRang(absoluteIndex(i))}
-                                    onkeydown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) lireRang(absoluteIndex(i)); }}
+                                           {dragging.from === rang ? 'opacity-50' : ''} {mark === 'above' ? 'shadow-[inset_0_2px_0_var(--lc-acc)]' : mark === 'below' ? 'shadow-[inset_0_-2px_0_var(--lc-acc)]' : ''}"
+                                    onclick={() => lireRang(rang)}
+                                    onkeydown={(e) => onRowKey(e, rang)}
                                 >
-                                    <span class="w-3.5 shrink-0 flex justify-center text-(--lc-mu2) opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing touch-none"
-                                          title={$t("mini.move")} role="presentation" onpointerdown={(e) => dragging.grab(e, i)} onpointermove={dragging.drag} onpointerup={dragging.drop} onpointercancel={dragging.cancel}
+                                    <span class="w-3.5 shrink-0 flex justify-center text-(--lc-mu2) opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 cursor-grab active:cursor-grabbing touch-none"
+                                          title={`${$t("mini.move")} (Alt + ↑ ↓)`} role="presentation" onpointerdown={(e) => dragging.grab(e, rang)} onpointermove={dragging.drag} onpointerup={dragging.drop} onpointercancel={dragging.cancel}
                                           onclick={(e) => e.stopPropagation()}>
                                         <Icon icon="material-symbols-light:drag-indicator" width="16" />
                                     </span>
                                     {@render titres(item)}
-                                    {@render finDeRang(item, absoluteIndex(i))}
+                                    {@render finDeRang(item, rang)}
                                 </div>
                             {/each}
                             {#if suite.length > affiches}
@@ -444,7 +460,7 @@
                                            transition-[color,transform] duration-250 hover:text-(--lc-tx2)
                                            {i === active ? 'text-(--lc-tx) scale-104 first-letter:text-(--lc-acc)' : i < active ? 'text-(--lc-ly-passe)' : 'text-(--lc-ly)'}"
                                     title={$t("mini.jump_line")}
-                                    onclick={() => player.seek(ligne.time)}
+                                    onclick={() => seekLyrics(ligne.time)}
                                 >{ligne.text || "♪"}</button>
                             {/each}
                             <div class="h-27.5"></div>

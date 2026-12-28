@@ -104,7 +104,8 @@ pub const VERSION: u32 = 1;
 
 /// Débuts de clés des réglages propres à la machine : son identité (deux serveurs sous
 /// la même se confondraient sur le réseau), ses emails et leur mot de passe, ses
-/// dossiers, ses appareils audio et ce qui suit ses identifiants de bibliothèques.
+/// dossiers, ses appareils audio, les clés d'association AirPlay 2 (`airplay2_keys:`,
+/// secrètes) et ce qui suit ses identifiants de bibliothèques.
 const MACHINE_SETTINGS: [&str; 11] = [
     "mail.",
     "server.",
@@ -253,6 +254,20 @@ mod tests {
         assert_eq!(reread.settings.get("theme").map(String::as_str), Some("dark"));
         assert_eq!(reread.profiles[0].playlists[0].tracks.len(), 2);
         assert_eq!(reread.profiles[0].liked[0].path, "S:\\Musique\\c.flac");
+    }
+
+    #[tokio::test]
+    async fn airplay_2_keys_never_leave_in_an_export() {
+        let server = crate::test_support::TestServer::empty().await;
+        let pool = server.state.db.pool();
+        for (key, value) in [("airplay2_keys:0011223344AA", "cles-secretes"), ("theme", "dark")] {
+            SettingsRepository::set(pool, key, value).await.unwrap();
+        }
+        let bundle = collect(pool, "0", "maintenant").await.unwrap();
+        assert_eq!(bundle.settings.get("theme").map(String::as_str), Some("dark"));
+        let json = serde_json::to_string(&bundle).unwrap();
+        assert!(!json.contains("airplay2_keys") && !json.contains("cles-secretes"));
+        server.cleanup().await;
     }
 
     #[test]

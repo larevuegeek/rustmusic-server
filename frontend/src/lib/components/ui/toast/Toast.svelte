@@ -41,7 +41,7 @@
       onmouseenter={() => pauseTimer(toast.id)}
       onmouseleave={() => startTimer(toast)}
       data-variant={toast.type}
-      class="group relative overflow-hidden rounded-xl border shadow-lg backdrop-blur-xl
+      class="fond-voile group relative overflow-hidden rounded-xl border shadow-lg backdrop-blur-xl
              bg-white/55 text-neutral-900 border-white/20
              dark:bg-neutral-950/45 dark:text-neutral-100 dark:border-white/10
 
@@ -101,7 +101,7 @@
       </div>
 
       <div 
-        class="progress-bar absolute bottom-0 left-0 h-0.5 bg-black/20 dark:bg-white/30 
+        class="barre-avis progress-bar absolute bottom-0 left-0 h-0.5 bg-black/20 dark:bg-white/30 
                group-hover:animate-none! group-hover:w-full"
         style="animation-duration: {toast.duration || DUREE}ms;"
       ></div>

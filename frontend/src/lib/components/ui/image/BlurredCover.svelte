@@ -2,6 +2,7 @@
   // Fond flouté d'une pochette. Pré-floutée par le serveur (GET /api/covers?size=blur) :
   // un `blur()` CSS se recalculait à chaque pas de la barre de progression.
   // `flou` : flou de l'image pré-calculée (64 px) ; `rayon` : flou CSS du mode « en direct ».
+  import { ecoMode } from "#lib/stores/ui/ecoMode.store.ts";
   import { settingsStore } from "#lib/stores/settings/settings.store.ts";
   import { coverUrl } from "#lib/utils/cover.ts";
 
@@ -13,8 +14,7 @@
     class?: string;
   } = $props();
 
-  // Effets allégés : le flou en direct est justement ce qui coûte, on garde le pré-calculé.
-  const live = $derived($settingsStore.blurred_backgrounds === "live" && $settingsStore.visual_effects !== "light");
+  const live = $derived($settingsStore.blurred_backgrounds === "live");
 
   const src = $derived(live ? coverUrl(path) : coverUrl(path, "blur", { saturation, flou }));
 
@@ -30,7 +30,8 @@
   });
 </script>
 
-{#if src && !failed}
+<!-- Mode économe : pas de fond flouté, le bloc garde sa couleur unie. -->
+{#if src && !failed && !$ecoMode}
   <img {src} alt="" decoding="async" aria-hidden="true"
        class="transition-opacity duration-500 {loaded ? 'opacity-100' : 'opacity-0!'} {classe}"
        style={live ? `filter: blur(${rayon}px) saturate(${saturation})` : undefined}

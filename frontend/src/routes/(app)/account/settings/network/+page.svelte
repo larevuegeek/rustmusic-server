@@ -8,7 +8,7 @@
   import { t } from "#lib/i18n/i18n.ts";
   import { sendJson } from "#lib/api/json.ts";
   import { failureOf } from "#lib/api/notify.ts";
-  import { outputStore, type NetworkRenderer } from "#lib/stores/audio/output.store.ts";
+  import { outputStore, rendererKind, type NetworkRenderer } from "#lib/stores/audio/output.store.ts";
   import { settingsStore } from "#lib/stores/settings/settings.store.ts";
   import OptionGroup from "#lib/components/ui/input/OptionGroup.svelte";
   import OptionItem from "#lib/components/ui/input/OptionItem.svelte";
@@ -30,8 +30,15 @@
 
   async function choisir(renderer: NetworkRenderer | null) {
     erreurAppareil = null;
-    erreurAppareil = failureOf(await sendJson("/api/network/device", "PUT", { id: renderer?.id ?? null }), $t("msg.appareil_injoignable"));
-    await outputStore.init(true);
+    erreurAppareil = await outputStore.choose(renderer, $t("msg.appareil_injoignable"));
+  }
+
+  const airplay2 = $derived(!!familles?.airplay && familles.airplay2);
+  let oubli = $state(false);
+  async function oublierAssocies() {
+    oubli = true;
+    await outputStore.forgetPaired();
+    oubli = false;
   }
 
   // ─── Serveur DLNA (GET/PUT /api/admin/dlna, start, stop) ───
@@ -117,6 +124,25 @@
       >
         <ToggleSwitch checked={familles.airplay} label={$t("network_player.airplay_toggle")} onclick={() => outputStore.setFamily("airplay", !familles.airplay)} />
       </OptionItem>
+      <!-- À l'essai ; sans effet tant qu'AirPlay est éteint. -->
+      <OptionItem
+        title={$t("server.airplay2_toggle")}
+        desc={familles.airplay ? $t("server.airplay2_toggle_desc") : $t("server.airplay2_needs_airplay")}
+        keywords="airplay apple tv homepod"
+        disabled={!familles.airplay}
+        onclick={() => outputStore.setFamily("airplay2", !airplay2)}
+      >
+        <!-- Téléphone : pastille au-dessus, pour laisser la largeur au texte. -->
+        <div class="flex flex-col sm:flex-row items-center gap-2">
+          <Badge tone="amber">{$t("server.airplay2_trial")}</Badge>
+          <ToggleSwitch checked={airplay2} disabled={!familles.airplay} label={$t("server.airplay2_toggle")} onclick={() => outputStore.setFamily("airplay2", !airplay2)} />
+        </div>
+      </OptionItem>
+      {#if $outputStore.paired > 0}
+        <OptionItem title={$t("server.airplay2_paired")} desc={$t("server.airplay2_paired_desc")} keywords="airplay code">
+          <GhostButton icon="material-symbols:link-off-rounded" label={$t("server.airplay2_forget")} busy={oubli} onclick={oublierAssocies} />
+        </OptionItem>
+      {/if}
     {/if}
   </OptionGroup>
 
@@ -138,13 +164,13 @@
           </span>
           <div class="flex-1 min-w-0">
             <p class="text-[15px] font-semibold text-(--rg-gtx) truncate">{choisi.name}</p>
-            <p class="mt-0.75 text-[13px] text-(--rg-mu) truncate">{choisi.kind === "airplay" ? "AirPlay" : "UPnP"} · {choisi.manufacturer} {choisi.model} · {choisi.ip}</p>
+            <p class="mt-0.75 text-[13px] text-(--rg-mu) truncate">{rendererKind(choisi)} · {choisi.manufacturer} {choisi.model} · {choisi.ip}</p>
           </div>
           <GhostButton icon="material-symbols:link-off-rounded" label={$t("ui.ne_plus_utiliser")} onclick={() => choisir(null)} />
         </OptionBlock>
       {/if}
       {#each $outputStore.renderers.filter((r) => r.id !== choisi?.id) as appareil (appareil.id)}
-        <OptionItem title={appareil.name} desc="{appareil.kind === 'airplay' ? 'AirPlay' : 'UPnP'} · {appareil.manufacturer} {appareil.model} · {appareil.ip}" keywords="lecteur réseau">
+        <OptionItem title={appareil.name} desc="{rendererKind(appareil)} · {appareil.manufacturer} {appareil.model} · {appareil.ip}" keywords="lecteur réseau">
           {#snippet lead()}
             <span class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center bg-(--rg-s2) text-(--rg-mu)">
               <Icon icon={appareil.kind === "airplay" ? "material-symbols:airplay-rounded" : "material-symbols:speaker-outline-rounded"} width="18" />

@@ -4,6 +4,7 @@
     // la file à droite en montrent chacun leur part, d'un seul tenant (#93, #94).
     import CoverImg from "#lib/components/ui/image/CoverImg.svelte";
     import { player } from "#lib/stores/player/player.store.ts";
+    import { ecoMode } from "#lib/stores/ui/ecoMode.store.ts";
     import { stageOnCover } from "#lib/stores/ui/nowPlayingStage.store.ts";
 
     let { side }: { side: "left" | "right" } = $props();
@@ -28,7 +29,10 @@
 </script>
 
 <div class="absolute top-0 bottom-0 w-screen -z-10 overflow-hidden pointer-events-none {side === 'left' ? 'left-0' : 'right-0'}" aria-hidden="true">
-    {#if $stageOnCover}
+    {#if $ecoMode}
+        <!-- Mode économe : fond uni, rien à flouter ni à laisser voir au travers. -->
+        <div class="absolute inset-0 bg-[#0b0e0c]"></div>
+    {:else if $stageOnCover}
         <div class="absolute inset-0 bg-neutral-900">
             {#if track?.thumbnail_path}
                 <CoverImg path={track.thumbnail_path} size="blur" alt="" class="absolute -inset-10 w-[calc(100%+80px)] h-[calc(100%+80px)] scale-110 opacity-90 saturate-150" />

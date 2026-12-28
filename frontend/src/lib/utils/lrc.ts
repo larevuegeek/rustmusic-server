@@ -2,14 +2,23 @@
 
 export type LrcLine = { time: number; text: string };
 
+/** Balise `[offset:±ms]`, où qu'elle soit dans le fichier ; positive, elle avance les paroles. */
+function lrcOffset(lrc: string): number {
+    const ms = Number(/^\s*\[offset:\s*([+-]?\d+)\s*\]/im.exec(lrc)?.[1] ?? 0);
+    return ms / 1000;
+}
+
 /** « [01:23.45] texte » → { time: 83.45, text } ; une ligne à plusieurs horodatages compte plusieurs fois. */
 export function parseLrc(lrc: string | null | undefined): LrcLine[] {
+    const offset = lrcOffset(lrc ?? "");
+    // Au millième : 83.45 - 0.25 ne donne pas 83.2 tout rond.
+    const shift = (time: number) => (offset ? Math.max(0, Math.round((time - offset) * 1000) / 1000) : time);
     return (lrc ?? "")
         .split("\n")
         .flatMap((line) => {
             const stamps = [...line.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
             const text = line.replace(/\[[^\]]*\]/g, "").trim();
-            return stamps.map((m) => ({ time: Number(m[1]) * 60 + Number(m[2].replace(":", ".")), text }));
+            return stamps.map((m) => ({ time: shift(Number(m[1]) * 60 + Number(m[2].replace(":", "."))), text }));
         })
         .sort((a, b) => a.time - b.time);
 }

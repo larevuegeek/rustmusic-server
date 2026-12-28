@@ -14,8 +14,8 @@
         class="absolute inset-0 pointer-events-none"
         style="background: linear-gradient(160deg, #22c55e0a 0%, transparent 40%, #22c55e08 100%);"
     ></div>
-    <div aria-hidden="true" class="absolute -top-24 -left-24 w-96 h-96 rounded-full blur-[110px] opacity-15 pointer-events-none bg-emerald-500"></div>
-    <div aria-hidden="true" class="absolute -bottom-32 -right-24 w-md h-112 rounded-full blur-[130px] opacity-10 pointer-events-none bg-emerald-500"></div>
+    <div aria-hidden="true" class="decor-flou absolute -top-24 -left-24 w-96 h-96 rounded-full blur-[110px] opacity-15 pointer-events-none bg-emerald-500"></div>
+    <div aria-hidden="true" class="decor-flou absolute -bottom-32 -right-24 w-md h-112 rounded-full blur-[130px] opacity-10 pointer-events-none bg-emerald-500"></div>
 
     <header class="relative flex items-center justify-between gap-4 px-6 md:px-10 py-5">
         <LogoRustMusic width={170} />

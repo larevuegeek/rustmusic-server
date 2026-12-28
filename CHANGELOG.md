@@ -7,6 +7,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.21] - 2026-12-28
+
+### Added
+
+- Folders view: "Play next" and "Add all to queue" for the open folder, and a menu (right-click) on
+  each folder. Subfolders are included and the current track keeps playing.
+- Lyrics: an offset from -2 to +2 seconds in the lyrics menu, for speakers and headphones that play
+  late. It moves the current line, word-by-word lyrics and the mini player, and is kept in the
+  browser of each device.
+- Queue: a menu (right-click) on the next tracks plays a track next, moves it up or down, or removes
+  it. In the mini player, Alt with the up and down arrows moves the focused track.
+- Low-power mode (Settings, Appearance): one switch turns off blurred backgrounds, animations and
+  decorations. The other appearance settings are kept and come back when it is switched off.
+- Network players: a track the player accepts, then refuses or stops at once, is played again once
+  as WAV. That format is then sent as WAV to this player until the server stops. The network
+  playback screen shows the conversion ("ALAC → WAV").
+- AirPlay 2, on trial and off by default (Settings, Network): plays on devices that no longer accept
+  the first version, such as the Apple TV. The device shows a code, entered once in RustMusic. Tried
+  on one Apple TV only; some devices (Sonos Era, Samsung) are not supported yet. The server needs
+  host networking and must accept incoming UDP from the local network. With the setting off, AirPlay
+  works as before.
+- API: `GET /api/network` has a new `converted` field.
+- API: `airplay2` in the network settings (optional when saving) and on the device, `error` in
+  `GET /api/network`, and routes to pair an AirPlay 2 device (`POST /api/network/pairing`,
+  `POST /api/network/pairing/code`, `DELETE /api/network/pairing/{attempt}`,
+  `DELETE /api/network/paired`).
+
+### Changed
+
+- Dragging a track in the queue scrolls the list near its edges, Escape cancels the move, and the
+  handle is always visible on touch screens.
+- The mouse wheel changes the volume by 5 over every volume slider, or by 1 with Shift, and no
+  longer scrolls the page.
+- The "Visual effects" setting is replaced by the low-power mode. "Reduced" still applies as such.
+- Network players: a whole track converted to WAV now announces its size and accepts seeking, like a
+  file. A format the player announces under another name is sent as is instead of being converted to
+  AAC.
+
+### Fixed
+
+- Very long tracks (DJ sets, live recordings): a track whose length was missing or wrong in the
+  library (MP3 files joined together or without an index, FLAC and WAV files recorded live) showed
+  no time or 0:01, and the seek bar went back to the start. The length is now found when the track
+  is scanned or played, and the library is corrected without a new scan. On the server's own
+  output, these tracks are no longer cut short.
+- Lyrics: the `[offset:]` tag of `.lrc` files is now applied.
+- A track that starts while another one is being dragged in the queue no longer shifts the move.
+
 ## [0.5.20] - 2026-12-27
 
 ### Added
@@ -786,7 +834,8 @@ The version number follows the desktop app it grows out of.
 - Remote access guide (Tailscale, Cloudflare Tunnel, HTTPS reverse proxy with
   `TRUSTED_PROXIES`).
 
-[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.20...HEAD
+[Unreleased]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.21...HEAD
+[0.5.21]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.20...v0.5.21
 [0.5.20]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.19...v0.5.20
 [0.5.19]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.18...v0.5.19
 [0.5.18]: https://github.com/larevuegeek/rustmusic-server/compare/v0.5.17...v0.5.18

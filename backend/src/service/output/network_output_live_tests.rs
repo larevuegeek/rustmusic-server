@@ -10,6 +10,7 @@ use std::time::Duration;
 use sqlx::SqlitePool;
 
 use super::*;
+use crate::core::network_player::airplay::choice::AirplayChoice;
 use crate::core::network_player::airplay::device::discover;
 
 /// Tonalité stéréo 16 bits 44,1 kHz à −20 dB, avec 50 ms de fondu à chaque bout.
@@ -65,7 +66,7 @@ async fn live_airplay() {
 
     let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
     local_radio::init(&pool);
-    airplay_output::select(Some(device));
+    airplay_output::select(Some(AirplayChoice::Classic(device)), None);
 
     // ── Deux morceaux enchaînés ──
     let a = tone("rustmusic-airplay-440.wav", 440.0, 8);
@@ -106,7 +107,7 @@ async fn live_airplay() {
         NetworkOutputService::stop().await;
     }
 
-    airplay_output::select(None);
+    airplay_output::select(None, None);
 }
 
 /// Fin de file : la dernière piste doit être entendue jusqu'au bout (latence ~2 s comprise).
@@ -115,7 +116,7 @@ async fn live_airplay() {
 async fn live_airplay_end_of_queue() {
     let wanted = std::env::var("RUSTMUSIC_AIRPLAY").unwrap_or_default().to_lowercase();
     let device = discover(Duration::from_secs(4)).await.into_iter().find(|d| d.name.to_lowercase().contains(&wanted)).expect("aucun appareil AirPlay trouvé");
-    airplay_output::select(Some(device));
+    airplay_output::select(Some(AirplayChoice::Classic(device)), None);
     let a = tone("rustmusic-airplay-end.wav", 550.0, 6);
     let started = std::time::Instant::now();
     NetworkOutputService::play(vec![a], 0).await.expect("lecture AirPlay");
@@ -135,5 +136,5 @@ async fn live_airplay_end_of_queue() {
     }
     println!("   premier son entendu après {first_sound:?} s");
     NetworkOutputService::stop().await;
-    airplay_output::select(None);
+    airplay_output::select(None, None);
 }

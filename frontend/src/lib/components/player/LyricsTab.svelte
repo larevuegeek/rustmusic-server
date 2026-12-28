@@ -11,6 +11,7 @@
     import LyricsMenu from "#lib/components/player/LyricsMenu.svelte";
     import { stageShown } from "#lib/stores/ui/nowPlayingStage.store.ts";
     import { player, playerTime } from "#lib/stores/player/player.store.ts";
+    import { lyricsClock, lyricsPosition, seekLyrics } from "#lib/stores/player/lyricsOffset.store.ts";
     import { lyricsPanelOpened } from "#lib/stores/ui/panels.store.ts";
     import type { Lyrics } from "#lib/types/response/tags.ts";
     import { activeLine, activeWord, LYRICS_SOURCES, lyricsFileShown, lyricsSourceShown, parseLrc } from "#lib/utils/lrc.ts";
@@ -43,7 +44,7 @@
     const fichierLu = $derived(lyrics ? lyricsFileShown(lyrics, wordMode) : null);
     const sourceLue = $derived(lyrics ? lyricsSourceShown(lyrics, wordMode) : "");
     const lines = $derived(wordMode ? wordLines.map((l) => ({ time: l.start_ms / 1000, text: l.text })) : parseLrc(lyrics?.synced));
-    const activeIndex = $derived(lines.length > 0 ? activeLine(lines, $playerTime.position) : -1);
+    const activeIndex = $derived(lines.length > 0 ? activeLine(lines, $lyricsPosition) : -1);
 
     // La position n'arrive que quatre fois par seconde : entre deux, une horloge à la
     // fréquence de l'écran fait avancer le mot chanté (une seconde d'avance au plus).
@@ -53,9 +54,10 @@
         const base = $playerTime.position;
         const since = performance.now();
         const playing = $player.playing;
+        const clock = $lyricsClock;
         let raf = 0;
         const tick = () => {
-            clockMs = (base + (playing ? Math.min((performance.now() - since) / 1000, 1) : 0)) * 1000;
+            clockMs = clock(base + (playing ? Math.min((performance.now() - since) / 1000, 1) : 0)) * 1000;
             raf = requestAnimationFrame(tick);
         };
         tick();
@@ -234,7 +236,7 @@
             </select>
         {/if}
         {#if status === "ready"}
-            <LyricsMenu words={wordLines.length > 0} {wordMode} savable={!isCueTrack(track?.path) && (lyrics?.source === "lrclib" || !!lyrics?.words_online)}
+            <LyricsMenu words={wordLines.length > 0} timed={lines.length > 0} {wordMode} savable={!isCueTrack(track?.path) && (lyrics?.source === "lrclib" || !!lyrics?.words_online)}
                         saveTitle={lyrics?.source === "lrclib" ? $t("lyrics.save_hint") : `${$t("lyrics.words_found")} · ${$t("lyrics.save")} (.lyricsfile.yaml)`}
                         busy={isSaving || isRefreshing} onsave={handleSave} ondownload={handleDownload} onprint={handlePrint} onrefresh={handleRefresh} />
         {/if}
@@ -259,7 +261,7 @@
                 <div class="w-12 h-12 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center">
                     <Icon icon="lucide:loader-2" width={20} class="animate-spin text-white" />
                 </div>
-                <div class="absolute inset-0 rounded-full bg-emerald-500/30 blur-xl animate-pulse motion-reduce:animate-none"></div>
+                <div class="decor-flou absolute inset-0 rounded-full bg-emerald-500/30 blur-xl animate-pulse motion-reduce:animate-none"></div>
             </div>
             <p class="text-sm text-white/80 font-medium mb-1">{$t("lyrics.searching")}</p>
             <p class="text-xs text-white/40">{$t("lyrics.searching_desc")}</p>
@@ -297,7 +299,7 @@
                 <button
                     type="button"
                     bind:this={lineRefs[i]}
-                    onclick={() => player.seek(line.time)}
+                    onclick={() => seekLyrics(line.time)}
                     class="lyric-line block w-full text-left cursor-pointer px-2 py-3 rounded-lg text-5xl leading-[1.1] font-black tracking-tight
                            transition-all duration-700 ease-out hover:bg-white/5
                            {i === activeIndex ? 'lyric-active' : i < activeIndex ? 'lyric-past' : 'lyric-future'}"

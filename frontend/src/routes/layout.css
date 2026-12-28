@@ -201,6 +201,29 @@ input:-webkit-autofill:active {
   .install-disc, .install-bar, .install-led { animation: none; }
 }
 
+/* ─── Mode économe : ni flou, ni animation, ni décor (voir `ecoMode.ts`) ───
+   Les ronds de chargement et la barre des avis avancent encore : ils disent quelque chose. */
+.eco {
+  --blur-xs: 0px; --blur-sm: 0px; --blur-md: 0px; --blur-lg: 0px; --blur-xl: 0px; --blur-2xl: 0px; --blur-3xl: 0px;
+}
+.eco .decor-flou { display: none; }
+.eco *, .eco *::before, .eco *::after {
+  backdrop-filter: none !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+.eco *:not(.animate-spin, .barre-avis), .eco *::before, .eco *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+}
+/* Sans flou derrière, ces surfaces translucides laisseraient lire la page au travers. */
+.eco .fond-voile { background-color: var(--rg-carte); }
+/* Les barres du titre en cours s'arrêtent à une hauteur visible. */
+.eco .mini-eq i { animation: none !important; transform: scaleY(0.6); }
+.eco .lyric-past { filter: none; }
+
 /* ═══════════════════════════════════════════════════════════════════════
    DESIGN 0.4 — palette, surfaces teintées et blocs de l'accueil
    Repris de l'app.css de RustMusic 0.4. Le contraste élevé du serveur est la

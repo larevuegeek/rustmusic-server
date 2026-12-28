@@ -17,8 +17,10 @@
   import CoverMosaic from "#lib/components/ui/image/CoverMosaic.svelte";
   import FolderArt from "#lib/components/ui/image/FolderArt.svelte";
   import FileArt from "#lib/components/ui/image/FileArt.svelte";
+  import CollectionContextMenu from "#lib/components/ui/contextmenu/CollectionContextMenu.svelte";
   import TrackContextMenu from "#lib/components/ui/contextmenu/TrackContextMenu.svelte";
   import { player } from "#lib/stores/player/player.store.ts";
+  import { toasts } from "#lib/stores/ui/popin/toast/toast.store.ts";
   import { viewMode } from "#lib/stores/library/viewMode.store.ts";
   import { libraryHeader } from "#lib/stores/library/libraryHeader.ts";
   import { selectionStore } from "#lib/stores/library/selection.store.ts";
@@ -154,13 +156,21 @@
   }
 
   /** Tout le dossier, sous-dossiers compris (GET /folder-tracks : ce que le serveur sait faire en plus). */
-  let lectureDossier = $state(false);
-  async function playFolder() {
-    if (!currentPath || lectureDossier) return;
-    lectureDossier = true;
-    const tracks = await fetchList<TrackListRow>(`/api/libraries/${libraryId}/folder-tracks?path=${encodeURIComponent(currentPath)}`);
-    lectureDossier = false;
-    if (tracks.length) player.playList(tracks, 0, libraryId);
+  const folderTracks = (path: string) =>
+    fetchList<TrackListRow>(`/api/libraries/${libraryId}/folder-tracks?path=${encodeURIComponent(path)}`);
+  type FolderAction = "play" | "next" | "queue";
+  let folderBusy = $state<FolderAction | null>(null);
+  async function onFolder(action: FolderAction) {
+    if (!currentPath || folderBusy) return;
+    folderBusy = action;
+    const tracks = await folderTracks(currentPath);
+    folderBusy = null;
+    if (!tracks.length) return;
+    if (action === "play") return player.playList(tracks, 0, libraryId);
+    if (action === "next") player.playNext(tracks);
+    else player.enqueue(tracks);
+    const [title, one, many] = action === "next" ? ["notify.added_next", "notify.next_one", "notify.next_n"] : ["notify.queued", "notify.queued_one", "notify.queued_n"];
+    toasts.push({ type: "success", title: $t(title), message: $tc(tracks.length, one, many, { n: tracks.length.toLocaleString($lang) }) });
   }
 
   // Les fichiers du niveau affiché partent dans l'atelier de tags (pas les sous-dossiers).
@@ -224,10 +234,18 @@
   // ─── Menu contextuel d'un fichier (il faut sa fiche) ───
   let contextMenu = $state<{ x: number; y: number; track: TrackListRow } | null>(null);
   function openMenu(e: MouseEvent, entry: DirEntry) {
+    if (entry.is_dir) return openFolderMenu(e, entry.path, entry.name);
     const track = fiches.get(entry.path);
-    if (entry.is_dir || !track) return;
+    if (!track) return;
     e.preventDefault();
     contextMenu = { x: e.clientX, y: e.clientY, track };
+  }
+
+  // ─── Menu d'un dossier : mêmes actions qu'un album, sous-dossiers compris ───
+  let folderMenu = $state<{ x: number; y: number; path: string; name: string } | null>(null);
+  function openFolderMenu(e: MouseEvent, path: string, name: string) {
+    e.preventDefault();
+    folderMenu = { x: e.clientX, y: e.clientY, path, name };
   }
 
   const nb = (n: number, un: string, plusieurs: string) => `${formatNumber(n)} ${$tc(n, un, plusieurs)}`;
@@ -260,7 +278,8 @@
   {@const covers = pochettesDe(entry)}
   {@const q = qualite(p)}
   {@const coche = isEntryChecked(entry)}
-  <button type="button" class="group flex flex-col gap-2.5 w-full min-w-0 text-left cursor-pointer" onclick={(e) => openEntry(entry, e)} title={entry.name}>
+  <button type="button" class="group flex flex-col gap-2.5 w-full min-w-0 text-left cursor-pointer" onclick={(e) => openEntry(entry, e)}
+          oncontextmenu={(e) => openMenu(e, entry)} title={entry.name}>
     <span class="relative block aspect-square w-full mt-2">
       <!-- Feuillets derrière : le dossier contient plusieurs albums. -->
       {#if covers.length > 0 && (p?.album_count ?? 0) > 1}
@@ -344,14 +363,19 @@
   <div class="@container shrink-0 pl-4 md:pl-8 pr-4 md:pr-14 pt-3 pb-2">
     <!-- Une seule ligne : la recherche absorbe la place qui varie, les libellés s'effacent par priorité. -->
     <div class="flex flex-wrap @3xl:flex-nowrap items-center gap-2">
-      <SearchField bind:value={recherche} class="flex-1 min-w-40 max-w-72" clearLabel={$t("folders_view.clear")}
+      <SearchField bind:value={recherche} class="flex-1 min-w-32 max-w-72" clearLabel={$t("folders_view.clear")}
                    placeholder={isRoot ? $t("folders_view.filter_dirs", { n: formatNumber(rootDirs.length) }) : $t("folders_view.filter_entries")} />
 
       {#if !isRoot && entries.length > 0}
-        <button type="button" class="{bouton} shrink-0" onclick={playFolder} disabled={lectureDossier} title={$t("folders_view.play_folder")}>
-          <Icon icon={lectureDossier ? "material-symbols:progress-activity" : "material-symbols:play-arrow-rounded"} width="18" class={lectureDossier ? "animate-spin" : "text-(--rg-g)"} />
+        <button type="button" class="{bouton} shrink-0" onclick={() => onFolder("play")} disabled={!!folderBusy} title={$t("folders_view.play_folder")}>
+          <Icon icon={folderBusy === "play" ? "material-symbols:progress-activity" : "material-symbols:play-arrow-rounded"} width="18" class={folderBusy === "play" ? "animate-spin" : "text-(--rg-g)"} />
           <span class="@max-5xl:hidden">{$t("folders_view.play_folder")}</span>
         </button>
+        {#each [{ action: "next" as const, icon: "lucide:list-start", label: "track_view.play_next" }, { action: "queue" as const, icon: "lucide:list-end", label: "menu.enqueue_all" }] as b (b.action)}
+          <button type="button" class="{bouton} shrink-0" onclick={() => onFolder(b.action)} disabled={!!folderBusy} title={$t(b.label)} aria-label={$t(b.label)}>
+            <Icon icon={folderBusy === b.action ? "material-symbols:progress-activity" : b.icon} width="16" class={folderBusy === b.action ? "animate-spin" : ""} />
+          </button>
+        {/each}
         {#if isAdmin && fichiers.length > 0}
           <button type="button" class="{bouton} shrink-0" onclick={openWorkshop} title={$t("workshop.fix_tags")}>
             <Icon icon="material-symbols:table-edit-outline-rounded" width="18" />
@@ -446,7 +470,7 @@
                       class="group relative grid grid-cols-[48px_minmax(0,1fr)_100px_90px_150px_40px] max-[900px]:grid-cols-[48px_minmax(0,1fr)_90px_40px] items-center gap-4 py-2 pl-2 pr-3 rounded-xl text-left cursor-pointer transition-colors
                              {isRootChecked(dir) ? 'bg-(--rg-creux-on)' : 'hover:bg-(--rg-carte)'}
                              before:absolute before:left-18 before:right-3 before:top-0 before:h-px [button+&]:before:bg-(--rg-line) hover:before:opacity-0 [&:hover+button]:before:opacity-0"
-                      onclick={() => openRoot(dir)}>
+                      onclick={() => openRoot(dir)} oncontextmenu={(e) => openFolderMenu(e, dir.path, dir.name)}>
                 {@render icone("w-12 h-12", selection.active ? isRootChecked(dir) : null)}
                 <span class="min-w-0">
                   <span class="block truncate text-base font-semibold text-(--rg-tx)">{dir.name}</span>
@@ -471,7 +495,7 @@
               <button type="button"
                       class="group flex flex-col gap-3.5 p-4 rounded-2xl border text-left cursor-pointer transition-colors
                              {isRootChecked(dir) ? 'bg-(--rg-creux-on) border-(--rg-g)' : 'bg-(--rg-carte) border-(--rg-bd) hover:border-(--rg-bd2)'}"
-                      onclick={() => openRoot(dir)}>
+                      onclick={() => openRoot(dir)} oncontextmenu={(e) => openFolderMenu(e, dir.path, dir.name)}>
                 <span class="flex items-start justify-between gap-3">
                   {@render icone("w-12 h-12", selection.active ? isRootChecked(dir) : null)}
                   <span class="flex items-center gap-1.5 px-2 py-0.75 rounded-[10px] text-[11px] font-semibold whitespace-nowrap {etat.classes}">
@@ -579,4 +603,9 @@
 
 {#if contextMenu}
   <TrackContextMenu track={contextMenu.track} x={contextMenu.x} y={contextMenu.y} onclose={() => (contextMenu = null)} />
+{/if}
+
+{#if folderMenu}
+  {@const m = folderMenu}
+  <CollectionContextMenu type="folder" title={m.name} {libraryId} loadTracks={() => folderTracks(m.path)} x={m.x} y={m.y} onclose={() => (folderMenu = null)} />
 {/if}

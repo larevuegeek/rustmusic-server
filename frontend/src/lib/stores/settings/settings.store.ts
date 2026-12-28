@@ -2,6 +2,7 @@ import { get, writable } from "svelte/store";
 
 import { sendJson } from "#lib/api/json.ts";
 import { toastFailure } from "#lib/api/notify.ts";
+import { applyEco, isEco } from "#lib/utils/ecoMode.ts";
 
 // Réglages du profil (clé → valeur texte, comme la table `settings` de la
 // 0.4), gardés par le serveur : GET/PUT /api/account/settings. Un réglage
@@ -49,7 +50,9 @@ const DEFAULTS = {
     show_help_bubbles: "true",
     /** 'precomputed' | 'live' — fonds flous calculés par le serveur, ou par le navigateur. */
     blurred_backgrounds: "precomputed",
-    /** 'auto' | 'full' | 'light' — effets allégés : jamais de flou calculé en direct. */
+    /** 'true' | 'false' — mode économe : ni flou, ni animation, ni décor (voir `ecoMode`). */
+    eco_mode: "false",
+    /** Avant le mode économe : 'light' le vaut encore, il n'est plus proposé. */
     visual_effects: "auto",
     /** 'true' | 'false' — le cœur des favoris, partout. */
     show_favorites: "true",
@@ -162,11 +165,19 @@ writer.subscribe((s) => {
     if (typeof document !== "undefined") document.documentElement.dataset.favoris = s.show_favorites === "false" ? "off" : "on";
 });
 
+// Mode économe : seulement une fois les réglages connus, sinon les défauts effaceraient ce que
+// le navigateur a retenu.
+let known = false;
+writer.subscribe((s) => {
+    if (known && typeof document !== "undefined") applyEco(isEco(s));
+});
+
 const isKey = (key: string): key is SettingKey => key in DEFAULTS;
 
 function merge(data: Record<string, string> | null | undefined) {
-    const known = Object.entries(data ?? {}).filter(([key]) => isKey(key));
-    writer.set({ ...DEFAULTS, ...Object.fromEntries(known) });
+    const kept = Object.entries(data ?? {}).filter(([key]) => isKey(key));
+    known = true;
+    writer.set({ ...DEFAULTS, ...Object.fromEntries(kept) });
 }
 
 /** GET /api/account/settings ; sans réponse du serveur, les défauts restent. */
@@ -183,6 +194,7 @@ async function load(fetchFn: typeof fetch = fetch) {
  */
 async function setMany(values: Partial<ProfilSettings>): Promise<boolean> {
     const before = get(writer);
+    known = true;
     writer.update((s) => ({ ...s, ...values }));
     const settings = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === DEFAULTS[key as SettingKey] ? null : value]));
     const outcome = await sendJson<Record<string, string>>("/api/account/settings", "PUT", { settings });

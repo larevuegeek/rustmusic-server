@@ -4,13 +4,15 @@
 
 import { get, writable } from "svelte/store";
 
-import { sendJson } from "#lib/api/json.ts";
-import { toastFailure } from "#lib/api/notify.ts";
+import { askAirplayCode } from "#lib/actions/airplay/AirplayPairingAction.ts";
+import { sendJson, type JsonOutcome } from "#lib/api/json.ts";
+import { failureOf, toastFailure } from "#lib/api/notify.ts";
 import { player } from "#lib/stores/player/player.store.ts";
 import { serverPanel } from "#lib/stores/ui/panels.store.ts";
 
-export type NetworkRenderer = { id: string; name: string; manufacturer: string; model: string; ip: string; kind: "upnp" | "airplay" };
-export type NetworkFamilies = { upnp: boolean; airplay: boolean; amp: boolean };
+export type NetworkRenderer = { id: string; name: string; manufacturer: string; model: string; ip: string; kind: "upnp" | "airplay"; airplay2?: boolean };
+/** `airplay2`, à l'essai, est sans effet tant qu'`airplay` est coupé. */
+export type NetworkFamilies = { upnp: boolean; airplay: boolean; amp: boolean; airplay2: boolean };
 export type DlnaStatus = { running: boolean; url: string | null };
 
 /** Où part le son : `browser` (cet onglet), `local` (carte son du serveur), `network` (appareil choisi). */
@@ -22,6 +24,8 @@ type OutputState = {
     renderers: NetworkRenderer[];
     /** L'appareil réseau retenu par le serveur (GET /api/network). */
     selected: NetworkRenderer | null;
+    /** Appareils AirPlay 2 associés avec un code. */
+    paired: number;
     searching: boolean;
     searched: boolean;
     /** Partage DLNA du serveur ; `null` : inconnu (réservé aux administrateurs). */
@@ -33,6 +37,7 @@ const writer = writable<OutputState>({
     families: null,
     renderers: [],
     selected: null,
+    paired: 0,
     searching: false,
     searched: false,
     dlna: null,
@@ -48,6 +53,21 @@ function remainingTrackIds(): string[] {
     return s.queue.slice(s.index).map((t) => t.id);
 }
 
+/** « AirPlay 2 » seulement quand l'appareil joue ainsi. */
+export function rendererKind(renderer: Pick<NetworkRenderer, "kind" | "airplay2">): string {
+    if (renderer.kind !== "airplay") return "UPnP";
+    return renderer.airplay2 ? "AirPlay 2" : "AirPlay";
+}
+
+/** Le serveur prend l'appareil (`null` : aucun) ; un appareil AirPlay 2 peut d'abord demander un code. `null` : abandon. */
+async function putDevice(renderer: NetworkRenderer | null, airplay1 = false): Promise<JsonOutcome<NetworkStatus> | null> {
+    const outcome = await sendJson<NetworkStatus>("/api/network/device", "PUT", { id: renderer?.id ?? null, airplay1 });
+    if (!renderer || outcome.result?.codes?.device !== "airplay_pairing_required") return outcome;
+    const answer = await askAirplayCode(renderer);
+    if (answer === "airplay1") return putDevice(renderer, true);
+    return answer === "paired" ? sendJson<NetworkStatus>("/api/network") : null;
+}
+
 /** La sortie distante qu'on quitte se tait. */
 async function stopRemote(target: OutputTarget) {
     if (target === "local") await sendJson("/api/local/stop", "POST");
@@ -60,13 +80,15 @@ export const outputStore = {
     /** État du réseau ; le partage DLNA seulement pour un administrateur. */
     async init(isAdmin: boolean) {
         const [families, status, dlna] = await Promise.all([
-            sendJson<NetworkFamilies>("/api/network/settings"),
+            sendJson<NetworkFamilies & { airplay2_paired?: number }>("/api/network/settings"),
             sendJson<NetworkStatus>("/api/network"),
             isAdmin ? sendJson<DlnaView>("/api/admin/dlna") : Promise.resolve(null),
         ]);
+        const settings = families.result?.data;
         writer.update((s) => ({
             ...s,
-            families: families.result?.data ?? null,
+            families: settings ? { upnp: settings.upnp, airplay: settings.airplay, amp: settings.amp, airplay2: settings.airplay2 ?? false } : null,
+            paired: settings?.airplay2_paired ?? 0,
             selected: status.result?.data?.player.device ?? null,
             dlna: dlna?.result?.data ? { running: dlna.result.data.status.running, url: dlna.result.data.status.url } : null,
         }));
@@ -103,8 +125,8 @@ export const outputStore = {
 
     /** L'appareil `id` devient la sortie et reprend la file à partir du titre en cours. */
     async useRenderer(renderer: NetworkRenderer) {
-        const outcome = await sendJson<NetworkStatus>("/api/network/device", "PUT", { id: renderer.id });
-        if (!toastFailure(outcome)) return false;
+        const outcome = await putDevice(renderer);
+        if (!outcome || !toastFailure(outcome)) return false;
         const result = outcome.result;
         writer.update((s) => ({ ...s, selected: result?.data?.player.device ?? renderer }));
         const ids = remainingTrackIds();
@@ -120,6 +142,26 @@ export const outputStore = {
         return true;
     },
 
+    /** L'appareil retenu par le serveur, sans rien y jouer (réglages) ; rend le message d'un refus. */
+    async choose(renderer: NetworkRenderer | null, fallback: string): Promise<string | null> {
+        const outcome = await putDevice(renderer);
+        await this.init(true);
+        return outcome && failureOf(outcome, fallback);
+    },
+
+    /** L'appareil tel que le panneau de lecture vient de le lire : AirPlay 2 se sait en jouant. */
+    deviceRead(device: Pick<NetworkRenderer, "id" | "airplay2">) {
+        const { selected } = get(writer);
+        if (selected?.id !== device.id || selected.airplay2 === device.airplay2) return;
+        writer.update((s) => ({ ...s, selected: s.selected && { ...s.selected, airplay2: device.airplay2 } }));
+    },
+
+    /** Oublie les appareils AirPlay 2 associés : leur code sera redemandé. */
+    async forgetPaired() {
+        toastFailure(await sendJson("/api/network/paired", "DELETE"));
+        await this.init(true);
+    },
+
     /** Lecteurs UPnP, AirPlay, télécommande d'ampli : réglage du serveur. */
     async setFamily(key: keyof NetworkFamilies, on: boolean) {
         const families = get(writer).families;
@@ -127,7 +169,13 @@ export const outputStore = {
         const next = { ...families, [key]: on };
         writer.update((s) => ({ ...s, families: next }));
         const outcome = await sendJson("/api/network/settings", "PUT", next);
-        if (!toastFailure(outcome)) writer.update((s) => ({ ...s, families }));
+        if (!toastFailure(outcome)) {
+            writer.update((s) => ({ ...s, families }));
+        } else if (key === "airplay2") {
+            // L'autre recherche ne donne pas les mêmes appareils.
+            writer.update((s) => ({ ...s, renderers: [], searched: false }));
+            await this.init(true);
+        }
     },
 
     /** Partage DLNA de la bibliothèque : démarré ou arrêté (administrateurs). */

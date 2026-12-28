@@ -77,7 +77,7 @@
 <!-- ─── Carte d'identité ─── -->
 <OptionGroup>
   <OptionBlock keywords="rustmusic version {$t('about.tagline')} {statut}" class="relative overflow-hidden flex items-center gap-5 p-6 max-sm:flex-col max-sm:items-start">
-    <div class="pointer-events-none absolute -top-28 -right-20 w-72 h-72 rounded-full bg-(--rg-g) opacity-12 blur-[80px]" aria-hidden="true"></div>
+    <div class="decor-flou pointer-events-none absolute -top-28 -right-20 w-72 h-72 rounded-full bg-(--rg-g) opacity-12 blur-[80px]" aria-hidden="true"></div>
     <div class="relative flex-1 min-w-0 leading-[1.2]">
       <p class="text-[30px] font-extrabold tracking-[-0.02em] text-(--rg-tx)">Rust<span class="text-(--rg-gtx)">Music</span> <span class="text-(--rg-mu) font-bold">Server</span></p>
       <p class="mt-1.5 text-sm text-(--rg-mu)">{$t("about.tagline")}</p>
@@ -112,7 +112,7 @@
     keywords="{$t('support.about_title')} patreon ko-fi paypal github don"
     class="relative overflow-hidden p-5"
   >
-    <div class="pointer-events-none absolute -top-24 -right-16 w-60 h-60 rounded-full bg-amber-500 opacity-10 blur-[70px]" aria-hidden="true"></div>
+    <div class="decor-flou pointer-events-none absolute -top-24 -right-16 w-60 h-60 rounded-full bg-amber-500 opacity-10 blur-[70px]" aria-hidden="true"></div>
     <p class="relative text-[13px] leading-relaxed text-(--rg-mu) max-w-xl">{$t("support.about_text")}</p>
     <div class="relative mt-4 flex flex-wrap gap-2">
       {#each soutiens as lien (lien.href)}

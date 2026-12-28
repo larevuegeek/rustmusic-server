@@ -1100,6 +1100,34 @@ impl LibraryTrackRepository {
             .await
     }
 
+    /// Durée trouvée à la lecture : elle remplace celle d'un scan qui s'était trompé (bureau #132).
+    /// Un écart d'une seconde ou de 1 % n'est qu'une estimation. Vrai si la base a changé.
+    pub async fn correct_duration(pool: &sqlx::SqlitePool, path: &str, seconds: f64) -> Result<bool, sqlx::Error> {
+        let mut tx = pool.begin().await?;
+        let cached = sqlx::query(
+            "UPDATE library_cache SET duration = ?2
+             WHERE path = ?1 AND ABS(COALESCE(duration, 0) - ?2) > MAX(1.0, ?2 * 0.01)",
+        )
+        .bind(path)
+        .bind(seconds)
+        .execute(&mut *tx)
+        .await?;
+        let albums: Vec<Option<String>> = sqlx::query_scalar(
+            "UPDATE library_tracks SET duration = ?2
+             WHERE file_id IN (SELECT id FROM library_files WHERE path = ?1)
+               AND ABS(COALESCE(duration, 0) - ?2) > MAX(1.0, ?2 * 0.01)
+             RETURNING library_album_id",
+        )
+        .bind(path)
+        .bind(seconds)
+        .fetch_all(&mut *tx)
+        .await?;
+        for album in albums.iter().flatten() {
+            super::library_album_repository::LibraryAlbumRepository::recount(&mut *tx, album).await?;
+        }
+        tx.commit().await?;
+        Ok(cached.rows_affected() > 0 || !albums.is_empty())
+    }
 }
 
 #[cfg(test)]

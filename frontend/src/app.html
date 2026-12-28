@@ -16,6 +16,7 @@
 				var dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
 				document.documentElement.classList.toggle("dark", dark);
 				document.documentElement.classList.toggle("contrast", t === "contrast" || localStorage.getItem("rustmusic.contrast") === "high");
+				document.documentElement.classList.toggle("eco", localStorage.getItem("rustmusic.eco") === "on");
 			} catch (e) {}
 		</script>
 		%sveltekit.head%

@@ -19,7 +19,7 @@
 
     <!-- Bandeau teinté de vert, lisible dans les deux thèmes. -->
     <div class="relative overflow-hidden rounded-3xl border px-8 py-10 md:px-12 md:py-12 bg-(--rg-gbg) border-(--rg-gbd)">
-      <div class="absolute -top-24 -right-16 w-96 h-96 rounded-full blur-[120px] opacity-20 pointer-events-none bg-green-500"></div>
+      <div class="decor-flou absolute -top-24 -right-16 w-96 h-96 rounded-full blur-[120px] opacity-20 pointer-events-none bg-green-500"></div>
       <div class="relative flex items-start gap-5">
         <div class="w-14 h-14 rounded-2xl shrink-0 flex items-center justify-center border bg-(--rg-carte) border-(--rg-gbd) text-(--rg-g)">
           <Icon icon="lucide:message-square-heart" width="24" />

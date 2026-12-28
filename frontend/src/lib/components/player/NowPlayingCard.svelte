@@ -33,7 +33,7 @@
                    bg-white/8 backdrop-blur-md border-white/12 shadow-[0_2px_12px_rgba(0,0,0,0.3)]"
         >
             <!-- Lueur derrière la carte au survol -->
-            <div class="absolute -inset-1 rounded-2xl opacity-0 group-hover:opacity-100 bg-linear-to-r blur-xl transition-opacity duration-500 pointer-events-none
+            <div class="decor-flou absolute -inset-1 rounded-2xl opacity-0 group-hover:opacity-100 bg-linear-to-r blur-xl transition-opacity duration-500 pointer-events-none
                         from-emerald-400/15 via-emerald-400/5 to-transparent"></div>
 
             <div class="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-neutral-100 dark:bg-neutral-800

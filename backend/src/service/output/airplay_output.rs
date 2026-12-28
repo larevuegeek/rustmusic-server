@@ -4,22 +4,43 @@
 //! déplacement immédiats, DSD et multicanal convertis. Les radios passent par le
 //! serveur (`local_radio`), qui lit le flux et l'envoie à l'appareil.
 //!
-//! L'appareil est trouvé par la recherche du serveur (`core::network_player::airplay`).
+//! L'appareil est trouvé par la recherche du serveur (`core::network_player::airplay`), ou par
+//! celle de karbon-audio quand AirPlay 2, à l'essai, est allumé.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-use karbon_audio::output::airplay::{AirplayDevice as Device, AirplayDisplay, AirplayEncryption, AirplayTarget, NowPlaying};
+use karbon_audio::output::airplay::{AirplayDevice as Device, AirplayDisplay, AirplayEncryption, AirplayFailure, AirplayOptions, AirplayTarget, NowPlaying};
 use karbon_audio::player::{AudioPlayer, PlayerOptions};
 
+use super::airplay_keys::{self, KeptKeys};
+use crate::core::network_player::airplay::choice::AirplayChoice;
 use crate::core::network_player::airplay::device::{AirplayDevice, Encryption};
+
+/// Nom donné aux appareils AirPlay 2.
+pub(super) const SENDER_NAME: &str = "RustMusic Server";
 
 /// L'appareil choisi, et sa session ouverte au premier morceau.
 struct Session {
-    device: AirplayDevice,
+    /// Distingue cette session d'une autre ouverte depuis.
+    number: u64,
+    device: AirplayChoice,
+    /// Clés d'association AirPlay 2, si l'appareil a demandé un code.
+    keys: Option<KeptKeys>,
     open: Option<(AirplayTarget, AudioPlayer)>,
     /// Morceau dont les infos sont affichées sur l'appareil.
     shown: Option<PathBuf>,
+    seen: Seen,
+}
+
+/// Dernier état lu par [`check`] : la cible fait attendre pendant toute une ouverture.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Seen {
+    airplay2: bool,
+    failure: Option<AirplayFailure>,
+    /// Échec d'AirPlay 2, même rattrapé par AirPlay 1 : pour le journal.
+    airplay2_error: Option<String>,
 }
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
@@ -43,16 +64,33 @@ fn to_karbon(device: &AirplayDevice) -> Device {
     }
 }
 
+fn next_number() -> u64 {
+    static NUMBER: AtomicU64 = AtomicU64::new(1);
+    NUMBER.fetch_add(1, Ordering::Relaxed)
+}
+
+/// La cible de l'appareil : AirPlay 2 n'est essayé que pour un appareil de sa recherche.
+fn target(device: &AirplayChoice, keys: Option<&KeptKeys>) -> AirplayTarget {
+    match device {
+        AirplayChoice::Classic(device) => AirplayTarget::new(to_karbon(device)),
+        AirplayChoice::Endpoint(endpoint) => {
+            let options = AirplayOptions { airplay2: true, credentials: keys.map(|kept| kept.credentials.clone()), sender_name: SENDER_NAME.into() };
+            AirplayTarget::with_options(endpoint, &options)
+        }
+    }
+}
+
 /// Choisit l'appareil (`None` : aucun) ; la session en cours est fermée.
-pub fn select(device: Option<AirplayDevice>) {
-    let old = std::mem::replace(&mut *session(), device.map(|device| Session { device, open: None, shown: None }));
+pub fn select(device: Option<AirplayChoice>, keys: Option<KeptKeys>) {
+    let number = next_number();
+    let old = std::mem::replace(&mut *session(), device.map(|device| Session { number, device, keys, open: None, shown: None, seen: Seen::default() }));
     if let Some((target, player)) = old.and_then(|s| s.open) {
         let _ = player.stop();
         target.close();
     }
 }
 
-pub fn selected() -> Option<AirplayDevice> {
+pub fn selected() -> Option<AirplayChoice> {
     session().as_ref().map(|s| s.device.clone())
 }
 
@@ -68,12 +106,23 @@ pub fn current() -> Option<AudioPlayer> {
 /// Le lecteur de l'appareil choisi, créé au besoin (la connexion s'ouvre au premier son).
 pub async fn player() -> Result<AudioPlayer, String> {
     let target = {
-        let guard = session();
-        let s = guard.as_ref().ok_or("Aucun appareil AirPlay choisi.")?;
+        let mut guard = session();
+        let s = guard.as_mut().ok_or("Aucun appareil AirPlay choisi.")?;
+        // Après un échec, une cible neuve : sans l'ancien message, avec les clés du moment.
+        if s.seen.failure.is_some() {
+            s.seen = Seen::default();
+            s.number = next_number();
+            if let Some((target, player)) = s.open.take() {
+                std::thread::spawn(move || {
+                    let _ = player.stop();
+                    target.close();
+                });
+            }
+        }
         if let Some((_, player)) = s.open.as_ref() {
             return Ok(player.clone());
         }
-        AirplayTarget::new(to_karbon(&s.device))
+        target(&s.device, s.keys.as_ref())
     };
     let opener = target.opener();
     let sources = super::local_radio::sources();
@@ -110,8 +159,65 @@ pub fn set_volume(volume: f32) -> Result<(), String> {
 
 /// Position entendue, après un déplacement ou une reprise (barre de progression de l'appareil).
 pub fn sync_position(seconds: f64) {
+    let trial = matches!(selected(), Some(AirplayChoice::Endpoint(_)));
+    if trial && let Some((target, _)) = opened() {
+        // La cible fait attendre pendant toute une ouverture : à part.
+        std::thread::spawn(move || target.set_position(seconds));
+        return;
+    }
     if let Some((target, _)) = session().as_ref().and_then(|s| s.open.as_ref()) {
         target.set_position(seconds);
+    }
+}
+
+/// La session ouverte est-elle en AirPlay 2 ?
+pub fn is_airplay2() -> bool {
+    session().as_ref().is_some_and(|s| s.seen.airplay2)
+}
+
+pub fn has_keys() -> bool {
+    session().as_ref().is_some_and(|s| s.keys.is_some())
+}
+
+/// Pourquoi l'appareil ne joue pas (AirPlay 2 allumé seulement).
+pub fn failure() -> Option<AirplayFailure> {
+    session().as_ref()?.seen.failure
+}
+
+/// AirPlay 2 allumé : relit l'état de la session, note un échec dans le journal, et oublie les
+/// clés que l'appareil ne reconnaît plus.
+pub async fn check() {
+    let Some((number, target)) = session().as_ref().filter(|s| matches!(s.device, AirplayChoice::Endpoint(_))).and_then(|s| Some((s.number, s.open.as_ref()?.0.clone()))) else { return };
+    let read = tokio::task::spawn_blocking(move || {
+        let (airplay2, failure, report) = (target.is_airplay2(), target.failure(), target.airplay2_report());
+        (Seen { airplay2, failure, airplay2_error: report.as_ref().and_then(|r| r.error.clone()) }, report)
+    });
+    let Ok((seen, report)) = read.await else { return };
+    let forgotten = {
+        let mut guard = session();
+        let Some(s) = guard.as_mut().filter(|s| s.number == number && s.open.is_some()) else { return };
+        if s.seen == seen {
+            return;
+        }
+        let failed = (seen.failure.is_some() || seen.airplay2_error.is_some()) && (seen.failure, &seen.airplay2_error) != (s.seen.failure, &s.seen.airplay2_error);
+        if let Some(report) = report.filter(|_| failed) {
+            // Ni clé ni code dans ce déroulé.
+            tracing::warn!("📡 AirPlay 2, étape {:?} : {:?}\n{}", report.step, seen.failure, report.log.join("\n"));
+        }
+        let code_asked = seen.failure == Some(AirplayFailure::PairingRequired) && s.seen.failure != seen.failure;
+        s.seen = seen;
+        if !code_asked {
+            return;
+        }
+        if let Some(device) = s.device.airplay2() {
+            airplay_keys::note_code_asked(device);
+        }
+        s.keys.take()
+    };
+    if let Some(kept) = forgotten
+        && let Err(e) = kept.forget().await
+    {
+        tracing::warn!("📡 Association AirPlay 2 non effacée : {e}");
     }
 }
 

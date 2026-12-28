@@ -7,6 +7,7 @@
 //! lecteur UPnP ou AirPlay, fin d'un morceau — et passe au suivant.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -16,6 +17,7 @@ use karbon_audio::player::{AudioPlayer, PlaybackState};
 
 use crate::core::network_player::control::is_unreachable;
 use crate::core::network_player::session;
+use crate::service::output::airplay_failure;
 use crate::service::output::airplay_output;
 use crate::service::output::local_radio::{self, LocalRadio};
 use crate::service::output::network_player::{self, Device};
@@ -296,6 +298,12 @@ impl NetworkOutputService {
         };
         let volume = Self::volume().await;
         let radio_title = Self::airplay_radio_title();
+        let converted = matches!(network_player::current_device(), Some(Device::Upnp(_))).then(session::converted).flatten();
+        // Pourquoi l'appareil ne joue pas : connu avec AirPlay 2 allumé.
+        let error = airplay_output::failure().map(|failure| {
+            let (code, message) = airplay_failure::message(failure);
+            json!({ "code": code, "message": message })
+        });
         let q = queue();
         json!({
             "device": device,
@@ -308,6 +316,8 @@ impl NetworkOutputService {
             "paused": paused,
             "position": position,
             "duration": duration,
+            "converted": converted,
+            "error": error,
         })
     }
 }
@@ -346,6 +356,18 @@ fn remember_volume(key: Option<String>, volume: Option<u8>) {
     }
 }
 
+/// État de la session AirPlay 2, relu à part : la réponse peut tarder pendant une ouverture.
+fn check_airplay2() {
+    static CHECKING: AtomicBool = AtomicBool::new(false);
+    if CHECKING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    tokio::spawn(async {
+        airplay_output::check().await;
+        CHECKING.store(false, Ordering::Release);
+    });
+}
+
 /// Suivi de l'appareil (un seul fil pour tout le serveur).
 fn watch() {
     static STARTED: OnceLock<()> = OnceLock::new();
@@ -356,6 +378,7 @@ fn watch() {
         let mut tick = tokio::time::interval(Duration::from_millis(500));
         loop {
             tick.tick().await;
+            check_airplay2();
             // Radio en AirPlay : l'appareil affiche la station et le morceau annoncé.
             if radio().is_some() {
                 if let Some(player) = airplay_player()

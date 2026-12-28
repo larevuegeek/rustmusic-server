@@ -482,7 +482,7 @@ mod tests {
     fn what_belongs_to_the_machine_is_never_imported() {
         // Deux serveurs sous la même identité sur un réseau, c'est un défaut
         // qu'on ne diagnostique jamais.
-        for key in ["dlna_uuid", "dlna_library_ids", "server_id", "server.name", "server.public_url", "transcode_cache.dir", "playlist_export_dir", "network_player_id", "cue_embedded_checked:x", "mail.smtp_password"] {
+        for key in ["dlna_uuid", "dlna_library_ids", "server_id", "server.name", "server.public_url", "transcode_cache.dir", "playlist_export_dir", "network_player_id", "airplay2", "airplay2_keys:0011223344AA", "cue_embedded_checked:x", "mail.smtp_password"] {
             assert!(!is_portable_setting(key), "{key}");
         }
         assert!(is_portable_setting("podcasts") && is_portable_setting("playlist_export_format"));

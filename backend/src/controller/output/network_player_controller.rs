@@ -10,22 +10,31 @@ use karbon::http::AppState;
 use karbon::security::AuthGuard;
 use serde_json::json;
 
-use crate::service::output::{amp_remote, network_player, player_tracks};
+use crate::service::output::{airplay_pairing, amp_remote, network_player, player_tracks};
 use crate::controller::auth::user_id;
 use crate::core::amp_remote::model::Command;
 use crate::repository::settings::settings_repository::SettingsRepository;
-use crate::request::output::output::{LocalEnqueueRequest, LocalPlayRequest, NetworkRadioRequest, SeekRequest, NetworkSettingsRequest, DeviceRequest, AmpRequest, NetworkVolumeRequest};
+use crate::request::output::output::{LocalEnqueueRequest, LocalPlayRequest, NetworkRadioRequest, SeekRequest, NetworkSettingsRequest, DeviceRequest, AmpRequest, NetworkVolumeRequest, PairingRequest, PairingCodeRequest};
 use crate::security::guard::ActiveProfil;
 use crate::service::radio::radio_service;
 use crate::utils::http::public_url::is_public_url;
 use crate::service::output::NetworkOutputService;
 use crate::utils::http::http_response::HttpResponse;
-use crate::utils::http::command_reply::{CommandError, Reply};
+use crate::utils::http::command_reply::{CommandError, Reply, invalid};
 
 const KEYS: [&str; 3] = ["network_players", "airplay", "amp_remote"];
 
 fn failed(e: impl std::fmt::Display) -> AppError {
     AppError::internal(e.to_string(), "Appareil réseau indisponible")
+}
+
+/// Refus d'un appareil AirPlay 2 (code à saisir, code faux…) : codé, l'interface y répond. Le
+/// reste est une panne.
+fn device_refusal(field: &str, error: CommandError) -> Reply {
+    match error.code() {
+        Some(code) => invalid(field, code, &error.to_string()),
+        None => Err(failed(error).into()),
+    }
 }
 
 async fn status() -> Reply {
@@ -43,7 +52,9 @@ impl NetworkPlayerController {
         for key in KEYS {
             values.push(SettingsRepository::get(state.db.pool(), key).await?.as_deref() == Some("true"));
         }
-        Ok(Json(HttpResponse::ok(json!({ "upnp": values[0], "airplay": values[1], "amp": values[2] }))))
+        let airplay2 = SettingsRepository::get(state.db.pool(), network_player::AIRPLAY2_KEY).await?.as_deref() == Some("true");
+        let paired = network_player::paired_count(state.db.pool()).await?;
+        Ok(Json(HttpResponse::ok(json!({ "upnp": values[0], "airplay": values[1], "amp": values[2], "airplay2": airplay2, "airplay2_paired": paired }))))
     }
 
     #[karbon::put("/settings")]
@@ -54,8 +65,13 @@ impl NetworkPlayerController {
         }
         network_player::set_network_players_enabled(payload.upnp).await.map_err(failed)?;
         network_player::set_airplay_enabled(payload.airplay).await.map_err(failed)?;
+        if let Some(on) = payload.airplay2 {
+            SettingsRepository::set(pool, network_player::AIRPLAY2_KEY, if on { "true" } else { "false" }).await?;
+            network_player::set_airplay2_enabled(on).await;
+        }
         amp_remote::set_amp_remote_enabled(pool, payload.amp).await.map_err(failed)?;
-        Ok(Json(HttpResponse::ok(json!({ "upnp": payload.upnp, "airplay": payload.airplay, "amp": payload.amp }))))
+        let airplay2 = SettingsRepository::get(pool, network_player::AIRPLAY2_KEY).await?.as_deref() == Some("true");
+        Ok(Json(HttpResponse::ok(json!({ "upnp": payload.upnp, "airplay": payload.airplay, "amp": payload.amp, "airplay2": airplay2 }))))
     }
 
     /// Recherche des lecteurs (UPnP et AirPlay, ~3 s).
@@ -67,7 +83,40 @@ impl NetworkPlayerController {
     /// Choisit le lecteur (`null` : aucun).
     #[karbon::put("/device")]
     async fn select(State(state): State<AppState>, _auth: AuthGuard, Json(payload): Json<DeviceRequest>) -> Reply {
-        network_player::network_player_select(state.db.pool(), payload.id).await.map_err(failed)?;
+        match network_player::network_player_select(state.db.pool(), payload.id, payload.airplay1).await {
+            Ok(_) => status().await,
+            Err(e) => device_refusal("device", e),
+        }
+    }
+
+    /// AirPlay 2 : l'appareil affiche un code.
+    #[karbon::post("/pairing")]
+    async fn start_pairing(_auth: AuthGuard, Json(payload): Json<PairingRequest>) -> Reply {
+        match airplay_pairing::start(&payload.id).await {
+            Ok(started) => Ok(Json(HttpResponse::ok(json!(started)))),
+            Err(e) => device_refusal("device", e),
+        }
+    }
+
+    /// Le code affiché : bon, l'appareil est associé et devient la sortie.
+    #[karbon::post("/pairing/code")]
+    async fn finish_pairing(State(state): State<AppState>, _auth: AuthGuard, Json(payload): Json<PairingCodeRequest>) -> Reply {
+        match airplay_pairing::finish(state.db.pool(), payload.attempt, payload.code).await {
+            Ok(()) => status().await,
+            Err(e) => device_refusal("code", e),
+        }
+    }
+
+    #[karbon::delete("/pairing/{attempt}")]
+    async fn cancel_pairing(_auth: AuthGuard, Path(attempt): Path<u64>) -> Reply {
+        airplay_pairing::cancel(attempt);
+        Ok(Json(HttpResponse::ok(json!(true))))
+    }
+
+    /// Oublie tous les appareils AirPlay 2 associés.
+    #[karbon::delete("/paired")]
+    async fn forget_paired(State(state): State<AppState>, _auth: AuthGuard) -> Reply {
+        network_player::forget_paired(state.db.pool()).await?;
         status().await
     }
 

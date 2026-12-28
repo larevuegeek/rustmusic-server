@@ -48,11 +48,30 @@ pub struct NetworkSettingsRequest {
     pub upnp: bool,
     pub airplay: bool,
     pub amp: bool,
+    /// AirPlay 2, à l'essai ; absent (anciens clients), le réglage ne change pas.
+    #[serde(default)]
+    pub airplay2: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct DeviceRequest {
     pub id: Option<String>,
+    /// En AirPlay 1, même si l'appareil accepte AirPlay 2.
+    #[serde(default)]
+    pub airplay1: bool,
+}
+
+/// Appareil AirPlay 2 à associer.
+#[derive(Debug, Deserialize)]
+pub struct PairingRequest {
+    pub id: String,
+}
+
+/// Code affiché par l'appareil. Sans `Debug` : il ne s'écrit nulle part.
+#[derive(Deserialize)]
+pub struct PairingCodeRequest {
+    pub attempt: u64,
+    pub code: String,
 }
 
 #[derive(Debug, Deserialize)]

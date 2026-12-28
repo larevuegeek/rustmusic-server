@@ -1,13 +1,16 @@
 <script lang="ts">
-    // Onglet Paroles (#91) : menu « ⋯ », le suivi mot à mot ou ligne par ligne et les actions.
+    // Onglet Paroles (#91) : menu « ⋯ », le suivi mot à mot ou ligne par ligne, le décalage et les actions.
     import Icon from "@iconify/svelte";
 
     import { t } from "#lib/i18n/i18n.ts";
+    import LyricsOffset from "#lib/components/player/LyricsOffset.svelte";
     import { settingsStore } from "#lib/stores/settings/settings.store.ts";
     import { closeOnOutside } from "#lib/utils/portal.ts";
 
-    let { words, wordMode, savable, saveTitle, busy, onsave, ondownload, onprint, onrefresh }: {
+    let { words, timed, wordMode, savable, saveTitle, busy, onsave, ondownload, onprint, onrefresh }: {
         words: boolean;
+        /** Paroles qui suivent la musique : elles seules se décalent. */
+        timed: boolean;
         wordMode: boolean;
         savable: boolean;
         saveTitle: string;
@@ -45,7 +48,7 @@
     </button>
     {#if ouvert}
         <div role="menu" aria-label={$t("lyrics.more")}
-             class="absolute right-0 top-10 z-30 w-64 py-1.5 text-left rounded-xl border bg-(--rg-carte) dark:bg-(--rg-s2) border-(--rg-bd) dark:border-[#2a312d]
+             class="absolute right-0 top-10 z-30 w-72 py-1.5 text-left rounded-xl border bg-(--rg-carte) dark:bg-(--rg-s2) border-(--rg-bd) dark:border-[#2a312d]
                     shadow-[0_18px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.6)]">
             {#if words}
                 <div class="px-3.5 pt-1.5 pb-2.5 flex flex-col gap-2">
@@ -63,6 +66,7 @@
                 </div>
                 <div class="h-px mx-3 mb-1 bg-(--rg-bd) dark:bg-white/8"></div>
             {/if}
+            {#if timed}<LyricsOffset />{/if}
             {#if savable}
                 <button type="button" role="menuitem" class={ligne} title={saveTitle} onclick={() => choisir(onsave)}>
                     <Icon icon="lucide:save" width="14" class="opacity-60" />

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Menu d'une collection (album, genre, compositeur, playlist), repris de la 0.4 :
+  // Menu d'une collection (album, genre, compositeur, playlist, dossier), repris de la 0.4 :
   // lire, à la suite, en file, playlist, atelier de tags ; pour un album, épingle et
   // pochette (Deezer, recherche, fichier envoyé). Le serveur ajoute, pour un
   // administrateur, la lecture sur sa carte son ou sur un appareil du réseau.
@@ -23,7 +23,7 @@
 
   type Props = {
     title: string;
-    type: "album" | "playlist" | "genre" | "composer";
+    type: "album" | "playlist" | "genre" | "composer" | "folder";
     loadTracks: () => Promise<TrackListRow[]>;
     x: number;
     y: number;
@@ -60,7 +60,7 @@
   let fichier = $state<HTMLInputElement | null>(null);
 
   const playAllKey = $derived(
-    type === "album" ? "menu.play_all_album" : type === "genre" ? "menu.play_all_genre" : type === "composer" ? "menu.play_all_composer" : "menu.play_all_playlist",
+    type === "album" ? "menu.play_all_album" : type === "genre" ? "menu.play_all_genre" : type === "composer" ? "menu.play_all_composer" : type === "folder" ? "folders_view.play_folder" : "menu.play_all_playlist",
   );
 
   /** « 1 morceau » / « n morceaux », nombre au format de la langue. */

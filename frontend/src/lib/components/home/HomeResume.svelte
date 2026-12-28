@@ -12,6 +12,7 @@
   import { displayTitle } from "#lib/utils/text.ts";
   import CoverImg from "#lib/components/ui/image/CoverImg.svelte";
   import BlurredCover from "#lib/components/ui/image/BlurredCover.svelte";
+  import { ecoMode } from "#lib/stores/ui/ecoMode.store.ts";
   import InstallDisc from "#lib/components/install/InstallDisc.svelte";
   import type { TrackListRow, TrackLocation } from "#lib/types/response/library.ts";
   import { albumLink, artistLink, locateOne } from "#lib/utils/trackLocation.ts";
@@ -233,7 +234,7 @@
                      @7xl:grid-cols-[260px_minmax(0,1fr)_300px]`}">
 
   <!-- Fond : la pochette floutée, ou un vert discret sans pochette -->
-  {#if fiche.pochette}
+  {#if fiche.pochette && !$ecoMode}
     <div class="absolute inset-0 pointer-events-none" aria-hidden="true">
       <!-- Une saturation par thème, la bonne affichée par le CSS. -->
       <BlurredCover path={fiche.pochette} saturation={2.4} flou={3} rayon={60}

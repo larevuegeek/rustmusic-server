@@ -8,6 +8,7 @@
     import { player } from "#lib/stores/player/player.store.ts";
     import { settingsStore } from "#lib/stores/settings/settings.store.ts";
     import { closeOnOutside } from "#lib/utils/portal.ts";
+    import { volumeWheel } from "#lib/utils/volumeWheel.ts";
 
     let {
         buttonClass,
@@ -30,11 +31,6 @@
     let open = $state(false);
 
     let root: HTMLElement | null = $state(null);
-
-    function onWheel(e: WheelEvent) {
-        e.stopPropagation();
-        apply(volume + (e.deltaY < 0 ? 5 : -5));
-    }
 
     // Glissière verticale dessinée à la main : le range vertical natif varie d'un navigateur à l'autre.
     let rail: HTMLElement | null = $state(null);
@@ -78,7 +74,7 @@
         aria-label={$t("common.volume")}
         aria-expanded={open}
         onclick={() => (open = !open)}
-        onwheel={onWheel}
+        use:volumeWheel
     >
         <Icon {icon} width="22" />
     </button>
@@ -112,7 +108,7 @@
                     step="1"
                     value={volume}
                     oninput={(e) => apply(Number(e.currentTarget.value))}
-                    onwheel={onWheel}
+                    use:volumeWheel
                     class="absolute inset-0 w-full h-full cursor-pointer opacity-0"
                     aria-label={$t("common.volume")}
                 />
@@ -140,7 +136,7 @@
                 onpointerdown={onPointerDown}
                 onpointermove={onPointerMove}
                 onkeydown={onKeyDown}
-                onwheel={onWheel}
+                use:volumeWheel
             >
                 <div class="relative w-1.25 h-full group-hover/vol:w-1.5 rounded-full bg-(--lc-rail) transition-[width] duration-150">
                     <div class="absolute inset-x-0 bottom-0 rounded-full {muted ? 'bg-red-500/60' : 'bg-(--lc-acc)'}" style:height="calc((100% - 12px) * {volume / 100} + 6px)"></div>

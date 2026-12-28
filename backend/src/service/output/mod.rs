@@ -1,4 +1,7 @@
+mod airplay_failure;
+mod airplay_keys;
 mod airplay_output;
+pub mod airplay_pairing;
 pub mod amp_remote;
 mod local_output_service;
 pub mod local_radio;

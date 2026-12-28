@@ -10,6 +10,7 @@
     import MiniVolume from "./MiniVolume.svelte";
     import PlayerProgressBar from "./PlayerProgressBar.svelte";
     import { player, playerTime } from "#lib/stores/player/player.store.ts";
+    import { volumeWheel } from "#lib/utils/volumeWheel.ts";
     import { couleurMorceau } from "#lib/stores/player/trackColor.store.ts";
     import { exitMicroPlayer } from "#lib/stores/ui/miniPlayer.store.ts";
     import { minutesSeconds } from "#lib/utils/audioChain.ts";
@@ -37,8 +38,7 @@
     // Molette : volume, avec le niveau affiché un instant.
     let volumeHint = $state(false);
     let hintTimer: ReturnType<typeof setTimeout> | null = null;
-    function onWheel(e: WheelEvent) {
-        player.setVolume($player.volume + (e.deltaY < 0 ? 0.05 : -0.05));
+    function showVolume() {
         volumeHint = true;
         if (hintTimer) clearTimeout(hintTimer);
         hintTimer = setTimeout(() => (volumeHint = false), 900);
@@ -54,7 +54,7 @@
     style:--lh={$couleurMorceau.h}
     style:--ls={$couleurMorceau.s}
     role="presentation"
-    onwheel={onWheel}
+    use:volumeWheel={showVolume}
 >
     <img src={coverSrc} alt="" class="absolute inset-0 w-full h-full object-cover pointer-events-none"
          onerror={(e) => ((e.currentTarget as HTMLImageElement).src = NO_COVER)} />
