@@ -78,6 +78,7 @@ impl LibraryArtistRepository {
             -- Les deux rattachements : `library_tracks.artist_id` (principal)
             -- et `library_track_artists` (tous). `UNION` et non `UNION ALL`,
             -- le principal figure souvent dans les deux.
+            -- `CROSS JOIN` part des pistes, lues dans `idx_lt_scan`.
             LEFT JOIN (
                 SELECT artist_id, COUNT(*) AS cnt, COALESCE(SUM(duration), 0.0) AS dur
                 FROM (
@@ -88,20 +89,20 @@ impl LibraryArtistRepository {
                     UNION
 
                     SELECT lta.artist_id, lt.id, lt.duration
-                    FROM library_track_artists lta
-                    INNER JOIN library_tracks lt ON lt.id = lta.library_track_id
-                    WHERE lta.library_id = ?1
+                    FROM library_tracks lt
+                    CROSS JOIN library_track_artists lta ON lta.library_track_id = lt.id
+                    WHERE lt.library_id = ?1
                 )
                 GROUP BY artist_id
             ) track_stats ON track_stats.artist_id = a.id
 
-            -- Première cover trouvée
+            -- Première cover trouvée ; le `+` garde la lecture dans `idx_lt_scan`
             LEFT JOIN (
-                SELECT lt.artist_id, lc.thumbnail_path
+                SELECT lt.artist_id, lc.thumbnail_path, MIN(lt.rowid)
                 FROM library_tracks lt
                 INNER JOIN library_cache lc ON lc.id = lt.cache_id
                 WHERE lt.library_id = ?1 AND lc.thumbnail_path IS NOT NULL
-                GROUP BY lt.artist_id
+                GROUP BY +lt.artist_id
             ) cover ON cover.artist_id = a.id
 
             WHERE lart.library_id = ?1
@@ -128,21 +129,23 @@ impl LibraryArtistRepository {
         let rank = crate::repository::library::library_album_repository::LibraryAlbumRepository::TRACK_QUALITY_RANK;
         let year = "COALESCE(la.year, CAST(substr(lc.year, 1, 4) AS INTEGER))";
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            // Tout ce que le panneau lit d'une piste est dans `idx_lt_scan`.
             "WITH links AS (
-                 SELECT lt.artist_id AS artist_id, lt.id AS track_id
+                 SELECT lt.artist_id AS artist_id, lt.id, lt.cache_id, lt.library_album_id, lt.sample_rate, lt.bitrate
                  FROM library_tracks lt WHERE lt.library_id = ?1 AND lt.artist_id IS NOT NULL
                  UNION
-                 SELECT lta.artist_id, lta.library_track_id
-                 FROM library_track_artists lta WHERE lta.library_id = ?1
+                 SELECT lta.artist_id, lt.id, lt.cache_id, lt.library_album_id, lt.sample_rate, lt.bitrate
+                 FROM library_tracks lt
+                 CROSS JOIN library_track_artists lta ON lta.library_track_id = lt.id
+                 WHERE lt.library_id = ?1
              )
-             SELECT k.artist_id,
+             SELECT lt.artist_id,
                     NULLIF(TRIM(lc.genre), '') AS genre,
                     CASE WHEN {year} >= 1960 THEN ({year} / 10) * 10 WHEN {year} >= 1900 THEN 0 END AS decade,
                     {rank} AS rank,
                     UPPER(NULLIF(lc.audio_format, '')) AS format,
                     COUNT(*) AS tracks
-             FROM links k
-             INNER JOIN library_tracks lt ON lt.id = k.track_id
+             FROM links lt
              LEFT JOIN library_cache lc ON lc.id = lt.cache_id
              LEFT JOIN library_albums la ON la.id = lt.library_album_id
              GROUP BY 1, 2, 3, 4, 5"
@@ -196,7 +199,7 @@ impl LibraryArtistRepository {
                     SELECT lc.thumbnail_path
                     FROM library_tracks lt
                     INNER JOIN library_cache lc ON lc.id = lt.cache_id
-                    WHERE lt.artist_id = a.id AND lt.library_id = ?1 AND lc.thumbnail_path IS NOT NULL
+                    WHERE lt.artist_id = a.id AND +lt.library_id = ?1 AND lc.thumbnail_path IS NOT NULL
                     LIMIT 1
                 )) AS thumbnail_path
             FROM picked p

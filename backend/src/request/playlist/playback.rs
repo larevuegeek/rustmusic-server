@@ -35,6 +35,14 @@ pub struct PositionRequest {
     pub position: f64,
 }
 
+/// La file qui se termine : ses chemins, le titre en cours en dernier, et sa bibliothèque.
+#[derive(Debug, Deserialize)]
+pub struct MoreLikeRequest {
+    pub paths: Vec<String>,
+    pub library_id: Option<i64>,
+    pub limit: Option<i64>,
+}
+
 /// Une liste de morceaux désignés par leur chemin.
 #[derive(Debug, Deserialize)]
 pub struct PathsRequest {

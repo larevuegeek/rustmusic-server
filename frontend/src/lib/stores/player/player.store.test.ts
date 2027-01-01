@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renewSession } from "#lib/api/http.ts";
 import { sendJson } from "#lib/api/json.ts";
@@ -115,6 +115,87 @@ beforeEach(async () => {
     send.mockClear();
     vi.mocked(renewSession).mockClear().mockResolvedValue(true);
     ({ player, playerTime } = await import("#lib/stores/player/player.store.ts"));
+});
+
+describe("lecture sans fin", () => {
+    const url = "/api/playback/more-like";
+    /** Répond à la demande de suite ; les autres appels restent muets. */
+    const answers = (list: () => TrackListRow[] | Promise<TrackListRow[]>) =>
+        send.mockImplementation(async (asked) => ({ result: { valid: true, data: asked === url ? await list() : null, errors: {} }, error: null }) as never);
+    beforeEach(async () => {
+        answers(() => tracks("z", 2));
+        const { settingsStore } = await import("#lib/stores/settings/settings.store.ts");
+        void settingsStore.set("endless_play", "true");
+    });
+    afterEach(() => send.mockImplementation(async () => ({ result: { valid: true, data: null, errors: {} }, error: null }) as never));
+    const ids = () => get(player).queue.map((x) => x.id);
+
+    it("le dernier titre qui joue prolonge la file, une seule fois", async () => {
+        player.playList(tracks("a", 2), 0, 7);
+        heard()[0].at(10);
+        expect(sent(url)).toHaveLength(0);
+        player.next();
+        heard()[0].at(1);
+        heard()[0].at(2);
+        await settle();
+        expect(ids()).toEqual(["a0", "a1", "z0", "z1"]);
+        expect(sent(url).map((c) => c[2])).toEqual([{ paths: ["/m/a0.flac", "/m/a1.flac"], library_id: 7, limit: 20 }]);
+        expect(get(player).index).toBe(1);
+        player.clearUpcoming();
+        heard()[0].at(3);
+        await settle();
+        expect(ids()).toEqual(["a0", "a1"]);
+    });
+
+    it("une suite arrivée après la fin se lance toute seule", async () => {
+        let give = (_: TrackListRow[]) => {};
+        answers(() => new Promise((done) => (give = done)));
+        player.playList(tracks("a", 1), 0);
+        heard()[0].at(1);
+        heard()[0].end();
+        expect(get(player).playing).toBe(false);
+        give(tracks("z", 2));
+        await settle();
+        expect(heard().map((el) => el.src)).toEqual(["/api/stream/z0"]);
+        expect(sent(url)).toHaveLength(1);
+    });
+
+    it("une autre file lancée entre-temps garde la place", async () => {
+        let give = (_: TrackListRow[]) => {};
+        answers(() => new Promise((done) => (give = done)));
+        player.playList(tracks("a", 1), 0);
+        heard()[0].at(1);
+        player.playList(tracks("b", 3), 0);
+        give(tracks("z", 2));
+        await settle();
+        expect(ids()).toEqual(["b0", "b1", "b2"]);
+    });
+
+    it("option coupée, répétition ou arrêt à la fin du morceau : rien ne s'ajoute", async () => {
+        const { settingsStore } = await import("#lib/stores/settings/settings.store.ts");
+        player.playList(tracks("a", 1), 0);
+        player.sleep("track");
+        heard()[0].at(1);
+        player.sleep(null);
+        player.cycleRepeat();
+        heard()[0].at(2);
+        player.cycleRepeat();
+        player.cycleRepeat();
+        void settingsStore.set("endless_play", "false");
+        heard()[0].at(3);
+        heard()[0].end();
+        await settle();
+        expect(sent(url)).toHaveLength(0);
+        expect(get(player)).toMatchObject({ index: 0, playing: false });
+    });
+
+    it("rien de proche : la lecture s'arrête", async () => {
+        answers(() => []);
+        player.playList(tracks("a", 1), 0);
+        heard()[0].end();
+        await settle();
+        expect(get(player)).toMatchObject({ index: 0, playing: false });
+    });
 });
 
 describe("morceau suivant préparé d'avance", () => {

@@ -10,13 +10,14 @@ use std::path::{Path, PathBuf};
 use karbon_audio::decoder::TrackId;
 use karbon_audio::library::{LibraryTrack, scan_file};
 use karbon_audio::metadata::read_track_metadata;
-use karbon_audio::tags::{PictureKind, TagKey};
+use karbon_audio::tags::{PictureKind, TagKey, Tags};
 
 use crate::core::cue::sheets::CueSheets;
 use crate::core::cue::{split, virtual_path};
 use crate::entity::audio::audio_file::{AudioFile, AudioFormat};
 use crate::entity::audio::audio_tags::{AttachedImage, AudioTags, ImageType};
 use crate::utils::files::track_path;
+use crate::utils::library::image_fetch::readable_image;
 
 /// Tag des artistes multiples (une valeur par artiste).
 pub const ARTISTS_TAG: &str = "ARTISTS";
@@ -150,6 +151,11 @@ fn image_track_file(record: &LibraryTrack) -> AudioFile {
     audio
 }
 
+/// La note d'un fichier en étoiles, arrondie à la demie. `None` : pas de note, ou zéro.
+pub fn stars(tags: &Tags) -> Option<f64> {
+    tags.rating().map(|r| (f64::from(r) * 10.0).round().clamp(0.0, 10.0) / 2.0)
+}
+
 /// Une fiche karbon-audio au format de la 0.5. `with_cover` : charge les
 /// octets de la pochette intégrée (pour les miniatures de l'import).
 pub fn to_audio_file(track: &LibraryTrack, with_cover: bool) -> AudioFile {
@@ -187,6 +193,7 @@ pub fn to_audio_file(track: &LibraryTrack, with_cover: bool) -> AudioFile {
     tags.subtitle = get(TagKey::Subtitle);
     tags.key = get(TagKey::InitialKey);
     tags.lyrics = get(TagKey::Lyrics);
+    tags.rating = stars(&track.tags);
     tags.compilation = get(TagKey::Compilation).map(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes"));
 
     //Plusieurs artistes dans le tag : une valeur ARTISTS par artiste (0.5)
@@ -203,6 +210,8 @@ pub fn to_audio_file(track: &LibraryTrack, with_cover: bool) -> AudioFile {
     if with_cover
         && let Some(picture) = &track.cover
         && let Ok(Some(data)) = track.load_cover()
+        // Sans image lisible, la pochette du dossier prend la suite.
+        && readable_image(&data).is_some()
     {
         tags.attached_images.push(AttachedImage {
             image_type: Some(if picture.kind == PictureKind::FrontCover { ImageType::CoverFront } else { ImageType::Other }),
@@ -238,5 +247,42 @@ mod tests {
         let audio = AudioAnalyser::analyse_for_scan(&path).unwrap();
         assert!(audio.duration > 0.0 && audio.bitrate > 0, "{} s, {} kb/s", audio.duration, audio.bitrate);
         assert_eq!(audio.channels, 6);
+    }
+
+    /// Le FLAC d'essai, avec ces images à la suite de son premier bloc.
+    fn flac_with_pictures(pictures: &[(u32, &[u8])]) -> Vec<u8> {
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/flac16.flac");
+        let mut head = std::fs::read(source).unwrap();
+        let audio = head.split_off(42);
+        let last = head[4] & 0x80;
+        head[4] &= 0x7F;
+        for (i, (kind, data)) in pictures.iter().enumerate() {
+            let mime = b"image/jpeg";
+            let mut body = [kind.to_be_bytes(), (mime.len() as u32).to_be_bytes()].concat();
+            body.extend(mime);
+            body.extend([0; 20]);
+            body.extend((data.len() as u32).to_be_bytes());
+            body.extend(*data);
+            let flag = if i + 1 == pictures.len() { last } else { 0 };
+            head.extend((((u32::from(flag) | 6) << 24) | body.len() as u32).to_be_bytes());
+            head.extend(body);
+        }
+        [head, audio].concat()
+    }
+
+    /// Du texte rangé à la place d'une image : la pochette du dossier.
+    #[test]
+    fn a_picture_that_is_not_an_image_leaves_its_place() {
+        let dir = std::env::temp_dir().join(format!("rm-illisible-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("01.flac");
+        let image = || AudioAnalyser::analyse_for_scan(&file).unwrap().tags.attached_images.pop().map(|image| image.image_data);
+        std::fs::write(&file, flac_with_pictures(&[(3, b"\xFF\xD8\xFFDISQUE")])).unwrap();
+        assert_eq!(image().as_deref(), Some(&b"\xFF\xD8\xFFDISQUE"[..]));
+        std::fs::write(&file, flac_with_pictures(&[(3, b"Rip")])).unwrap();
+        assert_eq!(image(), None);
+        std::fs::write(dir.join("cover.jpg"), b"\xFF\xD8\xFFDOSSIER").unwrap();
+        assert_eq!(image().as_deref(), Some(&b"\xFF\xD8\xFFDOSSIER"[..]));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -23,6 +23,8 @@ const DEFAULTS = {
     listen_threshold: "auto",
     /** 'true' | 'false' — enchaînement sans blanc (préchargement du suivant). */
     gapless: "true",
+    /** 'true' | 'false' — au bout de la file, des titres proches de la bibliothèque la prolongent. */
+    endless_play: "false",
     /** 'true' | 'false' — l'écran ne se met pas en veille pendant la lecture (Wake Lock). */
     prevent_sleep: "true",
     /** 'true' | 'false' — commandes multimédia du système (Media Session). */

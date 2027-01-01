@@ -10,7 +10,7 @@
 import { get } from "svelte/store";
 import { t } from "#lib/i18n/i18n.ts";
 
-export type FieldKind = "text" | "number" | "date" | "bool";
+export type FieldKind = "text" | "number" | "date" | "bool" | "year";
 
 export type FieldInfo = {
   key: string;

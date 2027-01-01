@@ -21,7 +21,7 @@ pub struct OpInfo {
 #[derive(Debug, Serialize)]
 pub struct RuleVocabulary {
     pub fields: Vec<field::FieldInfo>,
-    /// Opérateurs par nature de champ : `text`, `number`, `date`, `bool`.
+    /// Opérateurs par nature de champ : `text`, `number`, `date`, `bool`, `year`.
     pub operators: std::collections::BTreeMap<String, Vec<OpInfo>>,
 }
 
@@ -66,7 +66,7 @@ pub fn get_rule_vocabulary() -> RuleVocabulary {
     use field::FieldKind::*;
 
     let mut operators = std::collections::BTreeMap::new();
-    for (name, kind) in [("text", Text), ("number", Number), ("date", Date), ("bool", Bool)] {
+    for (name, kind) in [("text", Text), ("number", Number), ("date", Date), ("bool", Bool), ("year", Year)] {
         operators.insert(
             name.to_string(),
             rules::Op::for_kind(kind)
@@ -187,5 +187,22 @@ async fn refresh_count(pool: &sqlx::SqlitePool, id: i64, rules: &rules::SmartRul
     };
     if let Err(e) = PlaylistRepository::set_track_count(pool, id, n).await {
         tracing::warn!("📋 Compteur de la playlist intelligente {id} non mis à jour : {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// L'interface web et l'application Android cherchent les opérateurs par nature de champ.
+    #[test]
+    fn every_field_kind_has_its_operators() {
+        let vocabulary = serde_json::to_value(get_rule_vocabulary()).unwrap();
+        for field in vocabulary["fields"].as_array().unwrap() {
+            let ops = &vocabulary["operators"][field["kind"].as_str().unwrap()];
+            assert!(ops.as_array().is_some_and(|ops| !ops.is_empty()), "{field}");
+        }
+        let keys: Vec<&str> = vocabulary["operators"]["year"].as_array().unwrap().iter().map(|op| op["key"].as_str().unwrap()).collect();
+        assert!(["is", "gt", "gte", "lt", "lte", "between", "contains"].iter().all(|key| keys.contains(key)), "{keys:?}");
     }
 }

@@ -323,7 +323,7 @@ pub(crate) mod test_folder {
             std::fs::create_dir_all(&album).unwrap();
             let image = album.join("Disque.iso");
             std::fs::write(&image, crate::core::audio_analyser::sacd_test_image::stereo_image(6)).unwrap();
-            std::fs::write(album.join("cover.jpg"), b"pochette du dossier").unwrap();
+            std::fs::write(album.join("cover.jpg"), b"\xFF\xD8\xFFpochette du dossier").unwrap();
             Self { covers: root.join("covers"), image, root }
         }
 

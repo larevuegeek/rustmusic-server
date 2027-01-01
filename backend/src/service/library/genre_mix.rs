@@ -2,9 +2,11 @@
 
 use sqlx::SqlitePool;
 
+use crate::core::smart_playlist::related_mix::MixSeed;
 use crate::entity::library::genre_view::{GenreCombo, GenreView};
 use crate::query::track::track_list_row::TrackListRow;
 use crate::repository::library::library_genre_repository::LibraryGenreRepository;
+use crate::repository::library::library_mix_repository::LibraryMixRepository;
 use crate::repository::library::library_track_repository::LibraryTrackRepository;
 
 // ============================================================================
@@ -44,6 +46,22 @@ pub async fn get_album_mix_tracks(
     LibraryTrackRepository::find_album_mix_tracks(pool, library_id, &albums_json, sounds_json.as_deref(), limit.clamp(1, 200))
         .await
         .map_err(|e| format!("get_album_mix_tracks: {}", e))
+}
+
+/// Un mix autour d'un morceau, d'un album ou d'un artiste, sa graine en tête ; vide si rien ne
+/// lui ressemble.
+pub async fn get_related_mix(pool: &SqlitePool, library_id: i64, seed: &MixSeed, limit: i64) -> Result<Vec<TrackListRow>, String> {
+    LibraryMixRepository::find_related_mix(pool, library_id, seed, limit.clamp(1, 200) as usize)
+        .await
+        .map_err(|e| format!("get_related_mix: {e}"))
+}
+
+/// La suite d'une file de lecture qui se termine (`queue` : ses chemins), prise dans les
+/// bibliothèques du profil, `current` d'abord.
+pub async fn get_more_like(pool: &SqlitePool, profile_id: i64, current: Option<i64>, queue: &[String], limit: i64) -> Result<Vec<TrackListRow>, String> {
+    LibraryMixRepository::find_more_like(pool, profile_id, current, queue, limit.clamp(1, 200) as usize)
+        .await
+        .map_err(|e| format!("get_more_like: {e}"))
 }
 
 /// Tous les titres d'une liste d'albums (fiche d'un niveau de qualité).

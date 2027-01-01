@@ -129,10 +129,11 @@ impl LibraryStatsRepository {
 
     pub async fn get_top_genres(pool: &SqlitePool, library_id: i64) -> Vec<(String, i64)> {
         sqlx::query_as::<_, (String, i64)>(sqlx::AssertSqlSafe(format!(
-            "WITH {GENRE_NAMES}
-             SELECT n.name, COUNT(*) AS cnt FROM tagged g
-             JOIN names n ON n.k = g.k
-             GROUP BY g.k ORDER BY cnt DESC LIMIT 10"
+            "WITH {GENRE_NAMES},
+             per_k AS (SELECT k, COUNT(*) AS cnt FROM tagged GROUP BY k ORDER BY cnt DESC, k LIMIT 10)
+             SELECT n.name, p.cnt FROM per_k p
+             JOIN names n ON n.k = p.k
+             ORDER BY p.cnt DESC, p.k"
         )))
         .bind(library_id)
         .fetch_all(pool)
@@ -152,9 +153,8 @@ impl LibraryStatsRepository {
 
                    UNION
 
-                   SELECT lta.artist_id, lt.id
+                   SELECT lta.artist_id, lta.library_track_id
                    FROM library_track_artists lta
-                   INNER JOIN library_tracks lt ON lt.id = lta.library_track_id
                    WHERE lta.library_id = ?1
                ) paires
                INNER JOIN artists a ON a.id = paires.artist_id
@@ -173,10 +173,11 @@ impl LibraryStatsRepository {
         sqlx::query_as::<_, (String, String, i64, Option<String>)>(
             r#"SELECT
                 COALESCE(lt.title, '') AS title,
-                COALESCE(lt.artist, '') AS artist,
+                COALESCE(a.name, '') AS artist,
                 lt.play_count,
                 lc.thumbnail_path
                FROM library_tracks lt
+               LEFT JOIN artists a ON a.id = lt.artist_id
                LEFT JOIN library_cache lc ON lc.id = lt.cache_id
                WHERE lt.library_id = ? AND lt.play_count > 0
                ORDER BY lt.play_count DESC LIMIT 10"#,
@@ -207,5 +208,62 @@ mod tests {
         }
         let (tracks, duration, size, _, _) = LibraryStatsRepository::get_main_counters(&pool, 1).await.unwrap();
         assert_eq!((tracks, duration, size), (4, 42.0, 110));
+    }
+
+    /// Deux albums de deux titres : « a » par Ana (jazz), « b » par Bo (rock).
+    async fn library() -> SqlitePool {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::migrate!("./SQL/").run(&pool).await.unwrap();
+        for sql in [
+            "INSERT OR IGNORE INTO profil (id, name) VALUES (1, 'T')",
+            "INSERT OR IGNORE INTO library (id, profil_id, name) VALUES (1, 1, 'L')",
+            "INSERT INTO artists (id, name, name_normalized, sort_name) VALUES ('a', 'Ana', 'ana', 'Ana'), ('b', 'Bo', 'bo', 'Bo')",
+            "INSERT INTO library_albums (id, library_id, artist_id, title, title_normalized, album_dir) VALUES ('a', 1, 'a', 'A', 'a', '/a'), ('b', 1, 'b', 'B', 'b', '/b'), ('vide', 1, 'b', 'C', 'c', '/c')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        for (i, (album, genre, bits, plays)) in [("a", "Jazz", 16, 2), ("a", "Jazz", 24, 0), ("b", "Rock", 16, 7), ("b", "Rock", 16, 0)].into_iter().enumerate() {
+            let i = i as i64 + 1;
+            sqlx::query("INSERT INTO library_cache (id, path, genre, audio_format, bits_per_sample, sample_rate, bitrate) VALUES (?, '/' || ?, ?, 'FLAC', ?, 44100, 900)")
+                .bind(i).bind(i).bind(genre).bind(bits).execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO library_files (id, library_id, cache_id, path, filename, extension, size, status) VALUES ('f' || ?1, 1, ?1, '/' || ?1, 'x', 'flac', 10, 'ok')").bind(i).execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO library_tracks (id, library_id, file_id, cache_id, artist_id, library_album_id, title, title_normalized, duration, play_count) VALUES ('t' || ?1, 1, 'f' || ?1, ?1, ?2, ?2, 'Titre ' || ?1, 'x', 100, ?3)")
+                .bind(i).bind(album).bind(plays).execute(&pool).await.unwrap();
+        }
+        pool
+    }
+
+    #[tokio::test]
+    async fn the_most_played_tracks_come_with_their_artist() {
+        let pool = library().await;
+        let top = LibraryStatsRepository::get_top_played(&pool, 1).await;
+        let top: Vec<_> = top.iter().map(|(title, artist, plays, _)| (title.as_str(), artist.as_str(), *plays)).collect();
+        assert_eq!(top, [("Titre 3", "Bo", 7), ("Titre 1", "Ana", 2)]);
+    }
+
+    /// Les totaux de l'accueil ne lisent que l'index, jamais les tags.
+    #[tokio::test]
+    async fn whole_library_reads_stay_in_the_scan_index() {
+        let pool = library().await;
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(
+            "EXPLAIN QUERY PLAN SELECT id, library_album_id, cache_id, file_id, artist_id, duration, bitrate, sample_rate, play_count, last_played_at FROM library_tracks WHERE library_id = 1",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert!(plan[0].3.contains("COVERING INDEX idx_lt_scan"), "{plan:?}");
+    }
+
+    #[tokio::test]
+    async fn albums_and_genres_keep_their_totals() {
+        let pool = library().await;
+        let albums = crate::repository::library::library_album_repository::LibraryAlbumRepository::find_all_albums_by_library_id(&pool, 1, None).await.unwrap();
+        let totals: Vec<_> = albums.iter().map(|a| (a.id.as_str(), a.total_tracks, a.total_duration, a.max_bits)).collect();
+        assert_eq!(totals, [("a", 2, 200.0, Some(24)), ("b", 2, 200.0, Some(16)), ("vide", 0, 0.0, None)]);
+        assert_eq!(albums[0].qualities.split(';').filter(|q| q.ends_with("|1")).count(), 2, "un titre par qualité");
+        let two = |name: &str| (name.to_string(), 2);
+        assert_eq!(LibraryStatsRepository::get_top_genres(&pool, 1).await, [two("Jazz"), two("Rock")]);
+        assert_eq!(LibraryStatsRepository::get_top_artists(&pool, 1).await.len(), 2);
+        assert_eq!(crate::repository::library::library_genre_repository::LibraryGenreRepository::find_mix_genres(&pool, 1, 2, 1).await.unwrap(), [("Jazz".to_string(), 2, 1), ("Rock".to_string(), 2, 1)]);
     }
 }

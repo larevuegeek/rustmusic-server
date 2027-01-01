@@ -25,6 +25,7 @@ pub mod library_service;
 pub mod library_stats;
 pub mod missing_files;
 pub mod move_service;
+pub mod rating_check;
 pub mod relocate;
 pub mod sacd_image;
 pub mod scan_analysis;

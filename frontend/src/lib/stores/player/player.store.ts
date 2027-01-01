@@ -5,6 +5,7 @@ import { renewSession } from "#lib/api/http.ts";
 import { sendJson } from "#lib/api/json.ts";
 import { sendOrToast } from "#lib/api/notify.ts";
 import { settingsStore } from "#lib/stores/settings/settings.store.ts";
+import { moreLike } from "#lib/stores/player/endless.ts";
 import { attachHls, detachHls } from "#lib/stores/player/hls.ts";
 import { finishListening, followListening, moveListening, startListening } from "#lib/stores/player/listening.ts";
 import { announce, setupMediaSession } from "#lib/stores/player/mediaSession.ts";
@@ -86,6 +87,7 @@ function createElement(): HTMLAudioElement {
         const track = get(state).media ? null : current();
         if (track) {
             followListening(track, position);
+            void extendQueue();
             preloadNext(position);
         }
         if (retriedAt !== null && position > retriedAt + RETRY_AGAIN_SECONDS) retriedAt = null;
@@ -230,6 +232,7 @@ function load(index: number) {
     }
     dropPreloaded();
     dropWarmed();
+    forgetEndless();
     offset = 0;
     resumeAt = null;
     retriedAt = null;
@@ -465,6 +468,45 @@ function nextIndex(s: PlayerState): number | null {
     return s.repeat === "all" ? 0 : null;
 }
 
+// ─── Lecture sans fin ───
+// Le dernier titre de la file passe : des titres proches la prolongent, demandés pendant qu'il
+// joue, à temps pour l'enchaînement. Une seule demande par titre : une suite retirée ne revient
+// pas aussitôt.
+
+const endless = { asked: null as string | null, pending: null as string | null, play: false };
+
+function forgetEndless() {
+    Object.assign(endless, { asked: null, pending: null, play: false });
+}
+
+/** Le titre en cours, quand l'option est active et que rien ne le suit. */
+function lastOfQueue(): string | null {
+    const s = get(state);
+    const track = s.media ? null : s.queue[s.index];
+    const wanted = settingsStore.get("endless_play") === "true" && s.repeat === "off" && s.index === s.queue.length - 1;
+    return track && wanted ? `${s.index}|${track.path}` : null;
+}
+
+/** `ended` : la lecture est arrivée au bout, la suite se lance dès qu'elle arrive. */
+async function extendQueue(ended = false) {
+    const last = lastOfQueue();
+    const s = get(state);
+    if (!last || (!ended && (!s.playing || s.sleepAt === "track" || endless.asked === last))) return;
+    if (ended) endless.play = true;
+    if (endless.pending === last) return;
+    Object.assign(endless, { asked: last, pending: last });
+    const tracks = await moreLike(s.queue, s.libraryId);
+    // Un autre titre lancé entre-temps
+    if (endless.pending !== last) return;
+    const resume = endless.play && !get(state).playing;
+    Object.assign(endless, { pending: null, play: false });
+    // File prolongée, option coupée ou répétition activée entre-temps
+    if (!tracks.length || lastOfQueue() !== last) return;
+    const at = get(state).queue.length;
+    insert(tracks, at);
+    if (resume) load(at);
+}
+
 /** Morceau suivant ; `auto` : fin naturelle (sans suivant, la lecture s'arrête). */
 function next(auto = false) {
     // Fichiers de l'appareil : on avance dans leur liste
@@ -478,6 +520,7 @@ function next(auto = false) {
     } else if (auto) {
         state.update((s) => ({ ...s, playing: false }));
         time.update((tm) => ({ ...tm, position: 0 }));
+        void extendQueue(true);
     }
 }
 
@@ -733,6 +776,7 @@ export const player = {
         detachHls();
         dropPreloaded();
         dropWarmed();
+        forgetEndless();
         state.update((s) => ({ ...s, playing: false }));
         await saved;
     },

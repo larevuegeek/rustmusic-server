@@ -67,7 +67,21 @@ pub struct Rule {
 pub enum Value {
     Text(String),
     Number(f64),
-    Pair(f64, f64),
+    Pair(#[serde(deserialize_with = "bound")] f64, #[serde(deserialize_with = "bound")] f64),
+}
+
+/// Une borne d'intervalle, en nombre ou telle que saisie.
+fn bound<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Bound {
+        Number(f64),
+        Text(String),
+    }
+    match Bound::deserialize(deserializer)? {
+        Bound::Number(n) => Ok(n),
+        Bound::Text(s) => s.trim().replace(',', ".").parse().map_err(serde::de::Error::custom),
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -121,6 +135,10 @@ impl Op {
             FieldKind::Number => &[Eq, Neq, Gt, Gte, Lt, Lte, Between, IsEmpty, IsNotEmpty],
             FieldKind::Date => &[Before, After, InLast, NotInLast, IsEmpty, IsNotEmpty],
             FieldKind::Bool => &[IsTrue, IsFalse],
+            FieldKind::Year => &[
+                Is, IsNot, Gt, Gte, Lt, Lte, Between, Contains, NotContains, StartsWith, EndsWith,
+                IsEmpty, IsNotEmpty, InTopPlayed,
+            ],
         }
     }
 
@@ -288,8 +306,8 @@ fn rule_sql(rule: &Rule, scope: &str, binds: &mut Vec<Bind>) -> Result<String, S
         binds.push(Bind::Text(name));
     }
 
-    let e = &field.sql;
     use Op::*;
+    let e = if rule.field == "year" && matches!(rule.op, Eq | Neq | Gt | Gte | Lt | Lte | Between) { field::YEAR_NUMBER } else { field.sql.as_str() };
 
     let sql = match rule.op {
         // ── Texte ──
@@ -503,6 +521,17 @@ mod tests {
             },
             limit: None,
         }
+    }
+
+    /// L'application Android envoie les deux bornes de « entre » en texte, comme elles sont saisies.
+    #[test]
+    fn the_bounds_of_a_range_may_arrive_as_text() {
+        for sent in [r#"["1945","1969"]"#, r#"[1945,1969]"#, r#"[" 1945 ",1969.0]"#] {
+            let rule = format!(r#"{{"field":"year","op":"between","value":{sent}}}"#);
+            let rule: Rule = serde_json::from_str(&rule).unwrap_or_else(|e| panic!("{sent} : {e}"));
+            assert!(matches!(rule.value, Some(Value::Pair(low, high)) if low == 1945.0 && high == 1969.0), "{sent}");
+        }
+        assert!(serde_json::from_str::<Rule>(r#"{"field":"year","op":"between","value":["a","1969"]}"#).is_err());
     }
 
     #[test]

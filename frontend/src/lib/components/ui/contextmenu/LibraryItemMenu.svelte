@@ -7,6 +7,7 @@
   import { goto, refreshAll } from "$app/navigation";
   import { t } from "#lib/i18n/i18n.ts";
   import { sendJson } from "#lib/api/json.ts";
+  import { playAlbumMix, playArtistMix } from "#lib/actions/mix/RelatedMixAction.ts";
   import { groupTracks } from "#lib/utils/selectionGroups.ts";
   import { player } from "#lib/stores/player/player.store.ts";
   import { pinsStore, isPinned, type PinKind } from "#lib/stores/library/pins.store.ts";
@@ -47,6 +48,12 @@
     onclose();
     const pistes = await groupTracks(m.kind === "album" ? "album" : "artist", m.libraryId, m.id);
     if (pistes.length) player.playList(pistes, 0, m.libraryId);
+  }
+
+  function startMix() {
+    const m = snapshot();
+    onclose();
+    void (m.kind === "album" ? playAlbumMix : playArtistMix)(m.libraryId, m.id, m.title);
   }
 
   // Portrait : la fenêtre dédiée (actuel, fichier, recherche Deezer et Wikipédia).
@@ -99,6 +106,11 @@
   <button class="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-left cursor-pointer transition-colors text-(--rg-tx) hover:bg-green-500/15 hover:text-(--rg-gtx)" onclick={play}>
     <Icon icon="lucide:play" width="14" class="opacity-60" />
     {$t("sidebar.play")}
+  </button>
+
+  <button class={ligne} onclick={startMix}>
+    <Icon icon="lucide:wand-sparkles" width="14" class="opacity-60" />
+    {$t("mix_view.start")}
   </button>
 
   <button class={ligne} onclick={openItem}>

@@ -5,7 +5,43 @@ All notable changes to RustMusic Server are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.22] - 2027-01-01
+
+### Added
+
+- Smart playlists and mixes: the Year field can be compared (greater than, at least, less than, at
+  most, between). "Year between 1945 and 1969" now takes one condition. The Android app offers these
+  operators without an update.
+- Start a mix from a track, an album or an artist: in their menu, and with a button on the artist page.
+  RustMusic draws 50 tracks close to it from your library, by genre, period and artist. A rare genre
+  counts more than a very common one. Thanks to @Santyjazz.
+- Endless playback: on the last track of the queue, RustMusic adds 20 similar tracks from your library,
+  and so on. They show in the queue, which can still be edited. A track already in the queue does not
+  come back while there are others. Off by default: turn it on with the ∞ button of the queue, or in
+  Settings, General, Playback. Thanks to @Santyjazz.
+- Add the current track to a playlist: the button of the player is now a small "+", after the year and the
+  genre. Its menu shows the covers of the playlists. From eight playlists on, the last used come first and
+  a search field appears: type a few letters, then Enter.
+- Subsonic apps: "similar songs" (`getSimilarSongs`, `getSimilarSongs2`) returns a mix for a track, an
+  album or an artist. The list was always empty.
+- API: `GET /api/playlists/smart/vocabulary` has a new `year` field kind, with its own operators.
+- API: `POST /api/libraries/{id}/mix/related` (a mix from `track`, `albums` or `artist`) and
+  `POST /api/playback/more-like` (what follows the `paths` of a queue).
+
+### Fixed
+
+- Large libraries: the home page, albums, artists, genres and mixes read the tags of every track again,
+  most of the database each time. They now read only what they show. The database is prepared once, at
+  the first start. Thanks to @Santyjazz.
+- Unreadable covers: an image preceded by its description in the file is now found. Data that is not an
+  image is ignored, and the cover of the folder is used instead. Thanks to @Santyjazz.
+- Statistics: the ranking of the most played tracks was always empty.
+- Ratings written in the files (`RATING` out of 5 or out of 100, `FMPS_RATING`, `POPM` in MP3 files…)
+  were ignored. They are now read when a track is scanned, and added once to the tracks already in
+  the library, without a new scan. Tracks rated in RustMusic keep their rating.
+- A rating changed in the file by another program is picked up by the next scan, unless the track
+  was rated in RustMusic.
+- Smart playlists and mixes: "between" was refused when it came from the Android app.
 
 ## [0.5.21] - 2026-12-28
 

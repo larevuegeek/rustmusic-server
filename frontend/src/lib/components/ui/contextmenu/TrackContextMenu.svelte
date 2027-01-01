@@ -9,6 +9,7 @@
   import { page } from "$app/state";
   import { goto, refreshAll } from "$app/navigation";
   import { t } from "#lib/i18n/i18n.ts";
+  import { playTrackMix } from "#lib/actions/mix/RelatedMixAction.ts";
   import { addToPlaylist } from "#lib/actions/playlist/PlaylistAction.ts";
   import { sendOrToast } from "#lib/api/notify.ts";
   import { player } from "#lib/stores/player/player.store.ts";
@@ -74,6 +75,12 @@
     onclose();
   }
 
+  function handleMix() {
+    const library = libraryId;
+    onclose();
+    void playTrackMix(track, library);
+  }
+
   function handleToggleLike() {
     liked.toggle(track.path);
     onclose();
@@ -137,6 +144,11 @@
   <button class={item} onclick={handleAddToQueue}>
     <Icon icon="lucide:list-end" width="14" class="opacity-60" />
     {$t("albums_view.enqueue")}
+  </button>
+
+  <button class={item} onclick={handleMix}>
+    <Icon icon="lucide:wand-sparkles" width="14" class="opacity-60" />
+    {$t("mix_view.start")}
   </button>
 
   <div class={separateur}></div>

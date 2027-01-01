@@ -10,14 +10,16 @@
 //!   DELETE         /api/playback/recent         → vide l'historique
 //!   PUT            /api/playback/position       → où l'on en est
 //!   POST           /api/playback/tracks         → fiches de morceaux par chemins (reprise de la file)
+//!   POST           /api/playback/more-like      → la suite d'une file qui se termine (lecture sans fin)
 
 use axum::Json;
 use axum::extract::State;
 use karbon::http::AppState;
 
+use crate::service::library::genre_mix;
 use crate::service::playback::{queue_service, recent_files, resume_media, track_duration};
 use crate::service::playlist::playlist_view;
-use crate::request::playlist::playback::{MediaRequest, PathsRequest, PositionRequest, QueueRequest};
+use crate::request::playlist::playback::{MediaRequest, MoreLikeRequest, PathsRequest, PositionRequest, QueueRequest};
 use crate::request::playlist::playlist::PathRequest;
 use crate::security::guard::{ActiveProfil, ensure_episode, ensure_path};
 use crate::utils::http::command_reply::{Reply, json, ok};
@@ -119,5 +121,12 @@ impl PlaybackController {
     async fn tracks(State(state): State<AppState>, profil: ActiveProfil, Json(payload): Json<PathsRequest>) -> Reply {
         let paths = payload.paths.into_iter().take(2000).collect();
         json(playlist_view::get_tracks_view_by_paths(state.db.pool(), profil.id, paths).await)
+    }
+
+    /// Des titres proches des derniers de la file, pris dans les bibliothèques du profil ; vide
+    /// si la file n'en vient pas.
+    #[karbon::post("/more-like")]
+    async fn more_like(State(state): State<AppState>, profil: ActiveProfil, Json(payload): Json<MoreLikeRequest>) -> Reply {
+        json(genre_mix::get_more_like(state.db.pool(), profil.id, payload.library_id, &payload.paths, payload.limit.unwrap_or(20)).await)
     }
 }

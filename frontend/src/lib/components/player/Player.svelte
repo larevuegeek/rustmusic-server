@@ -256,8 +256,8 @@
                                         </button>
                                     {/if}
                                 </span>
-                                {#if annee || genre}
-                                    <span class="flex items-center gap-1 min-w-0 text-xs font-medium text-(--lc-mu) whitespace-nowrap">
+                                {#if annee || genre || !masques.has("player_add_playlist")}
+                                    <div class="flex items-center gap-1 min-w-0 text-xs font-medium text-(--lc-mu) whitespace-nowrap">
                                         {#if annee}
                                             {#if yearLink}
                                                 <button type="button" class="shrink-0 tabular-nums cursor-pointer hover:text-(--lc-tx2) hover:underline underline-offset-3"
@@ -275,7 +275,8 @@
                                                 <span class="min-w-0 truncate">{genre}</span>
                                             {/if}
                                         {/if}
-                                    </span>
+                                        {#if !masques.has("player_add_playlist")}<PlayerPlaylistButton {track} class="max-sm:hidden" />{/if}
+                                    </div>
                                 {/if}
                             {:else if media}
                                 {@render info(media.title, "text-[17px] font-bold tracking-[-0.01em] text-(--lc-tx)", null)}
@@ -370,9 +371,6 @@
                     {/if}
                     {#if episode}
                         <PlaybackSpeedButton />
-                    {/if}
-                    {#if track && !masques.has("player_add_playlist")}
-                        <PlayerPlaylistButton {track} class="{ib} max-sm:hidden" />
                     {/if}
                     {#if !masques.has("player_queue")}
                     <button type="button" class="{ib} {$queuePanelOpened ? actif : ''}" title={$t("player.queue")} aria-label={$t("player.queue")} aria-pressed={$queuePanelOpened}

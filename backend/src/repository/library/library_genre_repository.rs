@@ -4,12 +4,14 @@ use sqlx::SqlitePool;
 /// de la casse : l'orthographe la plus fréquente, à égalité celle à majuscule (« Classical »
 /// plutôt que « classical »). `LOWER` comme le filtre des morceaux, sinon une carte n'ouvrirait
 /// pas ce qu'elle annonce.
+///
+/// `CROSS JOIN` impose l'ordre : les pistes par `idx_lt_scan`, puis leur fiche par la clé.
 pub(crate) const GENRE_NAMES: &str = "
-    tagged AS (
+    tagged AS MATERIALIZED (
         SELECT lc.genre AS genre, LOWER(lc.genre) AS k, lt.id AS track_id, lt.library_album_id AS album_id,
                lt.artist_id AS artist_id, lt.last_played_at AS last_played_at
-        FROM library_cache lc
-        INNER JOIN library_tracks lt ON lt.cache_id = lc.id
+        FROM library_tracks lt
+        CROSS JOIN library_cache lc ON lc.id = lt.cache_id
         WHERE lt.library_id = ? AND lc.genre IS NOT NULL AND lc.genre != ''
     ),
     names AS (
@@ -157,10 +159,14 @@ impl LibraryGenreRepository {
     /// Genres assez fournis pour un mix : (genre, titres, artistes), les plus fournis d'abord.
     pub async fn find_mix_genres(pool: &SqlitePool, library_id: i64, min_tracks: i64, min_artists: i64) -> Result<Vec<(String, i64, i64)>, sqlx::Error> {
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "WITH {GENRE_NAMES}
-             SELECT n.name, COUNT(*) AS c, COUNT(DISTINCT g.artist_id) FROM tagged g
-             JOIN names n ON n.k = g.k
-             GROUP BY g.k HAVING c >= ? AND COUNT(DISTINCT g.artist_id) >= ? ORDER BY c DESC"
+            "WITH {GENRE_NAMES},
+             per_k AS (
+                 SELECT k, COUNT(*) AS c, COUNT(DISTINCT artist_id) AS artists
+                 FROM tagged GROUP BY k HAVING c >= ? AND artists >= ?
+             )
+             SELECT n.name, p.c, p.artists FROM per_k p
+             JOIN names n ON n.k = p.k
+             ORDER BY p.c DESC, p.k"
         )))
         .bind(library_id)
         .bind(min_tracks)

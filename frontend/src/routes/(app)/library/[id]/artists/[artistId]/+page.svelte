@@ -17,6 +17,7 @@ import { liked } from "#lib/stores/playlist/like.store.ts";
 import { settingsStore } from "#lib/stores/settings/settings.store.ts";
 import { toasts } from "#lib/stores/ui/popin/toast/toast.store.ts";
 import { handleTracksPlay } from "#lib/actions/library/PlayAction.ts";
+import { playArtistMix } from "#lib/actions/mix/RelatedMixAction.ts";
 import { shownKeys, resolveColumns, readWidths, sortTracks, sortArrow, type SortDir } from "#lib/config/trackColumns.ts";
 import { listenDuration } from "#lib/utils/date.ts";
 import { isDated, decadeOf, shortDecade } from "#lib/utils/period.ts";
@@ -401,6 +402,7 @@ const grille = $derived($viewMode !== "list");
         <div class="flex flex-wrap items-center gap-2.5 mt-2">
           <PlayButton label={$t("artist_view.play_all")} disabled={!tracks.length} onclick={() => handleTracksPlay(ordreLecture, false, libraryId)} />
           <RoundButton icon="material-symbols:shuffle-rounded" title={$t("album_view.shuffle")} disabled={!tracks.length} onclick={() => handleTracksPlay(tracks, true, libraryId)} />
+          <RoundButton icon="lucide:wand-sparkles" title={$t("mix_view.start")} disabled={!tracks.length} onclick={() => artist && playArtistMix(libraryId, artist.id, artist.name)} />
           <RoundButton icon={tousAimes ? "material-symbols:favorite-rounded" : "material-symbols:favorite-outline-rounded"} pressed={tousAimes} disabled={!tracks.length}
                        title={$t(tousAimes ? "album_view.fav_remove" : "album_view.fav_add")} onclick={toggleFavorite} />
           <!-- « … » : lire, épingler dans la barre, portrait (administrateurs). -->

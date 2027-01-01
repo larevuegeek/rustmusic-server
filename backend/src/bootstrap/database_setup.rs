@@ -31,10 +31,14 @@ pub async fn prepare_database(pool: &DbPool) -> anyhow::Result<()> {
 
     info!("✅ Migrations terminées avec succès !");
 
-    // ═══════════════════════════════════════════════════════════════
-    // INDEX — Accélérer les requêtes fréquentes
-    // ═══════════════════════════════════════════════════════════════
+    create_indexes(pool).await;
 
+    Ok(())
+}
+
+/// Accélère les requêtes fréquentes. Ces index n'ont pas à être dans une migration : elle
+/// échouerait sur une base où ils existent déjà.
+async fn create_indexes(pool: &DbPool) {
     let indexes = [
         // library_tracks : la table la plus requêtée
         // WHERE library_id = ? → utilisé dans TOUTES les pages
@@ -89,6 +93,21 @@ pub async fn prepare_database(pool: &DbPool) -> anyhow::Result<()> {
     }
 
     debug!("Index SQLite créés/vérifiés");
+}
 
-    Ok(())
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Une installation peut s'être arrêtée à n'importe quelle migration, ses index déjà créés.
+    #[tokio::test]
+    async fn a_database_of_any_earlier_version_is_upgraded() {
+        let migrator = sqlx::migrate!("./SQL/");
+        for migration in migrator.iter() {
+            let pool = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+            migrator.run_to(migration.version, &pool).await.unwrap();
+            create_indexes(&pool).await;
+            prepare_database(&pool).await.unwrap_or_else(|e| panic!("depuis la version {} : {e}", migration.version));
+        }
+    }
 }

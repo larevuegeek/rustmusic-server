@@ -9,6 +9,7 @@
   import { refreshAll } from "$app/navigation";
   import { t, tc, lang } from "#lib/i18n/i18n.ts";
   import { sendJson } from "#lib/api/json.ts";
+  import { playAlbumMix } from "#lib/actions/mix/RelatedMixAction.ts";
   import { addToPlaylist } from "#lib/actions/playlist/PlaylistAction.ts";
   import { sendOrToast } from "#lib/api/notify.ts";
   import { player } from "#lib/stores/player/player.store.ts";
@@ -97,6 +98,11 @@
     player.enqueue(tracks);
     toasts.push({ type: "success", title: $t("notify.queued"), message: count(tracks.length, "notify.queued_one", "notify.queued_n") });
   });
+  function handleMix() {
+    const m = { albumId, libraryId, title };
+    onclose();
+    if (m.albumId && m.libraryId != null) void playAlbumMix(m.libraryId, m.albumId, m.title);
+  }
   const handleOnServer = () => withTracks(async (tracks) => {
     await sendOrToast("/api/local/play", "POST", { track_ids: tracks.map((tr) => tr.id) });
   });
@@ -194,6 +200,13 @@
     <Icon icon="lucide:list-end" width="14" class="opacity-60" />
     {$t("menu.enqueue_all")}
   </button>
+
+  {#if type === "album" && albumId && libraryId != null}
+    <button class={item} onclick={handleMix} disabled={loading}>
+      <Icon icon="lucide:wand-sparkles" width="14" class="opacity-60" />
+      {$t("mix_view.start")}
+    </button>
+  {/if}
 
   {#if isAdmin}
     <div class={separateur}></div>

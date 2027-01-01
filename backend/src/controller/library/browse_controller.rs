@@ -10,11 +10,12 @@ use axum::extract::{Path, Query, State};
 use karbon::error::{AppError, AppResult};
 use karbon::http::AppState;
 
+use crate::core::smart_playlist::related_mix::MixSeed;
 use crate::service::library::{album_split, album_versions, catalog, composer, folder_browse, genre_mix, library_pin, search_service};
 use crate::service::playlist::sidebar_covers;
 use crate::request::playlist::playback::PathsRequest;
 use crate::request::library::library::{
-    AlbumMixRequest, AlbumSplitRequest, AlbumTracksRequest, AlbumVersionRequest, AlbumsQuery, GenreQuery, GenresQuery, LimitQuery, MixQuery, NameQuery, PagingQuery, PathQuery, PlayedRequest, RatingRequest,
+    AlbumMixRequest, AlbumSplitRequest, AlbumTracksRequest, AlbumVersionRequest, AlbumsQuery, GenreQuery, GenresQuery, LimitQuery, MixQuery, NameQuery, PagingQuery, PathQuery, PlayedRequest, RatingRequest, RelatedMixRequest,
     SearchQuery, SongVersionRequest, TracksQuery, YearsQuery,
 };
 use crate::security::guard::{ActiveProfil, ensure_album, ensure_artist, ensure_library, ensure_path, ensure_track};
@@ -350,6 +351,19 @@ impl BrowseController {
     async fn mix_albums(State(state): State<AppState>, profil: ActiveProfil, Path(id): Path<i64>, Json(payload): Json<AlbumMixRequest>) -> Reply {
         ensure_library(&state, &profil, id).await?;
         json(genre_mix::get_album_mix_tracks(state.db.pool(), id, payload.albums, payload.sounds, payload.limit.unwrap_or(100)).await)
+    }
+
+    /// Un mix autour d'un morceau, d'un album (ses fiches) ou d'un artiste.
+    #[karbon::post("/{id}/mix/related")]
+    async fn mix_related(State(state): State<AppState>, profil: ActiveProfil, Path(id): Path<i64>, Json(payload): Json<RelatedMixRequest>) -> Reply {
+        ensure_library(&state, &profil, id).await?;
+        let seed = match (payload.track, payload.albums, payload.artist) {
+            (Some(track), None, None) => MixSeed::Track(track),
+            (None, Some(albums), None) => MixSeed::Album(albums),
+            (None, None, Some(artist)) => MixSeed::Artist(artist),
+            _ => return Err(AppError::BadRequest("Un morceau, un album ou un artiste est attendu.".into()).into()),
+        };
+        json(genre_mix::get_related_mix(state.db.pool(), id, &seed, payload.limit.unwrap_or(50)).await)
     }
 
     /// Tous les titres d'une liste d'albums (fiche d'un niveau de qualité ou d'un de ses

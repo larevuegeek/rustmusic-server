@@ -24,7 +24,7 @@ export const settingsSections: SettingsSection[] = [
     id: "general", icon: "material-symbols:tune-rounded",
     labelKey: "settings.general", hintKey: "server.settings_general_hint", descKey: "server.settings_general_desc",
     cles: [
-      "play_on_start", "single_click_play", "resume_playback", "listen_threshold", "stream_quality", "merge_versions", "preferred_quality", "gapless", "prevent_sleep",
+      "play_on_start", "single_click_play", "resume_playback", "listen_threshold", "stream_quality", "merge_versions", "preferred_quality", "gapless", "endless_play", "prevent_sleep",
       "system_media_controls", "show_notifications",
       "lyrics_autosave", "lyrics_save_format", "lyrics_word_sync", "lyrics_synced_only",
     ],

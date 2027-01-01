@@ -75,6 +75,9 @@ impl Bundle for ServerBundle {
             //dossier remis d'accord avec l'index, purge sous la taille maximale
             tokio::spawn(crate::service::transcode::transcode_cache::init(state.db.pool().clone()));
 
+            //Notes écrites dans les fichiers, reprises une fois pour les morceaux déjà importés
+            tokio::spawn(crate::service::library::rating_check::init(state.db.pool().clone()));
+
             //Vieilles traces de connexion et sessions terminées
             crate::service::auth::history_purge::start(state.db.pool().clone());
 

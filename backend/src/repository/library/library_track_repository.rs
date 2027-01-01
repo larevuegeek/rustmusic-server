@@ -252,7 +252,8 @@ impl LibraryTrackRepository {
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
             -- Fichier déjà connu (rescan, tags écrits) : ce que dit le fichier remplace l'ancien.
-            -- Restent ceux de l'utilisateur : note, écoutes, favori, date d'ajout.
+            -- Restent ceux de l'utilisateur : écoutes, favori, date d'ajout, et la note s'il l'a changée
+            -- (elle diffère alors de celle lue dans le fichier au passage précédent).
             ON CONFLICT(library_id, file_id) DO UPDATE SET
                 cache_id = excluded.cache_id,
                 artist_id = excluded.artist_id,
@@ -265,6 +266,8 @@ impl LibraryTrackRepository {
                 duration = excluded.duration,
                 bitrate = excluded.bitrate,
                 sample_rate = excluded.sample_rate,
+                rating = CASE WHEN library_tracks.rating IS json_extract(library_tracks.tags, '$.rating')
+                              THEN excluded.rating ELSE library_tracks.rating END,
                 updated_at = CURRENT_TIMESTAMP
             RETURNING *
             "#
@@ -335,6 +338,38 @@ impl LibraryTrackRepository {
             .execute(exec)
             .await
             .map(|_| ())
+    }
+
+    /// Tags libres (JSON) des morceaux sans note, quand l'un d'eux peut en être une.
+    pub async fn find_unrated_custom_tags<'e, E>(exec: E) -> Result<Vec<(String, String)>, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query_as(
+            "SELECT id, json_extract(tags, '$.custom_tags') FROM library_tracks
+             WHERE rating IS NULL AND json_extract(tags, '$.rating') IS NULL
+               AND EXISTS (SELECT 1 FROM json_each(tags, '$.custom_tags') tag
+                           WHERE UPPER(json_extract(tag.value, '$[0]')) IN ('RATING', 'FMPS_RATING', 'RATE', 'WM/SHAREDUSERRATING')
+                              OR json_extract(tag.value, '$[0]') LIKE 'POPM:%')",
+        )
+        .fetch_all(exec)
+        .await
+    }
+
+    /// La note du fichier, si le morceau n'en a toujours pas.
+    pub async fn set_file_rating<'e, E>(exec: E, track_id: &str, rating: f64) -> Result<u64, sqlx::Error>
+    where
+        E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
+    {
+        sqlx::query(
+            "UPDATE library_tracks SET rating = ?1, tags = json_set(tags, '$.rating', ?1), updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?2 AND rating IS NULL",
+        )
+        .bind(rating)
+        .bind(track_id)
+        .execute(exec)
+        .await
+        .map(|done| done.rows_affected())
     }
 
     pub async fn update_rating<'e, E>(
@@ -492,7 +527,7 @@ impl LibraryTrackRepository {
     {
         sqlx::query_as::<_, TrackListRow>(track_view_sql(
             r#"
-            WHERE lt.library_id = ?1
+            WHERE +lt.library_id = ?1
               AND (lt.artist_id = ?2 OR lt.id IN (
                 SELECT lta.library_track_id FROM library_track_artists lta WHERE lta.artist_id = ?2
               ))
@@ -520,7 +555,7 @@ impl LibraryTrackRepository {
             r#"
             SELECT COUNT(DISTINCT lt.id)
             FROM library_tracks lt
-            WHERE lt.library_id = ?1
+            WHERE +lt.library_id = ?1
               AND (lt.artist_id = ?2 OR lt.id IN (
                 SELECT lta.library_track_id FROM library_track_artists lta WHERE lta.artist_id = ?2
               ))
@@ -861,7 +896,18 @@ impl LibraryTrackRepository {
         numbers: &[i64],
         limit: i64,
     ) -> Result<Vec<TrackListRow>, sqlx::Error> {
-        let sql = track_view_sql(&format!("WHERE lt.library_id = ? AND {criterion} ORDER BY RANDOM() LIMIT ?"));
+        // Le tirage d'abord, sur les seuls identifiants : tirer des lignes entières relisait les
+        // tags de toute la bibliothèque pour chaque mix.
+        let sql = track_view_sql(&format!(
+            "WHERE lt.id IN (
+                 SELECT lt.id FROM library_tracks lt
+                 LEFT JOIN library_cache lc ON lc.id = lt.cache_id
+                 LEFT JOIN library_albums la ON la.id = lt.library_album_id
+                 WHERE lt.library_id = ? AND {criterion}
+                 ORDER BY RANDOM() LIMIT ?
+             )
+             ORDER BY RANDOM()"
+        ));
 
         let mut query = sqlx::query_as::<_, TrackListRow>(sql).bind(library_id);
         for t in texts {
@@ -1040,7 +1086,7 @@ impl LibraryTrackRepository {
         sqlx::query_as::<_, PlayStats>(
             "SELECT play_count, last_played_at FROM library_tracks
               WHERE file_id IN (SELECT id FROM library_files WHERE path = ?)
-                AND library_id IN (SELECT id FROM library WHERE profil_id = ?) LIMIT 1",
+                AND +library_id IN (SELECT id FROM library WHERE profil_id = ?) LIMIT 1",
         )
         .bind(path)
         .bind(profile_id)

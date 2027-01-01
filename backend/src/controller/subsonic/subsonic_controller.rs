@@ -21,6 +21,7 @@ use sqlx::SqlitePool;
 
 use crate::controller::stream::download_name;
 use crate::core::cue::virtual_path;
+use crate::core::smart_playlist::related_mix::MixSeed;
 use crate::service::library::{catalog, genre_mix, library_management, search_service};
 use crate::service::scrobble::scrobble_accounts;
 use crate::service::playlist::{playlist_service, playlist_view};
@@ -239,6 +240,21 @@ async fn owned_track(pool: &SqlitePool, caller: &Caller, id: &str) -> Result<Tra
         return Err(SubsonicError::not_found("Morceau"));
     }
     SubsonicRepository::tracks_by_ids(pool, &[track.to_string()]).await.map_err(db)?.into_iter().next().ok_or_else(|| SubsonicError::not_found("Morceau"))
+}
+
+/// Ce autour de quoi tirer un mix : un morceau, un album ou un artiste du profil.
+async fn mix_seed(pool: &SqlitePool, caller: &Caller, id: &str) -> Result<(i64, MixSeed), SubsonicError> {
+    if id.starts_with("ar-") {
+        return owned_artist(pool, caller, id).await.map(|(library, artist)| (library, MixSeed::Artist(artist)));
+    }
+    let (library, seed) = if id.starts_with("al-") {
+        let album = owned_album(pool, caller, id).await?;
+        (LibraryAccessRepository::library_of_album(pool, &album).await.map_err(db)?, MixSeed::Album(vec![album]))
+    } else {
+        let track = owned_track(pool, caller, id).await?.id;
+        (LibraryAccessRepository::library_of_track(pool, &track).await.map_err(db)?, MixSeed::Track(track))
+    };
+    library.map(|library| (library, seed)).ok_or_else(|| SubsonicError::not_found("Élément"))
 }
 
 /// Débit AAC (bits/s) d'un `stream` Subsonic, `None` pour le fichier (ou le flux sans
@@ -584,14 +600,17 @@ async fn call(state: &AppState, caller: &Caller, method: &str, params: &Params) 
             };
             Ok(json!({ key: {} }))
         }
-        "getSimilarSongs" | "getSimilarSongs2" | "getTopSongs" => {
-            let key = match method {
-                "getSimilarSongs" => "similarSongs",
-                "getSimilarSongs2" => "similarSongs2",
-                _ => "topSongs",
-            };
-            Ok(json!({ key: {} }))
+        "getSimilarSongs" | "getSimilarSongs2" => {
+            let (library, seed) = mix_seed(pool, caller, params.require("id")?).await?;
+            let count = params.number("count", 50).clamp(1, 200);
+            // Le morceau demandé, l'application le joue déjà.
+            let mut songs = genre_mix::get_related_mix(pool, library, &seed, count + 1).await.map_err(db)?;
+            songs.retain(|row| seed != MixSeed::Track(row.id.clone()));
+            let songs: Vec<Value> = songs.iter().take(count as usize).map(|row| song(row, &caller.roots)).collect();
+            let key = if method == "getSimilarSongs" { "similarSongs" } else { "similarSongs2" };
+            Ok(json!({ key: { "song": songs } }))
         }
+        "getTopSongs" => Ok(json!({ "topSongs": {} })),
         "getNowPlaying" => Ok(json!({ "nowPlaying": {} })),
         "getScanStatus" => Ok(json!({ "scanStatus": { "scanning": crate::service::library::library_service::IMPORT.is_running() } })),
         other => Err(SubsonicError { code: 0, message: format!("Méthode non prise en charge : {other}") }),

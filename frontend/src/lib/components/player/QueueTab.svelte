@@ -14,10 +14,13 @@
     import { queuePastOpen, toggleQueuePast } from "#lib/stores/ui/queuePast.store.ts";
     import { stageShown } from "#lib/stores/ui/nowPlayingStage.store.ts";
     import { player, playerTime } from "#lib/stores/player/player.store.ts";
+    import { settingsStore } from "#lib/stores/settings/settings.store.ts";
     import { FollowCurrent } from "#lib/utils/followCurrent.svelte.ts";
     import { QueueDrag } from "#lib/utils/queueDrag.svelte.ts";
     import { minutesSeconds } from "#lib/utils/audioChain.ts";
     import { listenDuration } from "#lib/utils/date.ts";
+
+    const endless = $derived($settingsStore.endless_play === "true");
 
     type Status = "playing" | "paused" | "idle";
     const status = $derived<Status>($player.playing ? "playing" : $player.index >= 0 || $player.media ? "paused" : "idle");
@@ -100,6 +103,12 @@
     </div>
 
     <div class="flex items-center gap-1 shrink-0">
+        <button type="button" onclick={() => settingsStore.toggle("endless_play")} aria-pressed={endless}
+                aria-label={$t("settings.endless_play")} title={$t("settings.endless_play_desc")}
+                class="w-8 h-8 rounded-md flex items-center justify-center cursor-pointer transition-colors hover:bg-white/10
+                       {endless ? 'text-accent-300' : 'text-white/60 hover:text-white'}">
+            <Icon icon="lucide:infinity" width={18} />
+        </button>
         <StageToggle />
         {#if queue.length > 0}
             <button

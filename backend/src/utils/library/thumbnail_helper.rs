@@ -114,13 +114,15 @@ pub fn thumbnail_saver(
 
     let hash: String = format!("{:x}", md5::compute(&image_data));
 
+    // Avant le test d'existence : une version précédente a pu écrire ces octets.
+    let image_data = super::image_fetch::readable_image(image_data).ok_or("ce n'est pas une image")?;
+
     let cover_path: PathBuf = albums_dir.join("full").join(format!("{}.jpg", &hash));
 
     if cover_path.exists() && !force {
         return Ok(cover_path.to_string_lossy().to_string());
     }
 
-    let image_data = super::image_fetch::strip_leading_junk(image_data);
     let shrunk = super::image_fetch::shrink_image(image_data);
     std::fs::write(&cover_path, shrunk.as_deref().unwrap_or(image_data))
         .map_err(|e| e.to_string())?;
@@ -204,10 +206,27 @@ pub fn resolve_thumbnail(path: &str) -> Option<String> {
         return None;
     }
 
+    // Une pochette illisible n'est essayée qu'une fois : sinon chaque affichage recommence.
+    static UNREADABLE: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    if UNREADABLE.lock().unwrap_or_else(|e| e.into_inner()).contains(&full_buf) {
+        return None;
+    }
+
+    // Une génération par miniature à la fois.
+    static RUNNING: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    {
+        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        if running.contains(&path_buf) {
+            return Some(full_path);
+        }
+        running.push(path_buf.clone());
+    }
+
     // Lancer la génération en background via le pool limité (50% des cores)
     let thumb_path = path_buf.clone();
     let full_clone = full_buf.clone();
     thumbnail_pool().spawn(move || {
+        let _done = Finished(&RUNNING, thumb_path.clone());
         if let Some(parent) = thumb_path.parent() {
             // Un échec ressort à l'écriture de la miniature, juste après.
             let _ = std::fs::create_dir_all(parent);
@@ -220,12 +239,21 @@ pub fn resolve_thumbnail(path: &str) -> Option<String> {
             }
             Err(e) => {
                 tracing::warn!("[Thumbnail] Impossible d'ouvrir {:?}: {}", full_clone, e);
+                UNREADABLE.lock().unwrap_or_else(|e| e.into_inner()).push(full_clone);
             }
         }
     });
 
     // Retourner le full immédiatement
     Some(full_path)
+}
+
+/// Retire la miniature de la liste des générations en cours, même après une panique.
+struct Finished(&'static std::sync::Mutex<Vec<PathBuf>>, PathBuf);
+impl Drop for Finished {
+    fn drop(&mut self) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| *p != self.1);
+    }
 }
 
 /// Sauvegarde une image artiste dans full/ + génère les miniatures 1x/2x en background
@@ -391,6 +419,28 @@ pub async fn migrate_old_thumbnails(
 
     tracing::info!("{} Terminé — {} fichiers migrés sur {}", label, migrated, total);
     Ok(migrated)
+}
+
+#[cfg(test)]
+mod tests_saver {
+    use super::thumbnail_saver;
+
+    #[test]
+    fn only_images_become_covers() {
+        let dir = std::env::temp_dir().join(format!("rustmusic-saver-{}", std::process::id()));
+        let jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2];
+        let described = [b"Right cover".as_slice(), &jpeg].concat();
+        let saved = thumbnail_saver(&dir, &described, false).unwrap();
+        assert_eq!(std::fs::read(saved).unwrap(), jpeg);
+
+        let text = b"Rip by someone".to_vec();
+        let full = dir.join("albums/full").join(format!("{:x}.jpg", md5::compute(&text)));
+        assert!(thumbnail_saver(&dir, &text, false).is_err());
+        assert!(!full.exists());
+        std::fs::write(&full, &text).unwrap();
+        assert!(thumbnail_saver(&dir, &text, false).is_err(), "écrite par une version précédente");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 #[cfg(test)]

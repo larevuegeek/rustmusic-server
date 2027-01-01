@@ -14,8 +14,8 @@ use crate::utils::task::Task;
 const THREE: &str = "REM GENRE Ambient\nREM DATE 2019\nPERFORMER \"Orbite\"\nTITLE \"Longue face\"\nFILE \"Album.wav\" WAVE\n  TRACK 01 AUDIO\n    TITLE \"Départ\"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE \"Dérive\"\n    PERFORMER \"Nadir\"\n    INDEX 00 00:01:50\n    INDEX 01 00:02:00\n  TRACK 03 AUDIO\n    TITLE \"Retour\"\n    INDEX 01 00:05:00\n";
 
 /// Une bibliothèque vide en mémoire, et son dossier sur le disque.
-struct Bench {
-    pool: SqlitePool,
+pub(super) struct Bench {
+    pub(super) pool: SqlitePool,
     root: PathBuf,
     unreadable: Vec<PathBuf>,
 }
@@ -27,7 +27,7 @@ impl Drop for Bench {
 }
 
 impl Bench {
-    async fn new(name: &str) -> Self {
+    pub(super) async fn new(name: &str) -> Self {
         let base = std::env::temp_dir().join(format!("rustmusic-cue-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let root = base.join("musique");
@@ -46,7 +46,7 @@ impl Bench {
     }
 
     /// Écrit un fichier daté : deux écritures d'un même test ne tombent pas dans la même seconde.
-    fn write(&self, name: &str, content: &[u8], day: u64) -> PathBuf {
+    pub(super) fn write(&self, name: &str, content: &[u8], day: u64) -> PathBuf {
         let path = self.root.join(name.replace('/', std::path::MAIN_SEPARATOR_STR));
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, content).unwrap();
@@ -68,7 +68,7 @@ impl Bench {
     }
 
     /// Un rescan complet, dans l'ordre du serveur : listage, renommages, scan, retraits.
-    async fn scan(&self) {
+    pub(super) async fn scan(&self) {
         let dir = self.root.to_str().unwrap().to_string();
         let listing = self.list().await;
         relink_renamed(&self.pool, 1, std::slice::from_ref(&dir), &listing.files, &listing.unreadable).await.unwrap();
@@ -95,7 +95,7 @@ impl Bench {
         self.tracks().await.into_iter().map(|(_, title, _)| title).collect()
     }
 
-    async fn count(&self, sql: &str) -> i64 {
+    pub(super) async fn count(&self, sql: &str) -> i64 {
         sqlx::query_scalar(sqlx::AssertSqlSafe(sql.to_string())).fetch_one(&self.pool).await.unwrap()
     }
 
